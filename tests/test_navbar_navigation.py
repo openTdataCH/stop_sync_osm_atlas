@@ -61,7 +61,7 @@ def test_navbar_renders_next_run_metadata(client, monkeypatch):
     assert 'data-running-label="Pipeline running in the background"' in html
     assert 'id="navbarNextRunInfo"' in html
     assert 'data-bs-toggle="tooltip"' in html
-    assert 'title="Next pipeline run: 2026-05-03 10:00"' in html
+    assert 'title="Next update starts: 2026-05-03 10:00"' in html
     navbar_fragment = re.search(r'<span[^>]*id="navbarDataUpdated"[\s\S]*?<\/span>\s*<\/li>', html)
     assert navbar_fragment is not None
     assert 'far fa-clock' not in navbar_fragment.group(0)
@@ -89,7 +89,7 @@ def test_navbar_renders_next_run_without_import_timestamp(client, monkeypatch):
     assert 'data-data-updated-at=""' in html
     assert 'data-pipeline-next-run-at="2026-05-03T08:00:00+00:00"' in html
     assert "Data not imported yet" in html
-    assert 'title="Next pipeline run: 2026-05-03 10:00"' in html
+    assert 'title="Next update starts: 2026-05-03 10:00"' in html
 
 
 def test_running_pipeline_is_present_in_server_rendered_navbar_and_bootstrap_state(client, monkeypatch):

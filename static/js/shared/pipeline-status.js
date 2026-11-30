@@ -61,7 +61,7 @@
             return '';
         }
 
-        return 'Next pipeline run: ' + formatNextRunTime(nextRunAt);
+        return 'Next update starts: ' + formatNextRunTime(nextRunAt);
     }
 
     function syncBootstrapTooltip(element, tooltipText) {

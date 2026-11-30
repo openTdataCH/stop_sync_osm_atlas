@@ -88,9 +88,9 @@
             </button>
             <button type="button" id="navbarNextRunInfo"
               class="btn btn-link btn-sm text-muted text-decoration-none p-0 border-0 me-1 align-baseline"
-              aria-label="Next pipeline run information" data-bs-toggle="tooltip" data-bs-trigger="hover focus"
+              aria-label="Next update information" data-bs-toggle="tooltip" data-bs-trigger="hover focus"
               data-bs-placement="bottom" {% if pipeline_next_run_at
-              %}title="Next pipeline run: {{ pipeline_next_run_at|format_zurich_display_timestamp }}" {% else %}hidden{%
+              %}title="Next update starts: {{ pipeline_next_run_at|format_zurich_display_timestamp }}" {% else %}hidden{%
               endif %}>
               <i class="fas fa-info-circle"></i>
             </button>
