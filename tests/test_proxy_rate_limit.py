@@ -1,3 +1,4 @@
+import pytest
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from backend.app import create_app
@@ -51,14 +52,15 @@ def test_trusted_proxy_count_one_isolates_clients_and_blocks_spoofing(monkeypatc
     assert client.get('/_test_rate_limit', headers={'X-Forwarded-For': '203.0.113.20'}).status_code == 200
 
 
-def test_trusted_proxy_count_is_bounded_between_zero_and_two(monkeypatch):
-    app_high = _build_rate_limited_app(monkeypatch, trusted_proxy_count=99)
-    assert isinstance(app_high.wsgi_app, ProxyFix)
-    assert app_high.wsgi_app.x_for == 2
-    assert app_high.wsgi_app.x_proto == 2
+def test_trusted_proxy_count_supports_multi_hop_and_rejects_invalid_values(monkeypatch):
+    app_blank = _build_rate_limited_app(monkeypatch, trusted_proxy_count='   ')
+    assert not isinstance(app_blank.wsgi_app, ProxyFix)
 
-    app_invalid = _build_rate_limited_app(monkeypatch, trusted_proxy_count='invalid')
-    assert not isinstance(app_invalid.wsgi_app, ProxyFix)
+    app_three = _build_rate_limited_app(monkeypatch, trusted_proxy_count=3)
+    assert isinstance(app_three.wsgi_app, ProxyFix)
+    assert app_three.wsgi_app.x_for == 3
+    assert app_three.wsgi_app.x_proto == 3
 
-    app_negative = _build_rate_limited_app(monkeypatch, trusted_proxy_count=-3)
-    assert not isinstance(app_negative.wsgi_app, ProxyFix)
+    for bad in ('invalid', -3, 11, 99):
+        with pytest.raises(ValueError, match='TRUSTED_PROXY_COUNT'):
+            _build_rate_limited_app(monkeypatch, trusted_proxy_count=bad)

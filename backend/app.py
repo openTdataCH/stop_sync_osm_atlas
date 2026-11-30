@@ -36,6 +36,19 @@ def _bounded_env_int(name, default, *, minimum, maximum):
     return max(minimum, min(value, maximum))
 
 
+def _trusted_proxy_count():
+    raw = os.getenv('TRUSTED_PROXY_COUNT', '').strip()
+    if not raw:
+        return 0
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError(f'TRUSTED_PROXY_COUNT must be an integer between 0 and 10, got {raw!r}') from exc
+    if not 0 <= value <= 10:
+        raise ValueError(f'TRUSTED_PROXY_COUNT must be an integer between 0 and 10, got {value}')
+    return value
+
+
 def _database_engine_options(database_uri):
     if not database_uri.startswith(('postgresql:', 'postgresql+')):
         return {}
@@ -99,7 +112,7 @@ def create_app():
     limiter.init_app(app)
     migrate.init_app(app, db)
 
-    trusted_proxies = _bounded_env_int('TRUSTED_PROXY_COUNT', 0, minimum=0, maximum=2)
+    trusted_proxies = _trusted_proxy_count()
     if trusted_proxies > 0:
         app.wsgi_app = ProxyFix(
             app.wsgi_app,
