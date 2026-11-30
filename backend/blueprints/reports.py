@@ -5,7 +5,7 @@ from sqlalchemy.orm import joinedload
 from backend.queries.helpers import optimize_query_for_endpoint
 from backend.services.problem_filters import VISIBLE_PROBLEM_TYPES
 from backend.services.request_payload import read_request_payload
-from datetime import datetime
+from backend.services.time_utils import get_zurich_now
 import csv
 from io import StringIO
 import time
@@ -127,7 +127,7 @@ def _render_report_pdf_bytes(data_for_report, report_type, include_fields, sort_
     report_html = render_template(
         'reports/report.html',
         report_items=data_for_report,
-        generated_at=datetime.now(),
+        generated_at=get_zurich_now(),
         sort_order=sort_order,
         report_title=report_title,
         report_type=report_type,
