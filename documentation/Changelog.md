@@ -6,11 +6,20 @@ Changes to the [result bundle contract](../engine/documentation/Result%20bundle%
 
 ---
 
+
+## Version 0.7.0
+
+- **Trusted reverse proxy (`TRUSTED_PROXY_COUNT`)** — Setting `TRUSTED_PROXY_COUNT` (0–2, default `0`) wraps the application in Werkzeug's `ProxyFix` (`x_for` and `x_proto`), so rate limits count visitors by client IP rather than the reverse proxy's address. See [A3.2](3.2%20Security%20and%20rate%20limits.md).
+- **Explicit `ENGINE_DIR` lookup** — `engine_dir()` uses `ENGINE_DIR` when set and otherwise defaults to `engine/` inside the application, without guessing sibling folders. Startup logs a warning when engine documentation is missing. See [A2.8](2.8%20Documentation%20portal.md) and [A3](3.%20Application%20architecture%20%26%20deployment.md#settings).
+- **HTML escaping hardening** — `SharedUtils.escapeHtml` escapes quotes (`"` and `'`) directly alongside `&`, `<` and `>`, removing redundant per-attribute replacements.
+- **UI fixes and layout updates** — `/quality` guide, panels and blind-spot notes, `/operators` mobile tooltip, `/data` section navigation bar on WebKit/Safari, and navbar next-update tooltip wording.
+- **Switched to Engine 0.2.0**
+
 ## Version 0.6.1
 
 - **Runs started by a systemd timer** — Without the scheduler service, the next run takes over the lease of a crashed one, and the navbar shows the overdue warning and the next run time from `PIPELINE_SCHEDULE_INTERVAL_HOURS`. See [A3.3](3.3%20Background%20scheduler.md#schedule).
 - **`install_server.sh`** installs the engine once: pip already reinstalls a local folder every time.
-- **Engine 0.1.1** — `GTFS_MEMORY_LIMIT` defaults to `1536MB`: `768MB` ran out of memory on the Swiss timetable outside Docker.
+- **Switched to Engine 0.1.1**
 
 ## Version 0.6.0
 
