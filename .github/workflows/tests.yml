@@ -121,22 +121,25 @@ jobs:
           repository: openTdataCH/osm-public-transport-matcher
           ref: ${{ steps.engine.outputs.ref }}
           path: engine
-      - name: Set up Python
-        # v7 reads /etc/os-release when lsb_release is missing, as it is in the Playwright image.
-        uses: actions/setup-python@v7
+      - name: Set up uv
+        # setup-python cannot serve a container job: its Python carries the host's tool-cache path, which the
+        # container mounts elsewhere. uv installs a standalone Python that runs from any path.
+        uses: astral-sh/setup-uv@v10
         with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: |
+          enable-cache: true
+          cache-dependency-glob: |
             requirements*.txt
             engine/pyproject.toml
       - name: Install Python dependencies
-        run: pip install -r requirements.txt -r requirements-dev.txt
+        run: |
+          uv venv --python 3.13 "$RUNNER_TEMP/app-venv"
+          uv pip install --python "$RUNNER_TEMP/app-venv/bin/python" -r requirements.txt -r requirements-dev.txt
+          echo "$RUNNER_TEMP/app-venv/bin" >> "$GITHUB_PATH"
       - name: Install the engine
         # The engine gets its own interpreter, as in production: the app never imports it.
         run: |
-          python -m venv "$RUNNER_TEMP/engine-venv"
-          "$RUNNER_TEMP/engine-venv/bin/pip" install "$GITHUB_WORKSPACE/engine[swiss]"
+          uv venv --python 3.13 "$RUNNER_TEMP/engine-venv"
+          uv pip install --python "$RUNNER_TEMP/engine-venv/bin/python" "$GITHUB_WORKSPACE/engine[swiss]"
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
