@@ -10,6 +10,5 @@ This folder holds the inputs of the application's and engine's quality checks. T
 | [modules.yml](modules.yml) | The module catalog: every source file's owner module, with its criticality, invariants, entry points, dependencies, tests and documentation |
 | [modules.schema.json](modules.schema.json), [report.schema.json](report.schema.json) | Structure of the catalog and of the generated report |
 | [exclusions.json](exclusions.json), [baseline.json](baseline.json) | Excluded sources and the accepted duplicated blocks |
-| [decisions.md](decisions.md) | Why ownership, contracts, evidence and the baseline work this way |
 
 A run writes `evidence.json` (the report and the code map the dashboard shows) and `raw/` here; Git ignores them. Nothing generated is committed: CI publishes each commit's `evidence.json` as a release asset, and the site downloads the file of the commit it runs.

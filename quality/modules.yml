@@ -61,9 +61,6 @@
         ],
         "operations": [
           "documentation/1.1 Bundle import and publication.md"
-        ],
-        "decision": [
-          "quality/decisions.md"
         ]
       },
       "invariants": [
@@ -336,9 +333,6 @@
         "operations": [
           "documentation/3.3 Background scheduler.md",
           "documentation/4.4 Running the quality checks.md"
-        ],
-        "decision": [
-          "quality/decisions.md"
         ]
       },
       "invariants": [

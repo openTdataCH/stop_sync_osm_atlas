@@ -82,3 +82,95 @@ jobs:
             --jq '.assets | group_by(.name | split("-")[0]) | map(sort_by(.createdAt) | reverse | .[60:]) | flatten | .[].name' \
             | { grep -vxF -f "$RUNNER_TEMP/tagged.txt" || true; } \
             | while read -r name; do gh release delete-asset quality-data "$name" --yes; done
+
+  e2e:
+    name: Playwright E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: transport_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d transport_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URI: postgresql+psycopg://test:test@localhost:5432/transport_test
+      FLASK_APP: backend/app.py
+      PYTHONPATH: .
+      BASE_URL: http://127.0.0.1:5001
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the engine pin
+        id: engine
+        run: echo "ref=$(cat engine.ref)" >> "$GITHUB_OUTPUT"
+      - name: Checkout pinned engine
+        uses: actions/checkout@v4
+        with:
+          repository: openTdataCH/osm-public-transport-matcher
+          ref: ${{ steps.engine.outputs.ref }}
+          path: engine
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Node dependencies and Playwright browsers
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium webkit
+      - name: Seed database and build quality map
+        run: |
+          python backend/importing/init.py
+          flask db upgrade
+          python -c "
+          import os
+          from pathlib import Path
+          from sqlalchemy import create_engine
+          from backend.importing.bundle import read_bundle
+          from backend.importing.importer import _write_rows, build_fast_insert_payloads
+          from backend.importing.projection import project_bundle
+          from backend.importing.publication import publish_snapshot
+
+          bundle = read_bundle(Path('tests/fixtures/result-v1'))
+          result, problems, routes = project_bundle(bundle)
+          payload = build_fast_insert_payloads(result, problems, routes)
+          publish_snapshot(create_engine(os.environ['DATABASE_URI']), payload, _write_rows, manifest=bundle['manifest'])
+          "
+          python scripts/quality.py map --engine-dir "$GITHUB_WORKSPACE/engine"
+      - name: Run Playwright E2E suite
+        run: |
+          gunicorn -w 2 -b 127.0.0.1:5001 backend.app:app &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for _ in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5001/ > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:5001/ > /dev/null
+          npm run test:e2e:all
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ github.sha }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
