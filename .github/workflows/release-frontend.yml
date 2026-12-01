@@ -1,0 +1,58 @@
+name: Release Frontend Assets
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build and attach frontend-<tag>.tar.gz to (defaults to current ref)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release-frontend:
+    name: Build & publish frontend bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Node dependencies
+        run: npm ci
+      - name: Verify API types, TypeScript types, and lint
+        run: |
+          npm run check:api-types
+          npm run typecheck
+          npm run lint:js
+      - name: Build production frontend JS bundles
+        env:
+          NODE_ENV: production
+        run: npm run build:ts
+      - name: Package compiled frontend JS
+        id: pack
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          TAG="${INPUT_TAG:-$GITHUB_REF_NAME}"
+          ARCHIVE="frontend-${TAG}.tar.gz"
+          tar -czf "$ARCHIVE" -C static/js .
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
+      - name: Upload frontend bundle to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pack.outputs.tag }}
+          ARCHIVE: ${{ steps.pack.outputs.archive }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --generate-notes
+          gh release upload "$TAG" "$ARCHIVE" --clobber

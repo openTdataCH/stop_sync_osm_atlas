@@ -10,6 +10,14 @@
       "reason": "Generated CSS bundle"
     },
     {
+      "pattern": "static/js/**",
+      "reason": "Generated TypeScript bundles built by esbuild"
+    },
+    {
+      "pattern": "frontend/types/api.d.ts",
+      "reason": "Generated TypeScript API types derived from quality/api_schemas/*.schema.json"
+    },
+    {
       "pattern": "static/vendor/**",
       "reason": "Pinned upstream vendor assets"
     },

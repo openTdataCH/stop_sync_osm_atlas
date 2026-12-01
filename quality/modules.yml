@@ -3,7 +3,7 @@
   "repository": "app",
   "source_roots": [
     "backend",
-    "static/js",
+    "frontend",
     "static/css",
     "templates",
     "migrations",
@@ -25,6 +25,8 @@
     "requirements-dev.txt",
     "package.json",
     "package-lock.json",
+    "tsconfig.json",
+    "tsconfig.app.json",
     "Makefile",
     "ruff.toml",
     "eslint.config.mjs",
@@ -140,16 +142,18 @@
       "criticality": "high",
       "responsibility": "Expose validated filters, snapshot queries, serializers, aggregate statistics and report/export services.",
       "owner": "OSM Atlas maintainers",
-      "reviewed": "2026-11-04",
+      "reviewed": "2026-12-01",
       "paths": {
         "source": [
           "backend/**",
+          "quality/api_schemas/**",
           "templates/reports/**",
           "templates/components/stats_data.html"
         ],
         "tests": [
           "tests/test_validators.py",
           "tests/test_public_api.py",
+          "tests/test_api_contracts.py",
           "tests/test_search_suggest.py",
           "tests/test_problem_filters.py",
           "tests/test_stop_popup.py",
@@ -180,13 +184,18 @@
       "invariants": [
         "Queries use the active published dataset.",
         "Untrusted filters never become SQL syntax.",
-        "Exports preserve the same filter meaning as APIs."
+        "Exports preserve the same filter meaning as APIs.",
+        "JSON API responses validate against quality/api_schemas/*.schema.json."
       ],
       "entrypoints": [
         "backend.services.validators:validate_pagination"
       ],
       "dependencies": [],
-      "contracts": {}
+      "contracts": {
+        "produces": [
+          "web-api-schemas-v1"
+        ]
+      }
     },
     {
       "id": "app.review-ui",
@@ -194,19 +203,27 @@
       "criticality": "high",
       "responsibility": "Render stop, problem, route and operator workflows with shared map lifecycle and filter behavior.",
       "owner": "OSM Atlas maintainers",
-      "reviewed": "2026-11-04",
+      "reviewed": "2026-12-01",
       "paths": {
         "source": [
           "backend/pages/**",
-          "static/js/components/**",
-          "static/js/pages/**",
-          "static/js/shared/constants.js",
-          "static/js/shared/permalinks.js",
+          "frontend/src/components/**",
+          "frontend/src/pages/**",
+          "frontend/src/entries/index.ts",
+          "frontend/src/entries/problems.ts",
+          "frontend/src/entries/routes.ts",
+          "frontend/src/entries/routes-gtfs.ts",
+          "frontend/src/entries/data.ts",
+          "frontend/src/entries/operators.ts",
+          "frontend/src/shared/constants.ts",
+          "frontend/src/shared/osm.ts",
+          "frontend/src/shared/permalinks.ts",
+          "frontend/src/shared/problem-types.ts",
           "templates/pages/**",
           "templates/components/**"
         ],
         "tests": [
-          "tests/js/*.test.js",
+          "tests/js/*.test.ts",
           "tests/e2e/*.spec.mjs",
           "tests/test_map_templates.py",
           "tests/test_navbar_navigation.py",
@@ -231,7 +248,11 @@
         "app.query-api",
         "platform.styles-assets"
       ],
-      "contracts": {}
+      "contracts": {
+        "consumes": [
+          "web-api-schemas-v1"
+        ]
+      }
     },
     {
       "id": "app.docs-delivery",
@@ -239,7 +260,7 @@
       "criticality": "medium",
       "responsibility": "Discover and render the app and engine manuals, diagrams, PDFs, generated quality evidence and the code quality dashboard.",
       "owner": "OSM Atlas maintainers",
-      "reviewed": "2026-11-04",
+      "reviewed": "2026-12-01",
       "paths": {
         "source": [
           "documentation/**",
@@ -251,17 +272,19 @@
           "templates/pages/docs.html",
           "templates/pages/quality.html",
           "templates/components/docs_page_header.html",
-          "static/js/docs/**",
-          "static/js/quality/**",
-          "static/js/shared/mermaid-config.js",
+          "frontend/src/docs/**",
+          "frontend/src/quality/**",
+          "frontend/src/entries/docs.ts",
+          "frontend/src/entries/quality.ts",
+          "frontend/src/shared/mermaid-config.ts",
           "scripts/render_docs_mermaid.mjs"
         ],
         "tests": [
           "tests/test_docs*.py",
           "tests/test_quality_report.py",
           "tests/test_quality_dashboard.py",
-          "tests/js/quality-dashboard.test.js",
-          "tests/js/docs-portal.test.js"
+          "tests/js/quality-dashboard.test.ts",
+          "tests/js/docs-portal.test.ts"
         ]
       },
       "docs": {
@@ -282,7 +305,11 @@
         "platform.styles-assets",
         "app.review-ui"
       ],
-      "contracts": {}
+      "contracts": {
+        "consumes": [
+          "web-api-schemas-v1"
+        ]
+      }
     },
     {
       "id": "platform.schema-deployment",
@@ -290,7 +317,7 @@
       "criticality": "critical",
       "responsibility": "Own migrations, application wiring, deployment configuration and the checks protecting the producer/consumer boundary.",
       "owner": "OSM Atlas maintainers",
-      "reviewed": "2026-11-04",
+      "reviewed": "2026-12-01",
       "paths": {
         "source": [
           "migrations/**",
@@ -302,6 +329,7 @@
           "quality/**",
           "scripts/**",
           ".vscode/**",
+          "frontend/entries.json",
           "docker*.yml",
           "dockerfile",
           "Dockerfile*",
@@ -311,6 +339,7 @@
           "env.example",
           "requirements*.txt",
           "package*.json",
+          "tsconfig*.json",
           "Makefile",
           "*.toml",
           "eslint.config.*",
@@ -356,11 +385,14 @@
       "criticality": "medium",
       "responsibility": "Own CSS tokens, shared layouts, vendor provenance and asset lint rules.",
       "owner": "OSM Atlas maintainers",
-      "reviewed": "2026-11-04",
+      "reviewed": "2026-12-01",
       "paths": {
         "source": [
           "static/css/**",
-          "static/js/shared/**",
+          "frontend/src/shared/**",
+          "frontend/src/entries/base.ts",
+          "frontend/src/entries/theme.ts",
+          "frontend/types/**",
           "templates/layouts/**",
           "templates/errors/**",
           "templates/components/navbar.html",
@@ -373,7 +405,8 @@
         "tests": [
           "tests/test_map_templates.py",
           "tests/test_navbar_navigation.py",
-          "tests/js/pipeline-status.test.js"
+          "tests/js/pipeline-status.test.ts",
+          "tests/js/theme.test.ts"
         ]
       },
       "docs": {
@@ -427,6 +460,23 @@
       ],
       "docs": [
         "documentation/3.5 Pipeline progress.md"
+      ]
+    },
+    {
+      "id": "web-api-schemas-v1",
+      "title": "Web JSON API schemas",
+      "producers": [
+        "app.query-api"
+      ],
+      "consumers": [
+        "app.review-ui",
+        "app.docs-delivery"
+      ],
+      "tests": [
+        "tests/test_api_contracts.py"
+      ],
+      "docs": [
+        "documentation/2.10 Public API.md"
       ]
     }
   ]

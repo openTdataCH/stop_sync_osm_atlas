@@ -148,6 +148,8 @@ jobs:
           cache: npm
       - name: Install Node dependencies
         run: npm ci
+      - name: Build frontend TypeScript bundles
+        run: npm run build:ts
       - name: Check the container matches the Playwright version
         # The locked Playwright names the browser builds it needs; the image must already hold each of them.
         run: |

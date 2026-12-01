@@ -139,7 +139,7 @@ def main() -> int:
             manifest["tool_versions"][package] = version(package)
         except PackageNotFoundError:
             manifest["tool_versions"][package] = "unavailable"
-    for package in ("eslint", "stylelint", "jest", "jscpd"):
+    for package in ("eslint", "stylelint", "jest", "jscpd", "typescript", "esbuild"):
         package_path = ROOT / "node_modules" / package / "package.json"
         if package_path.exists():
             manifest["tool_versions"][package] = json.loads(package_path.read_text())["version"]
@@ -148,7 +148,10 @@ def main() -> int:
     run("catalog-and-architecture", [python, "scripts/quality.py", "check", *engine_option])
     run("python-lint", [python, "-m", "ruff", "check", "backend", "migrations", "scripts", "tests", "documentation"])
     run("template-config-syntax", [python, "scripts/run_quality.py", "syntax"])
+    run("api-types-freshness", ["npm", "run", "check:api-types"])
+    run("typescript-typecheck", ["npm", "run", "typecheck"])
     run("javascript-lint", ["npm", "run", "lint:js"])
+    run("frontend-build", ["npm", "run", "build:ts"])
     run("css-lint", ["npm", "run", "lint:css"])
     run("vendor-cdn", ["npm", "run", "vendor:check-cdn"])
     engine_environment = {
@@ -174,7 +177,7 @@ def main() -> int:
         run("quality-report", [python, "scripts/quality.py", "report", *engine_option])
     else:
         focused_tests = [str(path.relative_to(ROOT)) for path in sorted((ROOT / "tests").glob("test_quality_*.py"))]
-        run("quality-and-contract-unit-tests", [python, "-m", "pytest", "tests/test_result_bundle.py", *focused_tests, "-q"])
+        run("quality-and-contract-unit-tests", [python, "-m", "pytest", "tests/test_result_bundle.py", "tests/test_api_contracts.py", *focused_tests, "-q"])
         print("\nDeeper verification: make quality (Python 3.13 + Node 22 + disposable PostGIS in Docker).")
     failed = [item["name"] for item in manifest["checks"] if item["status"] == "fail"]
     print("\n" + (f"Failed checks: {', '.join(failed)}" if failed else "All requested checks passed."))

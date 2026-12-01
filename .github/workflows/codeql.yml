@@ -28,7 +28,7 @@ jobs:
           config: |
             paths:
               - backend
-              - static/js
+              - frontend/src
             paths-ignore:
               - static/vendor
       - uses: github/codeql-action/analyze@v4

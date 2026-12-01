@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from backend.version import engine_dir  # noqa: E402
 
-CODE_SUFFIXES = {'.py', '.js', '.mjs', '.cjs', '.css', '.html', '.sql', '.sh', '.yml', '.yaml', '.json', '.toml'}
+CODE_SUFFIXES = {'.py', '.ts', '.js', '.mjs', '.cjs', '.css', '.html', '.sql', '.sh', '.yml', '.yaml', '.json', '.toml'}
 
 
 def read_json(path, default=None):
@@ -241,7 +241,7 @@ def relative_report_path(name, root):
             return path.relative_to(root).as_posix()
         except ValueError:
             # CI checkout prefixes differ from the computer rendering the report.
-            for marker in ('/backend/', '/static/js/', '/src/osm_public_transport_matcher/', '/tests/'):
+            for marker in ('/backend/', '/frontend/src/', '/static/js/', '/src/osm_public_transport_matcher/', '/tests/'):
                 if marker in name:
                     return marker[1:] + name.split(marker, 1)[1]
             return None
@@ -289,8 +289,8 @@ def coverage_sanity(roots, ownership):
         if not raw:
             raise ValueError(f'Missing coverage artifact: {name}')
         files = coverage_files(raw, roots[repo], js)
-        prefix = 'static/js/' if js else 'backend/' if repo == 'app' else 'src/'
-        suffix = '.js' if js else '.py'
+        prefix = 'frontend/src/' if js else 'backend/' if repo == 'app' else 'src/'
+        suffix = '.ts' if js else '.py'
         expected = {path for r, path in ownership if r == repo and path.startswith(prefix) and path.endswith(suffix)}
         missing = sorted(expected - files.keys())
         if missing:
@@ -303,7 +303,7 @@ def coverage_sanity(roots, ownership):
                 if not 0 <= row[covered] <= row[total]:
                     raise ValueError(f'{name}: invalid {total} totals for {path}')
         checked += len(expected)
-    return f'Coverage sanity passes for {checked} production files across Python and JavaScript'
+    return f'Coverage sanity passes for {checked} production files across Python and TypeScript'
 
 
 def testcase_file(attributes, root=None):
@@ -363,7 +363,7 @@ def report(roots, catalogs, ownership):
     for repo, module in module_items(catalogs):
         mid = module['id']
         owned = [path for (r, path), owner in ownership.items() if owner == mid and r == repo]
-        executable = [path for path in owned if (path.startswith(('backend/', 'src/')) and path.endswith('.py')) or path.startswith('static/js/')]
+        executable = [path for path in owned if (path.startswith(('backend/', 'src/')) and path.endswith('.py')) or (path.startswith('frontend/src/') and path.endswith('.ts'))]
         missing = [path for path in executable if (repo, path) not in all_files]
         measured = [all_files[(repo, path)] for path in executable if (repo, path) in all_files]
         cov = {'status': 'not_measured'}
@@ -409,25 +409,33 @@ def write_evidence(report, code_map):
     write_json(ROOT / 'quality/evidence.json', dict(schema_version=1, report=report, code_map=code_map))
 
 
-JS_FACTS = Path(__file__).resolve().parent / 'quality_js_symbols.mjs'
+TS_FACTS = Path(__file__).resolve().parent / 'quality_ts_symbols.mjs'
+JS_FACTS = TS_FACTS
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 ROUTE_DECORATORS = {'route', 'get', 'post', 'put', 'patch', 'delete'}
 TEMPLATE_TAG = re.compile(r'{%-?\s*(extends|include|import|from)\s+(["\'])(.+?)\2')
 TEMPLATE_URL_FOR = re.compile(r'url_for\(\s*(["\'])([\w.]+)\1')
 TEMPLATE_PATH = re.compile(r'(["\'])(/[^"\'\s<>{}]+)\1')
 URL_PLACEHOLDER = '{}'
-# Names a framework calls, never the code: a migration's two steps and a JavaScript class's constructor.
+# Names a framework calls, never the code: a migration's two steps and a JavaScript/TypeScript class's constructor.
 FRAMEWORK_NAMES = {'upgrade', 'downgrade', 'constructor'}
 
 
-def javascript_facts(paths):
-    """Parse browser scripts with espree, the parser ESLint uses: symbols, shared globals, references, URLs and requests."""
+def is_frontend_script(path):
+    return (path.endswith('.ts') and not path.endswith('.d.ts')) or path.endswith('.js')
+
+
+def typescript_facts(paths):
+    """Analyze TypeScript/JavaScript modules with the TypeScript Compiler API (ts.createProgram + ts.TypeChecker)."""
     if not paths:
         return {}
-    result = subprocess.run(['node', str(JS_FACTS)], input=json.dumps([str(path) for path in paths]), capture_output=True, text=True)
+    result = subprocess.run(['node', str(TS_FACTS)], input=json.dumps([str(path) for path in paths]), capture_output=True, text=True)
     if result.returncode:
-        raise ValueError(f'JavaScript parsing failed: {result.stderr.strip()}')
+        raise ValueError(f'TypeScript analysis failed: {result.stderr.strip()}')
     return json.loads(result.stdout)
+
+
+javascript_facts = typescript_facts
 
 
 def flask_routes(fid, tree):
@@ -499,12 +507,21 @@ def build_map(roots, catalogs, ownership):
         nodes.append(dict(id=fid, kind='file', module=mid, lines=len(texts[(repo, path)].splitlines())))
         if path.endswith('.py'):
             file_ids[(repo, python_module(path))] = fid
-    python, scripts, top = {}, {}, {}
-    javascript = javascript_facts([roots[repo] / path for repo, path in ownership if path.endswith('.js')])
+    python, top = {}, {}
+    entry_sources = {}
+    for repo, root in roots.items():
+        entries_manifest = read_json(root / 'frontend/entries.json')
+        if entries_manifest:
+            for item in entries_manifest.get('entries', []):
+                if item.get('output') and item.get('source'):
+                    entry_sources[(repo, item['output'])] = item['source']
+    ts_path_to_fid = {str(roots[repo] / path): f'{repo}:{path}' for repo, path in ownership if is_frontend_script(path)}
+    ts_facts = typescript_facts(list(ts_path_to_fid))
+    ts_sids, ts_used_symbols = {}, set()
     # Route references, resolved once every route is known: (source, file, URL or endpoint, line, link kind).
     routes, urls, endpoints, rendered, unmatched, dynamic = [], [], [], [], [], []
     # How often the production code spells each name, and the functions whose name a framework may call unseen.
-    mentions, called_unseen, templates = {'py': Counter(), 'js': Counter()}, set(), []
+    mentions, called_unseen, templates = {'py': Counter(), 'ts': Counter()}, set(), []
     def line_of(text, offset):
         return text.count('\n', 0, offset) + 1
     for (repo, path), mid in ownership.items():
@@ -530,24 +547,17 @@ def build_map(roots, catalogs, ownership):
                     mentions['py'].update(re.findall(r'[A-Za-z_]\w*', node.value))
             top[fid] = {node.name: f'{fid}:{node.name}@{node.lineno}' for node in tree.body if isinstance(node, DEFINITIONS)}
             python[fid] = (repo, path, tree, local)
-        elif path.endswith('.js'):
-            facts = javascript[str(roots[repo] / path)]
+        elif is_frontend_script(path):
+            raw_path = str(roots[repo] / path)
+            facts = ts_facts[raw_path]
             sids = [f"{fid}:{symbol['name']}@{symbol['line']}" for symbol in facts['symbols']]
+            ts_sids[raw_path] = (fid, sids, facts)
             for symbol, sid in zip(facts['symbols'], sids):
-                nodes.append(dict(id=sid, kind='symbol', name=symbol['name'], line=symbol['line'], module=mid, language='js',
+                nodes.append(dict(id=sid, kind='symbol', name=symbol['name'], line=symbol['line'], module=mid, language='ts',
                                   callable=symbol['callable']))
-            mentions['js'].update(facts['mentions'])
-            # A name read inside a function or class is read by it; outside any, by the file.
-            facts['sources'] = [fid if reference['symbol'] is None else sids[reference['symbol']] for reference in facts['references']]
-            for item in facts['links']:
-                edge(fid if item['source'] is None else sids[item['source']], sids[item['target']], item['kind'], line=item['line'])
-            scripts[fid] = facts
-            requested = {item['url'] for item in facts['requests'] if item['url']}
-            for item in facts['requests']:
-                if not item['url']:
-                    dynamic.append(dict(file=fid, line=item['line'], kind='request', expression=item['expression']))
-            for item in facts['strings']:
-                urls.append((fid, fid, item['value'], item['line'], item['value'] in requested))
+                if symbol.get('used'):
+                    ts_used_symbols.add(sid)
+            mentions['ts'].update(facts['mentions'])
         elif path.endswith('.html'):
             templates.append(text)
             for match in TEMPLATE_TAG.finditer(text):
@@ -559,16 +569,39 @@ def build_map(roots, catalogs, ownership):
                 dynamic.append(dict(file=fid, line=line_of(text, match.start()), kind='url_for', expression=match[1]))
             for match in TEMPLATE_PATH.finditer(text):
                 urls.append((fid, fid, match[2], line_of(text, match.start()), False))
-            for order, script in enumerate(re.findall(r'<script\b[^>]*\bsrc\s*=\s*(["\'])(.*?)\1', text, re.S)):
+            loaded_targets = []
+            for script in re.findall(r'<script\b[^>]*\bsrc\s*=\s*(["\'])(.*?)\1', text, re.S):
                 src = script[1]
                 match = re.search(r'filename=["\']([^"\']+)', src)
-                # Jinja quote nesting is resolved separately below.
-                target = match[1] if match else src.removeprefix('/static/')
-                if (repo, 'static/' + target) in ownership:
+                loaded_targets.append(match[1] if match else src.removeprefix('/static/'))
+            for target in re.findall(r'<script[^>]*filename=["\'](js/[^"\']+)', text):
+                if target not in loaded_targets:
+                    loaded_targets.append(target)
+            for order, target in enumerate(loaded_targets):
+                mapped = entry_sources.get((repo, target))
+                if mapped and (repo, mapped) in ownership:
+                    edge(fid, f'{repo}:{mapped}', 'loads', order=order)
+                elif (repo, 'static/' + target) in ownership:
                     edge(fid, f'{repo}:static/{target}', 'loads', order=order)
-            for order, target in enumerate(re.findall(r'<script[^>]*filename=["\'](js/[^"\']+)', text)):
-                if (repo, 'static/' + target) in ownership:
-                    edge(fid, f'{repo}:static/{target}', 'loads', order=order)
+    for raw_path, (fid, sids, facts) in ts_sids.items():
+        for imp in facts['imports']:
+            target_fid = ts_path_to_fid.get(imp['target'])
+            if target_fid:
+                edge(fid, target_fid, 'imports', line=imp['line'])
+        for item in facts['links']:
+            target_entry = ts_sids.get(item['targetFile'])
+            if not target_entry:
+                continue
+            _, target_sids, _ = target_entry
+            source_id = fid if item['source'] is None else sids[item['source']]
+            target_id = target_sids[item['target']]
+            edge(source_id, target_id, item['kind'], line=item['line'])
+        requested = {item['url'] for item in facts['requests'] if item['url']}
+        for item in facts['requests']:
+            if not item['url']:
+                dynamic.append(dict(file=fid, line=item['line'], kind='request', expression=item['expression']))
+        for item in facts['strings']:
+            urls.append((fid, fid, item['value'], item['line'], item['value'] in requested))
     imports = {fid: list(import_bindings(tree, import_context(path))) for fid, (repo, path, tree, _) in python.items()}
     # A package re-exports what its __init__ imports, as `results:write_bundle` does.
     exports = {fid: {**{name: top[target][attribute] for name, module, attribute, _ in imports[fid]
@@ -611,17 +644,6 @@ def build_map(roots, catalogs, ownership):
                     targets = []
                 for target in targets:
                     edge(sid, target, 'calls', line=call.lineno)
-    # Browser scripts share one global scope: a name a script reads but does not declare is the export of the one
-    # script that shares it. A name shared by several scripts is ambiguous, so it is reported instead of linked.
-    shared = {}
-    for fid, facts in scripts.items():
-        for name, line in facts['globals'].items():
-            shared.setdefault(name, []).append(f'{fid}:{name}@{line}')
-    for fid, facts in scripts.items():
-        for reference, source in zip(facts['references'], facts['sources']):
-            targets = shared.get(reference['name'], [])
-            if len(targets) == 1 and reference['name'] not in facts['globals']:
-                edge(source, targets[0], 'uses', line=reference['line'])
     # Requests and links reach a view function through its URL rule or its endpoint name. Asking an API route, or
     # sending a request, uses the view's code. Any other reference to a page is a link, recorded but drawing no
     # module arrow: following a link does not use the page's code.
@@ -649,31 +671,30 @@ def build_map(roots, catalogs, ownership):
         elif not (roots[repo] / 'templates' / name).is_file():
             unmatched.append(dict(file=fid, line=line, kind='template', reference=name))
         # A template that exists but is no code file, as llms.txt, has no node to link to.
-    # A function is unused when the production code never spells its name again, in code, in a template or as a
-    # one-word string: not called, not passed, not imported. Tests are no production code, so a function only its
-    # tests use is unused too. Routes, catalog entry points and names a framework calls are used without being spelled.
-    # Only a function or class can be unused: a value a script shares, as the object it publishes on window for its
-    # tests, holds no code of its own.
+    # A Python function is unused when the production code never spells its name again. A TypeScript function or
+    # method is unused when the TypeScript type checker finds no production call or value reference to that exact
+    # declaration. Routes, catalog entry points and names a framework calls are used without being spelled.
     used_unseen = called_unseen | {route['symbol'] for route in routes}
-    declared = Counter(node['name'].rsplit('.', 1)[-1] for node in nodes if node['kind'] == 'symbol' and node['language'] == 'js')
     template_names = set(re.findall(r'[A-Za-z_$][\w$]*', '\n'.join(templates)))
     for node in nodes:
         if node['kind'] != 'symbol':
             continue
         name = node['name'].rsplit('.', 1)[-1]
-        spelled = mentions[node['language']][name] - (declared[name] if node['language'] == 'js' else 0)
-        node['unused'] = node['callable'] and not (spelled > 0 or name in FRAMEWORK_NAMES or node['id'] in used_unseen or name in template_names)
+        if node['language'] == 'ts':
+            is_used = node['id'] in ts_used_symbols or name in FRAMEWORK_NAMES or node['id'] in used_unseen or name in template_names
+        else:
+            is_used = mentions['py'][name] > 0 or name in FRAMEWORK_NAMES or node['id'] in used_unseen or name in template_names
+        node['unused'] = node['callable'] and not is_used
     graph = dict(generated_at=datetime.now(timezone.utc).isoformat(),
                  limitations=['Python import syntax is exact; runtime resolution can differ.',
                               'Python calls resolve through local definitions and imports only; calls through objects, attributes of instances and dynamic dispatch are missing.',
-                              'JavaScript is parsed with espree. A global a script reads is linked to the one script that shares it; whether both load on the same page is not checked.',
-                              'JavaScript calls resolve through the names in scope only; calls through objects, such as this.render(), and methods of objects passed around are missing.',
+                              'TypeScript modules are analysed with the TypeScript Compiler API (ts.TypeChecker): static ES imports, local and cross-file calls, this.method() and typed object method calls are resolved across the program; dynamic property lookups and ambient global libraries remain unlinked.',
                               'HTTP requests and page links reach a Flask route through its URL text or url_for endpoint. A URL built at runtime is listed as a blind spot, not linked.',
                               'Shared database tables, external services and the data a view passes to its template are not links.',
-                              'A function is marked unused when no production code spells its name. A name shared with a used function hides an unused one; a function reached only through a name built at runtime is marked wrongly. A value that is no function or class, as a variable or the object a script publishes, is never marked.'],
+                              'A TypeScript function or method is marked unused when the TypeScript type checker finds no production call or value reference to that declaration. A Python function is marked unused when no production code spells its name. A value that is no function or class is never marked.'],
                  routes=[{key: value for key, value in route.items() if key != 'regex'} for route in routes],
                  blind_spots=dict(unmatched=unique_rows(unmatched), dynamic=unique_rows(dynamic),
-                                  shared_names=[dict(name=name, symbols=sorted(sids)) for name, sids in sorted(shared.items()) if len(sids) > 1]),
+                                  shared_names=[]),
                  nodes=list({node['id']: node for node in nodes}.values()), edges=list({json.dumps(item, sort_keys=True): item for item in edges}.values()))
     return code_map(graph, catalogs)
 
@@ -769,7 +790,7 @@ def debt(roots, catalogs, ownership, write_baseline=False):
     raw_dir = ROOT / 'quality/raw'
     raw_dir.mkdir(parents=True, exist_ok=True)
     exclusions = read_json(ROOT / 'quality/exclusions.json')['duplication']
-    files = [(repo, path) for repo, path in ownership if Path(path).suffix in {'.py', '.js', '.mjs', '.cjs', '.css', '.html', '.sh', '.yml', '.yaml'} and not excluded(path, exclusions)]
+    files = [(repo, path) for repo, path in ownership if Path(path).suffix in {'.py', '.ts', '.js', '.mjs', '.cjs', '.css', '.html', '.sh', '.yml', '.yaml'} and not excluded(path, exclusions)]
     command = [str(ROOT / 'node_modules/.bin/jscpd'), '--min-lines', '10', '--min-tokens', '70', '--reporters', 'json', '--output', str(raw_dir / 'jscpd'), '--silent']
     subprocess.run(command + [str(roots[repo] / path) for repo, path in files], check=True, cwd=ROOT)
     findings = []

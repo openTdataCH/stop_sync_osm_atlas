@@ -32,6 +32,32 @@ if ! git -C engine cat-file -e "$pin^{commit}" 2>/dev/null; then
 fi
 git -C engine checkout --quiet --detach "$pin"
 
+# 1b. Compiled frontend JavaScript bundles (Strategy B: release tarball for tagged checkouts,
+#     or local build if Node/npm is available).
+app_tag=$(git describe --tags --exact-match --match 'v*' 2>/dev/null || true)
+if [ -n "$app_tag" ] && command -v curl >/dev/null 2>&1; then
+    bundle_url="https://github.com/openTdataCH/stop_sync_osm_atlas/releases/download/${app_tag}/frontend-${app_tag}.tar.gz"
+    stage_dir=$(mktemp -d)
+    if curl -fsSL "$bundle_url" | tar -xz -C "$stage_dir"; then
+        rm -rf static/js.prev
+        [ -d static/js ] && mv static/js static/js.prev
+        mv "$stage_dir" static/js
+        rm -rf static/js.prev
+    else
+        rm -rf "$stage_dir"
+        echo "Warning: could not download $bundle_url; falling back to local build if npm is installed." >&2
+    fi
+fi
+if [ ! -f static/js/base.js ]; then
+    if command -v npm >/dev/null 2>&1; then
+        npm ci --silent
+        NODE_ENV=production npm run build:ts
+    else
+        echo "Missing compiled static/js/ bundles. Check out a tagged release with published assets or install Node 22 and run 'npm ci && npm run build:ts'." >&2
+        exit 2
+    fi
+fi
+
 # 2. One virtualenv for the website, the scheduler and the engine command. pip reinstalls a local folder every time,
 #    so the installed engine matches the checkout although its version number does not change with every commit.
 if [ ! -x "$venv/bin/python" ]; then

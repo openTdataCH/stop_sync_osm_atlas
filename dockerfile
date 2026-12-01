@@ -7,6 +7,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends chromium \
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY scripts/render_docs_mermaid.mjs ./scripts/render_docs_mermaid.mjs
+COPY scripts/build_frontend.mjs ./scripts/build_frontend.mjs
+COPY tsconfig.json tsconfig.app.json ./
+COPY frontend ./frontend
 COPY documentation ./documentation
 # ``engine`` is a named build context supplied by Compose (or with
 # ``docker build --build-context engine=...``). The review app never vendors
@@ -15,6 +18,7 @@ COPY documentation ./documentation
 COPY --from=engine /documentation ./engine/documentation
 COPY --from=engine /pyproject.toml ./engine/pyproject.toml
 RUN npm run docs:render-mermaid
+RUN NODE_ENV=production npm run build:ts
 
 FROM python:3.13-slim-bookworm AS app-stage
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
@@ -40,6 +44,7 @@ COPY --chown=app:app documentation ./documentation
 COPY --from=engine --chown=app:app /documentation ./engine/documentation
 COPY --from=engine --chown=app:app /pyproject.toml ./engine/pyproject.toml
 COPY --from=docs-diagram-stage --chown=app:app /app/documentation/generated/diagrams ./documentation/generated/diagrams
+COPY --from=docs-diagram-stage --chown=app:app /app/static/js ./static/js
 COPY --chown=app:app README.md LICENSE entrypoint.sh engine.ref ./
 RUN mkdir -p data .cache && chown app:app data .cache && chmod +x entrypoint.sh
 USER app

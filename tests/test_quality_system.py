@@ -68,7 +68,7 @@ def test_the_pattern_with_the_longest_fixed_start_owns_a_file():
     assert quality.owners_of('backend/jobs/run.py', modules) == ['jobs']
     assert quality.owners_of('backend/services/docs_render.py', modules) == ['docs']
     assert quality.owners_of('backend/blueprints/docs.py', modules) == ['docs']
-    assert quality.owners_of('static/js/page.js', modules) == []
+    assert quality.owners_of('frontend/src/page.ts', modules) == []
     modules.append({'id': 'second', 'paths': {'source': ['backend/jobs/**/*.py']}})
     assert quality.owners_of('backend/jobs/run.py', modules) == ['jobs', 'second']
 
@@ -79,8 +79,8 @@ def test_python_coverage_requires_branch_measurement(tmp_path):
 
 
 def test_javascript_coverage_counts_never_executed_statements(tmp_path):
-    data = {'static/js/a.js': {'statementMap': {'0': {'start': {'line': 1}}, '1': {'start': {'line': 2}}}, 's': {'0': 1, '1': 0}, 'b': {'0': [1, 0]}}}
-    result = quality.coverage_files(data, tmp_path, True)['static/js/a.js']
+    data = {'frontend/src/a.ts': {'statementMap': {'0': {'start': {'line': 1}}, '1': {'start': {'line': 2}}}, 's': {'0': 1, '1': 0}, 'b': {'0': [1, 0]}}}
+    result = quality.coverage_files(data, tmp_path, True)['frontend/src/a.ts']
     assert result['lines'] == 2
     assert result['covered_lines'] == 1
     assert result['branches'] == 2
@@ -190,13 +190,13 @@ def test_map_resolves_calls_through_imports_and_reports_each_module_interface(tm
         'backend/services/__init__.py': 'from backend.services.store import save\n',
         'backend/services/store.py': 'def save():\n    return _private()\n\n\ndef _private():\n    return 1\n',
         'backend/api.py': 'from backend.services import store\nfrom backend.services import save as persist\n\n\ndef handle():\n    store.save()\n    return persist()\n',
-        'static/js/shared.js': 'function formatValue(value) {\n    function inner() {}\n    return inner(value);\n}\n',
-        'static/js/page.js': 'formatValue(inner());\nfunction render() {\n    return [formatValue(1), render];\n}\nrender();\n',
+        'frontend/src/shared.ts': 'export function formatValue(value: number): number {\n    function inner(v: number): number { return v; }\n    return inner(value);\n}\nexport class Formatter {\n    format(value: number): number { return this.wrap(value); }\n    wrap(value: number): number { return formatValue(value); }\n}\n',
+        'frontend/src/page.ts': "import { Formatter, formatValue } from './shared';\nfunction render(): number[] {\n    const formatter = new Formatter();\n    return [formatValue(1), formatter.format(2)];\n}\nrender();\n",
     }
     for name, text in sources.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(text)
-    store_files = {'backend/services/__init__.py', 'backend/services/store.py', 'static/js/shared.js'}
+    store_files = {'backend/services/__init__.py', 'backend/services/store.py', 'frontend/src/shared.ts'}
     ownership = {('app', name): 'app.store' if name in store_files else 'app.api' for name in sources}
     def module(mid, entrypoints=()):
         return dict(id=mid, title=mid, criticality='high', responsibility='r', owner='o', reviewed='2026-11-02', invariants=[],
@@ -213,23 +213,23 @@ def test_map_resolves_calls_through_imports_and_reports_each_module_interface(tm
     assert (api, save, 'uses') in edges
     assert ('app:backend/api.py:handle@5', save, 'calls') in edges
     assert (save, 'app:backend/services/store.py:_private@5', 'calls') in edges
-    # Only top-level browser declarations are visible to other scripts.
-    assert ('app:static/js/page.js', 'app:static/js/shared.js:formatValue@1', 'uses') in edges
-    assert not any(target.endswith(':inner@2') for _, target, kind in edges if kind == 'uses')
-    # Inside a script, a call or reference links the function around it to the function of the same file it names,
-    # and a global read inside a function is read by that function.
-    render = 'app:static/js/page.js:render@2'
-    assert ('app:static/js/shared.js:formatValue@1', 'app:static/js/shared.js:inner@2', 'calls') in edges
-    assert ('app:static/js/page.js', render, 'calls') in edges
-    assert (render, 'app:static/js/shared.js:formatValue@1', 'uses') in edges
+    # TypeScript static ES imports, cross-file calls, and this.method() / typed instance calls resolve precisely.
+    assert ('app:frontend/src/page.ts', 'app:frontend/src/shared.ts', 'imports') in links
+    render = 'app:frontend/src/page.ts:render@2'
+    assert ('app:frontend/src/shared.ts:formatValue@1', 'app:frontend/src/shared.ts:inner@2', 'calls') in edges
+    assert ('app:frontend/src/shared.ts:Formatter.format@6', 'app:frontend/src/shared.ts:Formatter.wrap@7', 'calls') in edges
+    assert ('app:frontend/src/page.ts', render, 'calls') in edges
+    assert (render, 'app:frontend/src/shared.ts:formatValue@1', 'calls') in edges
+    assert (render, 'app:frontend/src/shared.ts:Formatter.format@6', 'calls') in edges
     assert not any(source == target == render for source, target, _ in edges)
 
-    assert [(row['name'], row['used_by']) for row in code_map['interface']['app.store']] == [('save', ['app.api']), ('formatValue', ['app.api'])]
+    interface_names = {row['name'] for row in code_map['interface']['app.store']}
+    assert {'save', 'formatValue', 'Formatter', 'Formatter.format'} <= interface_names
     assert code_map['modules'][1]['entrypoints'] == [{'entry': 'backend.services:save', 'symbol': save}]
     assert {'source': api, 'target': 'app:backend/services/store.py', 'kind': 'calls', 'count': 2} in code_map['links']
 
 
-def test_map_links_requests_templates_and_browser_namespaces_and_reports_blind_spots(tmp_path, monkeypatch):
+def test_map_links_requests_templates_and_ts_entries_and_reports_blind_spots(tmp_path, monkeypatch):
     monkeypatch.setattr(quality, 'ROOT', tmp_path)
     sources = {
         'backend/app.py': "from flask import Flask, render_template\n\napp = Flask(__name__)\n\n\n@app.route('/')\ndef index():\n"
@@ -237,14 +237,14 @@ def test_map_links_requests_templates_and_browser_namespaces_and_reports_blind_s
         'backend/api.py': "from flask import Blueprint, url_for\n\napi_bp = Blueprint('api', __name__)\n\n\n"
                           "@api_bp.route('/api/items/<item_id>', methods=['GET', 'POST'])\ndef item(item_id):\n    return url_for('index')\n\n\n"
                           "@api_bp.get('/api/unused')\ndef unused():\n    return render_template(name)\n",
-        'templates/layouts/base.html': '<script src="{{ url_for(\'static\', filename=\'js/page.js\') }}"></script>\n',
+        'templates/layouts/base.html': '<script type="module" src="{{ url_for(\'static\', filename=\'js/page.js\') }}"></script>\n',
         'templates/pages/index.html': '{% extends "layouts/base.html" %}\n<a href="{{ url_for(\'index\') }}">Home</a>\n'
                                       '<div data-url="{{ url_for(\'api.item\', item_id=1) }}"></div>\n{% include "missing.html" %}\n',
-        'static/js/page.js': "fetch('/api/items/' + id);\nSharedUtils.fetchJson(config.url);\nvar namespace = window.Shared = window.Shared || {};\n"
-                             "namespace.Tool = function () {};\nvar gone = '/api/gone';\nfunction load(url) {\n    return fetch(url);\n}\n",
-        'static/js/other.js': 'Shared.Tool();\nhelper();\n// Shared.Missing() in a comment is no use.\n',
-        'static/js/a.js': 'function helper() {}\n',
-        'static/js/b.js': 'function helper() {}\n',
+        'frontend/entries.json': json.dumps({'entries': [{'output': 'js/page.js', 'source': 'frontend/src/page.ts', 'format': 'esm'}]}),
+        'frontend/src/page.ts': "export function tool(): void {}\nconst id = '1';\nfetch('/api/items/' + id);\n"
+                                "const config = { url: '' };\nfetchApi(config.url);\nexport const gone = '/api/gone';\n"
+                                "export function fetchApi(url: string): Promise<Response> {\n    return fetch(url);\n}\n",
+        'frontend/src/other.ts': "import { tool } from './page';\ntool();\n// tool() in a comment is not a second edge.\n",
     }
     for name, text in sources.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
@@ -257,7 +257,7 @@ def test_map_links_requests_templates_and_browser_namespaces_and_reports_blind_s
     code_map = quality.build_map({'app': tmp_path}, catalogs, ownership)
     edges = {(item['source'], item['target'], item['kind']) for item in code_map['symbol_links'] + code_map['links']}
     index, item = 'app:backend/app.py:index@7', 'app:backend/api.py:item@7'
-    page, home = 'app:static/js/page.js', 'app:templates/pages/index.html'
+    page, home = 'app:frontend/src/page.ts', 'app:templates/pages/index.html'
 
     assert {(route['pattern'], route['endpoint'], tuple(route['methods'])) for route in code_map['routes']} == {
         ('/', 'index', ('GET',)), ('/api/items/<item_id>', 'api.item', ('GET', 'POST')), ('/api/unused', 'api.unused', ('GET',))}
@@ -267,19 +267,17 @@ def test_map_links_requests_templates_and_browser_namespaces_and_reports_blind_s
     assert (home, index, 'links') in edges
     assert ('app:backend/api.py:item@7', index, 'links') in edges
     assert (home, 'app:templates/layouts/base.html', 'extends') in edges
+    assert ('app:templates/layouts/base.html', page, 'loads') in edges
     assert (index, home, 'renders') in edges
-    # A namespace member links to the script that defines it; a name in a comment does not.
-    assert ('app:static/js/other.js', 'app:static/js/page.js:Shared.Tool@4', 'uses') in edges
-    assert not any('Missing' in target for _, target, _ in edges)
-    assert not any(source == 'app:static/js/other.js' and 'helper' in target for source, target, _ in edges)
+    assert ('app:frontend/src/other.ts', 'app:frontend/src/page.ts:tool@1', 'calls') in edges
 
     # A request inside a wrapper, with the wrapper's parameter as its URL, is no blind spot of its own.
     spots = code_map['blind_spots']
     assert [(row['file'], row['line'], row['kind'], row['reference']) for row in spots['unmatched']] == [
-        (page, 5, 'url', '/api/gone'), (home, 4, 'template', 'missing.html')]
+        (page, 6, 'url', '/api/gone'), (home, 4, 'template', 'missing.html')]
     assert [(row['file'], row['line'], row['kind'], row['expression']) for row in spots['dynamic']] == [
-        ('app:backend/api.py', 13, 'render_template', 'name'), (page, 2, 'request', 'config.url')]
-    assert spots['shared_names'] == [{'name': 'helper', 'symbols': ['app:static/js/a.js:helper@1', 'app:static/js/b.js:helper@1']}]
+        ('app:backend/api.py', 13, 'render_template', 'name'), (page, 5, 'request', 'config.url')]
+    assert spots['shared_names'] == []
 
     routes = {route['endpoint']: route for route in code_map['routes']}
     assert routes['api.item']['requested_by'] == [page, home]
@@ -302,30 +300,44 @@ def test_map_marks_functions_no_production_code_names_and_draws_the_recorded_clo
                             "@functools.cache\ndef registered():\n    return 3\n\n\ndef by_name():\n    return 4\n\n\ndef in_template():\n    return 5\n\n\n"
                             "class Row:\n    def __repr__(self):\n        return getattr(self, 'by_name')\n",
         'migrations/step.py': 'def upgrade():\n    pass\n',
-        'templates/page.html': '{{ in_template() }} <a onclick="clicked()">x</a>\n',
-        'static/js/page.js': "function clicked() {}\nfunction orphanScript() {}\nfunction built() {}\nvar markup = '<a onclick=\"built()\">';\n"
-                             "class Panel {\n    constructor() {}\n    open() {}\n}\nnew Panel();\nwindow.PageHandle = { start: clicked };\n",
-        'static/js/copy.js': 'function clicked() {}\n',
+        'templates/page.html': '{{ in_template() }}\n',
+        'frontend/src/page.ts': (
+            "export function active(): void {}\n"
+            "function orphanScript(): void {}\n"
+            "class Panel {\n    constructor() {}\n    open(): void {}\n}\n"
+            "export const PageHandle = { start: active };\nnew Panel();\n"
+        ),
+        # A second declaration with the same name (`active`) is NOT hidden by the used one in page.ts.
+        'frontend/src/copy.ts': 'export function active(): void {}\n',
     }
     for name, text in sources.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(text)
     (tmp_path / 'quality/raw').mkdir(parents=True)
-    places = [{'file': 'app:static/js/page.js', 'start': 1, 'end': 12, 'start_column': 0}, {'file': 'app:static/js/copy.js', 'start': 1, 'end': 12}]
+    places = [{'file': 'app:frontend/src/page.ts', 'start': 1, 'end': 12, 'start_column': 0}, {'file': 'app:frontend/src/copy.ts', 'start': 1, 'end': 12}]
     (tmp_path / 'quality/raw/debt.json').write_text(json.dumps({'findings': [
-        {'id': 'one', 'kind': 'clone', 'files': ['app:static/js/page.js', 'app:static/js/copy.js'], 'lines': 12, 'fragment': 'text', 'locations': places},
-        {'id': 'two', 'kind': 'clone', 'files': ['app:static/js/page.js', 'app:tests/gone.js'], 'lines': 12, 'locations': places}]}))
+        {'id': 'one', 'kind': 'clone', 'files': ['app:frontend/src/page.ts', 'app:frontend/src/copy.ts'], 'lines': 12, 'fragment': 'text', 'locations': places},
+        {'id': 'two', 'kind': 'clone', 'files': ['app:frontend/src/page.ts', 'app:tests/gone.ts'], 'lines': 12, 'fragment': 'text', 'locations': places}]}))
     module = dict(id='app.web', title='web', criticality='high', responsibility='r', owner='o', reviewed='2026-11-11', invariants=[],
                   entrypoints=['backend.tools:entry'], dependencies=[], paths={'source': [], 'tests': []}, docs={})
     code_map = quality.build_map({'app': tmp_path}, {'app': {'modules': [module], 'contracts': []}}, {('app', name): 'app.web' for name in sources})
-    # Used without being named: an entry point, a decorated function, a special method, a migration step, a
-    # constructor. Named: in code, in a template, in markup built in a string, as a one-word string, by another script.
-    # No function or class, so never unused: the variable markup and the object PageHandle, which nothing names again.
-    assert sorted(row['name'] for row in code_map['symbols'] if row.get('unused')) == ['Row', 'open', 'orphan', 'orphanScript']
-    assert all('unused' not in row for row in code_map['symbols'] if row['name'] in ('used', 'entry', 'clicked'))
+    # Semantic TypeScript usage distinguishes `page.ts:active` (referenced by PageHandle) from `copy.ts:active` (unused).
+    unused = sorted((row['file'], row['name']) for row in code_map['symbols'] if row.get('unused'))
+    assert unused == [
+        ('app:backend/tools.py', 'Row'),
+        ('app:backend/tools.py', 'orphan'),
+        ('app:frontend/src/copy.ts', 'active'),
+        ('app:frontend/src/page.ts', 'Panel.open'),
+        ('app:frontend/src/page.ts', 'orphanScript'),
+    ]
+    assert all('unused' not in row for row in code_map['symbols'] if (row['file'], row['name']) in {
+        ('app:backend/tools.py', 'used'),
+        ('app:backend/tools.py', 'entry'),
+        ('app:frontend/src/page.ts', 'active'),
+    })
     # A clone joins two files of the map; its lines come from the last duplication run.
-    assert code_map['clones'] == [{'files': ['app:static/js/page.js', 'app:static/js/copy.js'], 'lines': 12, 'locations': [
-        {'file': 'app:static/js/page.js', 'start': 1, 'end': 12}, {'file': 'app:static/js/copy.js', 'start': 1, 'end': 12}]}]
+    assert code_map['clones'] == [{'files': ['app:frontend/src/page.ts', 'app:frontend/src/copy.ts'], 'lines': 12, 'locations': [
+        {'file': 'app:frontend/src/page.ts', 'start': 1, 'end': 12}, {'file': 'app:frontend/src/copy.ts', 'start': 1, 'end': 12}]}]
 
 
 def test_route_table_matches_the_registered_flask_routes(app):
