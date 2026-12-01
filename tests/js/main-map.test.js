@@ -365,4 +365,35 @@ describe('Index map adapter', () => {
         activeFilters.osmEntityTypes = [];
         window.loadDataForViewport();
     });
+
+    test('renders both OSM and ATLAS icons in the header summary stats', async () => {
+        const summary = document.createElement('div');
+        summary.id = 'headerSummaryInfo';
+        const stats = document.createElement('div');
+        stats.id = 'headerSummaryStats';
+        summary.appendChild(stats);
+        document.body.appendChild(summary);
+        window.fetch = global.fetch = jest.fn(() => Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({
+                total_osm_stops: 49474,
+                matched_osm_stops: 41855,
+                total_atlas_stops: 55169,
+                matched_atlas_stops: 49266
+            })
+        }));
+
+        try {
+            window.updateHeaderSummary();
+            await new Promise(resolve => setTimeout(resolve, 0));
+
+            const icons = Array.from(stats.querySelectorAll('img.header-summary__stat-icon'))
+                .map(img => img.getAttribute('src'));
+            expect(icons).toEqual(['/static/osm.svg', '/static/atlas.svg']);
+            expect(stats.textContent).toContain('49,474 OSM stops');
+            expect(stats.textContent).toContain('55,169 ATLAS stops');
+        } finally {
+            summary.remove();
+        }
+    });
 });

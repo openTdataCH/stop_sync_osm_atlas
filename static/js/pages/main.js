@@ -1161,7 +1161,7 @@ function updateHeaderSummary() {
             summaryHtml += `<div class="header-summary__stat"><img class="header-summary__stat-icon" src="/static/osm.svg" alt="OSM icon">${SharedUtils.formatCount(totalOSM)} OSM stops, <span class="header-summary__rate header-summary__rate--success">${osmPercentage}% matched</span></div>`;
         }
         if (totalATLAS > 0) {
-            summaryHtml += `<div class="header-summary__stat">${SharedUtils.formatCount(totalATLAS)} ${SharedUtils.sourceLabelHtml()} stops, <span class="header-summary__rate header-summary__rate--primary">${atlasPercentage}% matched</span></div>`;
+            summaryHtml += `<div class="header-summary__stat"><img class="header-summary__stat-icon" src="/static/atlas.svg" alt="ATLAS icon">${SharedUtils.formatCount(totalATLAS)} ${SharedUtils.sourceLabelHtml()} stops, <span class="header-summary__rate header-summary__rate--primary">${atlasPercentage}% matched</span></div>`;
         }
 
         if (!summaryHtml) { // Fallback if both counts are zero for some reason based on filters
