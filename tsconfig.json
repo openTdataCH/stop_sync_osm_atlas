@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "types": ["jest", "leaflet"]
+  },
+  "include": [
+    "frontend/src/**/*.ts",
+    "frontend/types/**/*.d.ts",
+    "tests/js/**/*.ts"
+  ]
+}

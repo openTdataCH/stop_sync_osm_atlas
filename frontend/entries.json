@@ -1,0 +1,54 @@
+{
+  "entries": [
+    {
+      "output": "js/theme.js",
+      "source": "frontend/src/entries/theme.ts",
+      "format": "iife"
+    },
+    {
+      "output": "js/base.js",
+      "source": "frontend/src/entries/base.ts",
+      "format": "esm"
+    },
+    {
+      "output": "js/pages/index.js",
+      "source": "frontend/src/entries/index.ts",
+      "format": "esm"
+    },
+    {
+      "output": "js/pages/problems.js",
+      "source": "frontend/src/entries/problems.ts",
+      "format": "esm"
+    },
+    {
+      "output": "js/pages/routes.js",
+      "source": "frontend/src/entries/routes.ts",
+      "format": "esm"
+    },
+    {
+      "output": "js/pages/routes-gtfs.js",
+      "source": "frontend/src/entries/routes-gtfs.ts",
+      "format": "esm"
+    },
+    {
+      "output": "js/pages/data.js",
+      "source": "frontend/src/entries/data.ts",
+      "format": "esm"
+    },
+    {
+      "output": "js/pages/operators.js",
+      "source": "frontend/src/entries/operators.ts",
+      "format": "esm"
+    },
+    {
+      "output": "js/pages/quality.js",
+      "source": "frontend/src/entries/quality.ts",
+      "format": "esm"
+    },
+    {
+      "output": "js/pages/docs.js",
+      "source": "frontend/src/entries/docs.ts",
+      "format": "esm"
+    }
+  ]
+}

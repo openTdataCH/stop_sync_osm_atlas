@@ -1,20 +1,5 @@
 import globals from 'globals';
-
-// Classic browser scripts publish these entry points across ordered script tags.
-const browserEntrypoints = Object.fromEntries([
-    'L', 'bootstrap', 'mermaid', 'cytoscape',
-    'AppConstants', 'ExportProgress', 'FilterChipUtils', 'HeaderSummary', 'LineRenderer',
-    'MapComponents', 'MapCore', 'MapEntityAdapters', 'MapLayerRegistry',
-    'MapPopupController', 'MapRenderer', 'MapShared', 'MapViewportLoader',
-    'MapLegend', 'MobileFilters', 'OperatorDropdown', 'PopupRenderer', 'PopupUtils', 'SearchSuggest',
-    'Permalinks', 'ProblemsArea', 'ProblemsData', 'ProblemsMap', 'ProblemsPage', 'ProblemsPermalink', 'ProblemsRenderer', 'ProblemsState', 'ProblemsUI', 'QualityDashboard',
-    'SharedUtils', 'activeFilters', 'topNLayer', 'stopsById',
-    'fetchAndCenterSpecificStop', 'loadDataForViewport', 'updateHeaderSummary',
-    'loadTopNMatches', 'initFilterEventHandlers', 'updateFiltersUI',
-    'updateActiveFilters', 'getActiveFilterCount', 'parseSmartSearchInput',
-    'routeVariantsParam', 'fetchRouteVariants', 'addRouteVariantFilter', 'syncRouteVariantUrl',
-    'restoreFiltersFromUrl', 'enableFilterUrlSync'
-].map(name => [name, 'readonly']));
+import tseslint from 'typescript-eslint';
 
 const correctness = {
     'constructor-super': 'error',
@@ -31,43 +16,84 @@ const correctness = {
     'no-unreachable': 'error',
     'no-unsafe-finally': 'error',
     'no-unsafe-negation': 'error',
-    // Messages use SharedUtils.notify(), a toast that does not block the page.
+    // Messages use notify(), a toast that does not block the page.
     'no-alert': 'error',
-    'no-undef': 'error',
-    'no-unused-vars': ['error', { vars: 'local', args: 'none', caughtErrors: 'none' }],
-    'valid-typeof': 'error'
+    'valid-typeof': 'error',
 };
 
 export default [
-    { ignores: ['static/vendor/**', 'node_modules/**', 'quality/raw/**'] },
     {
-        files: ['static/js/**/*.js', 'tests/js/**/*.js', 'tests/js/**/*.cjs', 'tests/e2e/**/*.mjs', 'playwright.config.mjs', 'scripts/**/*.mjs', 'scripts/**/*.cjs', 'scripts/**/*.js'],
-        languageOptions: { globals: { ...globals.browser, ...browserEntrypoints } },
-        rules: correctness
+        ignores: [
+            'static/js/**',
+            'static/vendor/**',
+            'node_modules/**',
+            'quality/raw/**',
+            'frontend/types/api.d.ts',
+        ],
+    },
+    {
+        files: ['frontend/src/**/*.ts', 'tests/js/**/*.ts'],
+        languageOptions: {
+            parser: tseslint.parser,
+            parserOptions: {
+                ecmaVersion: 'latest',
+                sourceType: 'module',
+            },
+            globals: {
+                ...globals.browser,
+                L: 'readonly',
+            },
+        },
+        plugins: {
+            '@typescript-eslint': tseslint.plugin,
+        },
+        rules: {
+            ...correctness,
+            'no-undef': 'off',
+            'no-unused-vars': 'off',
+            '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
+            '@typescript-eslint/no-explicit-any': 'error',
+            '@typescript-eslint/consistent-type-imports': ['error', { prefer: 'type-imports' }],
+            'no-eval': 'error',
+            'no-implied-eval': 'error',
+        },
+    },
+    {
+        files: ['tests/js/**/*.ts'],
+        languageOptions: {
+            globals: {
+                ...globals.browser,
+                ...globals.node,
+                ...globals.jest,
+                L: 'readonly',
+            },
+        },
+        rules: {
+            // Tests occasionally cast partial Leaflet/DOM mocks; keep `any` banned even in tests.
+            '@typescript-eslint/no-explicit-any': 'error',
+        },
     },
     {
         files: ['tests/e2e/**/*.mjs', 'playwright.config.mjs'],
-        languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } }
-    },
-    {
-        files: ['static/js/**/*.js'],
-        languageOptions: { sourceType: 'script' }
-    },
-    {
-        files: ['tests/js/**/*.js', 'tests/js/**/*.cjs'],
-        languageOptions: { sourceType: 'commonjs', globals: { ...globals.node, ...globals.jest } }
-    },
-    {
-        files: ['tests/js/**/*.test.js', 'tests/js/setup.js', 'tests/js/load-map-components.js'],
+        languageOptions: {
+            sourceType: 'module',
+            globals: { ...globals.node, ...globals.browser },
+        },
         rules: {
-            'no-restricted-syntax': ['error', {
-                selector: "CallExpression[callee.property.name='eval']",
-                message: 'Use load-browser-script so production browser code is included in coverage.'
-            }]
-        }
+            ...correctness,
+            'no-undef': 'error',
+            'no-unused-vars': ['error', { vars: 'local', args: 'none', caughtErrors: 'none' }],
+        },
     },
     {
-        files: ['scripts/**'],
-        languageOptions: { globals: globals.node }
-    }
+        files: ['scripts/**/*.mjs', 'scripts/**/*.cjs', 'scripts/**/*.js', 'tests/js/**/*.cjs'],
+        languageOptions: {
+            globals: globals.node,
+        },
+        rules: {
+            ...correctness,
+            'no-undef': 'error',
+            'no-unused-vars': ['error', { vars: 'local', args: 'none', caughtErrors: 'none' }],
+        },
+    },
 ];
