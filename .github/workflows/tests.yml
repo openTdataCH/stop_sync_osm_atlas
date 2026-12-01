@@ -87,6 +87,11 @@ jobs:
     name: Playwright E2E
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The Playwright image already holds the browsers and the system libraries they need, so the job
+    # downloads nothing from the Ubuntu mirror. Its tag must match @playwright/test in package-lock.json;
+    # the first step after npm ci checks that.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
     services:
       postgres:
         image: postgis/postgis:16-3.4
@@ -94,15 +99,14 @@ jobs:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test
           POSTGRES_DB: transport_test
-        ports:
-          - 5432:5432
         options: >-
           --health-cmd "pg_isready -U test -d transport_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URI: postgresql+psycopg://test:test@localhost:5432/transport_test
+      # Inside a container job the service is reached by its name, not localhost.
+      DATABASE_URI: postgresql+psycopg://test:test@postgres:5432/transport_test
       FLASK_APP: backend/app.py
       PYTHONPATH: .
       BASE_URL: http://127.0.0.1:5001
@@ -129,10 +133,24 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install Node dependencies and Playwright browsers
+      - name: Install Node dependencies
+        run: npm ci
+      - name: Check the container matches the Playwright version
+        # The locked Playwright names the browser builds it needs; the image must already hold each of them.
         run: |
-          npm ci
-          npx playwright install --with-deps chromium webkit
+          dirs=$(npx playwright install --dry-run chromium webkit | awk '/Install location:/ { print $3 }')
+          if [ -z "$dirs" ]; then
+            echo "::error::playwright install --dry-run listed no browsers."
+            exit 1
+          fi
+          missing=0
+          for dir in $dirs; do
+            if [ ! -d "$dir" ]; then
+              echo "::error::The container image lacks $dir; set its tag to the @playwright/test version in package-lock.json."
+              missing=1
+            fi
+          done
+          exit $missing
       - name: Seed database and build quality map
         run: |
           python backend/importing/init.py
