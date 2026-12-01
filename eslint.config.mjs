@@ -41,9 +41,13 @@ const correctness = {
 export default [
     { ignores: ['static/vendor/**', 'node_modules/**', 'quality/raw/**'] },
     {
-        files: ['static/js/**/*.js', 'tests/js/**/*.js', 'tests/js/**/*.cjs', 'scripts/**/*.mjs', 'scripts/**/*.cjs', 'scripts/**/*.js'],
+        files: ['static/js/**/*.js', 'tests/js/**/*.js', 'tests/js/**/*.cjs', 'tests/e2e/**/*.mjs', 'playwright.config.mjs', 'scripts/**/*.mjs', 'scripts/**/*.cjs', 'scripts/**/*.js'],
         languageOptions: { globals: { ...globals.browser, ...browserEntrypoints } },
         rules: correctness
+    },
+    {
+        files: ['tests/e2e/**/*.mjs', 'playwright.config.mjs'],
+        languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } }
     },
     {
         files: ['static/js/**/*.js'],

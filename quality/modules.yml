@@ -28,7 +28,8 @@
     "Makefile",
     "ruff.toml",
     "eslint.config.mjs",
-    "stylelint.config.mjs"
+    "stylelint.config.mjs",
+    "playwright.config.mjs"
   ],
   "exclusions": [],
   "modules": [
@@ -209,6 +210,7 @@
         ],
         "tests": [
           "tests/js/*.test.js",
+          "tests/e2e/*.spec.mjs",
           "tests/test_map_templates.py",
           "tests/test_navbar_navigation.py",
           "tests/test_operators_page.py"
@@ -314,7 +316,8 @@
           "package*.json",
           "Makefile",
           "*.toml",
-          "eslint.config.*"
+          "eslint.config.*",
+          "playwright.config.*"
         ],
         "tests": [
           "tests/test_db_connection_options.py",
