@@ -26,13 +26,8 @@ def test_routes_gtfs_stop_id_sloid_tab_renders(client):
     assert 'routes-page--gtfs-map' in html
     assert 'searchUrl' in html
     assert 'css/components/popup.css' in html
-    assert 'js/components/popup-utils.js' in html
-    assert 'js/components/popup-renderer.js' in html
-    assert 'js/components/map-core.js' in html
-    assert 'js/components/map-viewport-loader.js' in html
-    assert 'js/components/map-layer-registry.js' in html
-    assert 'js/components/map-popup-controller.js' in html
-    assert 'js/components/filter-chip-utils.js' in html
+    assert 'vendor/leaflet/leaflet.js' in html
+    assert 'type="module" src="/static/js/pages/routes-gtfs.js' in html
 
 
 def test_routes_gtfs_stop_id_sloid_summary_api(client, monkeypatch):

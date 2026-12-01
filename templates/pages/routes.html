@@ -641,8 +641,6 @@
 {% block scripts %}
 {% if review_config.capabilities.routes %}
 {% include 'components/_map_scripts.html' %}
-<script src="{{ url_for('static', filename='js/components/map-layer-registry.js') }}"></script>
-<script src="{{ url_for('static', filename='js/components/map-viewport-loader.js') }}"></script>
 {% if active_view in ['routes', 'non_gtfs_routes'] %}
 <script type="application/json" id="routesPageConfig">
 {
@@ -655,14 +653,7 @@
   "mainMapUrl": {{ url_for('pages.index') | tojson }}
 }
 </script>
-<script>
-window.routesPageConfig = JSON.parse(document.getElementById('routesPageConfig').textContent);
-</script>
-{% if active_view == 'routes' %}
-{# Before routes.js: a variant's stop rows render before its map measures the card. #}
-<script src="{{ url_for('static', filename='js/pages/routes-comparison.js') }}"></script>
-{% endif %}
-<script src="{{ url_for('static', filename='js/pages/routes.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/pages/routes.js', v=app_version) }}"></script>
 {% else %}
 <script type="application/json" id="routesGtfsStopIdSloidConfig">
 {
@@ -672,7 +663,7 @@ window.routesPageConfig = JSON.parse(document.getElementById('routesPageConfig')
   "popupUrl": {{ url_for('routes_api.routes_gtfs_stop_id_sloid_popup_api') | tojson }}
 }
 </script>
-<script src="{{ url_for('static', filename='js/pages/routes-gtfs-stop-id-sloid.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/pages/routes-gtfs.js', v=app_version) }}"></script>
 {% endif %}
 {% endif %}
 {% endblock %}

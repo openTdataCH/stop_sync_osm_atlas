@@ -36,7 +36,7 @@ def test_only_the_rule_catalog_spells_match_types():
 def test_every_matched_filter_of_the_map_selects_match_types():
     """A filter value unknown to the catalog would silently select nothing."""
     template = (ROOT / 'templates/pages/index.html').read_text(encoding='utf-8')
-    script = (ROOT / 'static/js/pages/filters.js').read_text(encoding='utf-8')
+    script = (ROOT / 'frontend/src/pages/filters.ts').read_text(encoding='utf-8')
     values = (re.findall(r'class="filter-(?:match|route|distance)-method[^"]*"[^>]*\bvalue="([^"]+)"', template)
               + re.findall(r"\{ value: '([^']+)', selector:", script))
     assert len(values) >= 20, 'The patterns no longer find the Matched filters'
@@ -44,5 +44,5 @@ def test_every_matched_filter_of_the_map_selects_match_types():
     assert not unknown, (
         f'Matched filters with values backend/services/matching_rules.py does not know: {unknown}. '
         'Use a rule key or match type from that file, in templates/pages/index.html and '
-        'MATCH_METHOD_FILTERS in static/js/pages/filters.js.'
+        'MATCH_METHOD_FILTERS in frontend/src/pages/filters.ts.'
     )

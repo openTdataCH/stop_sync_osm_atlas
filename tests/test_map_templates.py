@@ -1,64 +1,39 @@
 import pytest
 
 
-COMMON_MAP_SCRIPTS = [
-    "vendor/leaflet/leaflet.js",
-    "js/shared/constants.js",
-    "js/components/mobile-filters.js",
-    "js/components/header-summary.js",
-    "js/components/map-shared.js",
-    "js/components/map-entity-adapters.js",
-    "js/components/filter-chip-utils.js",
-    "js/components/popup-utils.js",
-    "js/components/popup-renderer.js",
-    "js/components/move_popup.js",
-    "js/components/map-renderer.js",
-    "js/components/map-core.js",
-    "js/components/map-popup-controller.js",
-    "js/components/line-renderer.js",
-    "js/components/operator-dropdown.js",
-]
-
-
-@pytest.mark.parametrize("path", ["/", "/problems"])
-def test_primary_maps_load_the_shared_asset_sequence_once(client, path):
+@pytest.mark.parametrize(
+    ("path", "page_bundle"),
+    [
+        ("/", "js/pages/index.js"),
+        ("/problems", "js/pages/problems.js"),
+    ],
+)
+def test_primary_maps_load_the_shared_asset_sequence_once(client, path, page_bundle):
     response = client.get(path)
     html = response.get_data(as_text=True)
 
     assert response.status_code == 200
-    # The base layout loads the shared helpers for every page, before the map's scripts.
-    assert html.count("js/shared/utils.js") == 1
-    assert html.index("js/shared/utils.js") < html.index(COMMON_MAP_SCRIPTS[0])
+    expected_sequence = [
+        "js/theme.js",
+        "js/base.js",
+        "vendor/leaflet/leaflet.js",
+        page_bundle,
+    ]
     positions = []
-    for script in COMMON_MAP_SCRIPTS:
+    for script in expected_sequence:
         assert html.count(script) == 1
         positions.append(html.index(script))
     assert positions == sorted(positions)
+    # Theme runs synchronously before first paint; page and base scripts load as ES modules.
+    assert 'type="module" src="/static/js/theme.js' not in html
+    assert f'type="module" src="/static/{page_bundle}' in html
 
 
-def test_index_map_loads_registry_and_viewport_before_its_controller(client):
+def test_index_map_omits_inline_onclick_on_random_stop_button(client):
     html = client.get("/").get_data(as_text=True)
 
-    assert html.index("js/components/map-layer-registry.js") < html.index(
-        "js/components/map-viewport-loader.js"
-    )
-    assert html.index("js/components/map-viewport-loader.js") < html.index(
-        "js/pages/main.js"
-    )
-
-
-def test_problems_map_loads_its_feature_renderer_before_controller(client):
-    html = client.get("/problems").get_data(as_text=True)
-
-    assert html.index("js/pages/problems-state.js") < html.index(
-        "js/pages/problems-renderer.js"
-    )
-    assert html.index("js/pages/problems-renderer.js") < html.index(
-        "js/pages/problems-map.js"
-    )
-    assert html.index("js/pages/problems-map.js") < html.index(
-        "js/pages/problems.js"
-    )
+    assert 'id="randomStopBtn"' in html
+    assert "focusOnRandomFilteredStop" not in html
 
 
 @pytest.mark.parametrize("path", ["/", "/problems"])

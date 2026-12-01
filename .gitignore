@@ -56,6 +56,9 @@ coverage/
 playwright-report/
 test-results/
 
+# Compiled frontend TypeScript bundles (built by esbuild from frontend/src/)
+static/js/
+
 # Logs
 *.log
 

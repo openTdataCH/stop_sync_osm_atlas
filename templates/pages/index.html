@@ -374,7 +374,7 @@
           <!-- Random button -->
           <div class="filter-item mx-1 position-relative mobile-filter-item--random">
             <button class="btn bg-body text-body btn-sm rounded-pill px-3 shadow-sm fw-bold random-stop-btn"
-              type="button" id="randomStopBtn" onclick="focusOnRandomFilteredStop()" aria-describedby="randomStopHint"
+              type="button" id="randomStopBtn" aria-describedby="randomStopHint"
               aria-label="Pick random stop from current filters">
               <i class="fas fa-random" aria-hidden="true"></i><span class="random-stop-btn__label"> Random</span>
             </button>
@@ -408,10 +408,5 @@
 
 {% block scripts %}
 {% include 'components/_map_scripts.html' %}
-<script src="{{ url_for('static', filename='js/components/map-layer-registry.js') }}"></script>
-<script src="{{ url_for('static', filename='js/components/map-viewport-loader.js') }}"></script>
-<script src="{{ url_for('static', filename='js/components/search-suggest.js') }}"></script>
-<script src="{{ url_for('static', filename='js/components/map-legend.js') }}"></script>
-<script src="{{ url_for('static', filename='js/pages/filters.js') }}"></script>
-<script src="{{ url_for('static', filename='js/pages/main.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/pages/index.js', v=app_version) }}"></script>
 {% endblock %}

@@ -185,7 +185,7 @@ def test_every_web_app_link_reaches_a_page_and_section(pages):
     break these links silently.
     """
     root = Path(__file__).resolve().parents[1]
-    sources = sorted([*root.glob('templates/**/*.html'), *root.glob('static/js/**/*.js')])
+    sources = sorted([*root.glob('templates/**/*.html'), *root.glob('frontend/src/**/*.ts')])
     links, problems = [], []
     for path in sources:
         for slug, section in _APP_DOC_LINK.findall(path.read_text(encoding='utf-8')):

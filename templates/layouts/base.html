@@ -14,8 +14,8 @@
   <meta name="robots" content="{{ seo_robots }}">
   <meta name="google-site-verification" content="1oq4u6R95VEOWIUskIdKad2-SvkUHVrDvXR2fikSISI">
   <link rel="canonical" href="{{ seo_canonical_url }}">
-  <!-- Sets the colour theme before the first paint -->
-  <script src="{{ url_for('static', filename='js/shared/theme.js') }}"></script>
+  <!-- Sets the colour theme before the first paint (synchronous IIFE bundle) -->
+  <script src="{{ url_for('static', filename='js/theme.js', v=app_version) }}"></script>
   <!-- Bootstrap CSS for UI elements -->
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}">
   <!-- Font Awesome for icons -->
@@ -50,14 +50,11 @@
     {% block content %}{% endblock %}
   </main>
 
-  <!-- Shared helpers (SharedUtils) for every page -->
-  <script src="{{ url_for('static', filename='js/shared/utils.js') }}"></script>
   <!-- Bootstrap JS (includes Popper) -->
   <script src="{{ url_for('static', filename='vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
   <script>window.initialPipelineStatus = {{ pipeline_status|default({}, true)|tojson }};</script>
-  <script src="{{ url_for('static', filename='js/shared/pipeline-status.js') }}"></script>
   <script>window.ReviewConfig = {{ review_config | tojson }};</script>
-  <script src="{{ url_for('static', filename='js/shared/page-tabs.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='js/base.js', v=app_version) }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 

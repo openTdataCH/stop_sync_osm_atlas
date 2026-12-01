@@ -234,15 +234,5 @@
 
 {% block scripts %}
 {% include 'components/_map_scripts.html' %}
-<!-- Modular problems page scripts (order matters for dependencies) -->
-<script src="{{ url_for('static', filename='js/pages/problems-state.js') }}"></script>
-<script src="{{ url_for('static', filename='js/pages/problems-renderer.js') }}"></script>
-<script src="{{ url_for('static', filename='js/pages/problems-map.js') }}"></script>
-<script src="{{ url_for('static', filename='js/pages/problems-data.js') }}"></script>
-<script src="{{ url_for('static', filename='js/pages/problems-ui.js') }}"></script>
-<script src="{{ url_for('static', filename='js/pages/problems-area.js') }}"></script>
-<script src="{{ url_for('static', filename='js/pages/problems-permalink.js') }}"></script>
-
-<!-- Main problems page coordinator -->
-<script src="{{ url_for('static', filename='js/pages/problems.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/pages/problems.js', v=app_version) }}"></script>
 {% endblock %}

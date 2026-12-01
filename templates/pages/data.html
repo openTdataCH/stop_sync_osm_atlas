@@ -176,43 +176,7 @@
 {% endblock %}
 
 {% block scripts %}
-<!-- Shared constants and utilities (must load first) -->
-<script src="{{ url_for('static', filename='js/shared/constants.js') }}"></script>
-<script src="{{ url_for('static', filename='js/components/operator-dropdown.js') }}"></script>
-<script src="{{ url_for('static', filename='js/components/export-progress.js') }}"></script>
-<script src="{{ url_for('static', filename='js/pages/report.js') }}"></script>
-{% if active_view == 'analytics' and not is_pdf %}
-<script src="{{ url_for('static', filename='js/pages/data-analytics.js') }}"></script>
+{% if not is_pdf %}
+<script type="module" src="{{ url_for('static', filename='js/pages/data.js', v=app_version) }}"></script>
 {% endif %}
-<script>
-  initReportGeneration();
-
-  // Bind Stats async download
-  const btn = document.getElementById('downloadStatsSummaryBtn');
-  if (btn) {
-    btn.addEventListener('click', function() {
-      startReportExport({ report_type: 'summary', format: 'pdf' }, 'Generating Summary PDF');
-    });
-  }
-
-  // Optional: allow direct link with query to auto-generate
-  (function () {
-    var params = new URLSearchParams(window.location.search);
-    if (params.has('auto')) {
-      // Pre-fill if provided
-      if (params.get('report_type')) {
-        var rt = params.get('report_type');
-        if (rt === 'distance') document.getElementById('categoryDistance').checked = true;
-        if (rt === 'unmatched') document.getElementById('categoryUnmatched').checked = true;
-        if (rt === 'problems') document.getElementById('categoryProblems').checked = true;
-      }
-      if (params.get('format')) document.getElementById('reportFormatModal').value = params.get('format');
-      if (params.get('limit')) document.getElementById('reportLimitModal').value = params.get('limit');
-      if (params.get('sort')) document.getElementById('sortOrderModal').value = params.get('sort');
-      const reportForm = document.getElementById('reportForm');
-      if (reportForm) reportForm.dispatchEvent(new Event('submit'));
-    }
-  })();
-</script>
-
 {% endblock %}

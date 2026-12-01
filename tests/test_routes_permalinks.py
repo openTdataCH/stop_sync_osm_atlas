@@ -107,7 +107,7 @@ def test_variant_parameters_use_the_canonical_encoding(client, monkeypatch, fake
     response = client.get('/routes?gtfs_variant=91-1-Z-j26-1:0:Zürich HB&utm=x')
 
     assert response.status_code == 308
-    # static/js/shared/permalinks.js writes the same text (encodeParams(..., ',')).
+    # frontend/src/shared/permalinks.ts writes the same text (encodeParams(..., ',')).
     assert response.headers['Location'].endswith('/routes?gtfs_variant=91-1-Z-j26-1%3A0%3AZ%C3%BCrich+HB')
 
     non_gtfs = client.get('/routes/non-gtfs?osm_variant=1012&gtfs_variant=x')
@@ -166,4 +166,4 @@ def test_variant_panels_carry_stable_ids_and_a_copy_link(app):
     assert f'data-gtfs-variant="{MATCHED_ATLAS}"' in rendered
     assert 'data-osm-variant="2169538"' in rendered
     assert 'class="route-copy-link"' in rendered
-    assert 'js/shared/permalinks.js' in rendered
+    assert 'js/pages/routes.js' in rendered

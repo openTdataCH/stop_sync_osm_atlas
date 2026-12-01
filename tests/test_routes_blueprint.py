@@ -214,11 +214,9 @@ def test_routes_template_uses_route_master_link_and_itinerary_relation(app, sour
     assert 'Variants are experimental' in rendered
     assert 'are not yet a canonical OSM mapping target.' in rendered
     assert 'OSM to_name:' in rendered
-    assert 'js/components/map-core.js' in rendered
-    assert 'js/components/header-summary.js' in rendered
-    assert 'js/pages/routes.js' in rendered
-    # Stop rows render before the map measures its card.
-    assert rendered.index('js/pages/routes-comparison.js') < rendered.index('js/pages/routes.js')
+    assert 'vendor/leaflet/leaflet.js' in rendered
+    assert 'type="module" src="/static/js/pages/routes.js' in rendered
+    assert rendered.index('vendor/leaflet/leaflet.js') < rendered.index('js/pages/routes.js')
 
 
 def test_routes_template_labels_variant_direction_and_headsign(app):

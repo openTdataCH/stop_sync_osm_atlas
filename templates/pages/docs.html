@@ -10,9 +10,6 @@
 {% block head_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/docs.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/reports.css') }}">
-<!-- Mermaid.js for diagrams -->
-<script src="{{ url_for('static', filename='vendor/mermaid/mermaid.min.js') }}"></script>
-<script src="{{ url_for('static', filename='js/shared/mermaid-config.js') }}"></script>
 {% endblock %}
 
 {% block content %}
@@ -203,6 +200,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/components/export-progress.js') }}"></script>
-<script src="{{ url_for('static', filename='js/docs/portal.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/mermaid/mermaid.min.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/pages/docs.js', v=app_version) }}"></script>
 {% endblock %}
