@@ -77,13 +77,13 @@ def test_reordering_top_level_records_preserves_valid_identity_relationships(dat
     validate_records(bundle)
 
 
-@PROPERTY_SETTINGS
-@given(keep_match=st.booleans(), keep_unmatched=st.sets(st.integers(0, 1)))
+@pytest.mark.parametrize("keep_match", [True, False])
+@pytest.mark.parametrize("keep_unmatched", [(), (0,), (1,), (0, 1)])
 def test_each_declared_entity_requires_exactly_one_matching_classification(keep_match, keep_unmatched):
     bundle = deepcopy(EXAMPLE)
     bundle["matches"] = bundle["matches"] if keep_match else []
     bundle["unmatched"] = [row for index, row in enumerate(bundle["unmatched"]) if index in keep_unmatched]
-    if keep_match and keep_unmatched == {0, 1}:
+    if keep_match and keep_unmatched == (0, 1):
         validate_records(bundle)
     else:
         with pytest.raises(InvalidBundle, match="match coverage is incomplete"):
