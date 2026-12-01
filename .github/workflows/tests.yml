@@ -124,7 +124,8 @@ jobs:
       - name: Set up uv
         # setup-python cannot serve a container job: its Python carries the host's tool-cache path, which the
         # container mounts elsewhere. uv installs a standalone Python that runs from any path.
-        uses: astral-sh/setup-uv@v10
+        # setup-uv publishes no floating major tag after v7, so the release is pinned by its commit.
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
           cache-dependency-glob: |
