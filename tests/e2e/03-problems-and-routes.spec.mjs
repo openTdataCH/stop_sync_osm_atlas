@@ -39,21 +39,21 @@ test.describe('Problems & Routes workflows', () => {
     await page.goto('/routes', { waitUntil: 'load' });
     await expect(page.locator('.routes-page')).toBeVisible();
 
+    // The E2E dataset holds routes, so a route card must be there.
+    await expect(page.locator('.route-card').first()).toBeVisible();
+
     // Expand the first route variant panel to trigger routes-comparison.js + routes.js Leaflet map init.
     const firstPanelSummary = page.locator('.route-card__panel > summary').first();
-    if (await firstPanelSummary.isVisible().catch(() => false)) {
-      await firstPanelSummary.click();
-      const firstMap = page.locator('.route-card__map.leaflet-container').first();
-      await expect(firstMap).toBeVisible({ timeout: 15_000 });
-    }
+    await expect(firstPanelSummary).toBeVisible();
+    await firstPanelSummary.click();
+    await expect(page.locator('.route-card__map.leaflet-container').first()).toBeVisible({ timeout: 15_000 });
 
-    // Navigate to the GTFS stop_id <-> SLOID map tab and verify map mounts
+    // The dataset declares gtfs_identity, so the GTFS stop_id <-> SLOID tab must be there and mount its map.
     const sloidTab = page.locator('.c-page-tabs__tab', { hasText: /SLOID/i });
-    if (await sloidTab.isVisible().catch(() => false)) {
-      await sloidTab.click();
-      await expect(page).toHaveURL(/\/routes\/gtfs-stop-id-sloid/);
-      await expect(page.locator('#routesGtfsStopIdSloidMap.leaflet-container')).toBeVisible();
-    }
+    await expect(sloidTab).toBeVisible();
+    await sloidTab.click();
+    await expect(page).toHaveURL(/\/routes\/gtfs-stop-id-sloid/);
+    await expect(page.locator('#routesGtfsStopIdSloidMap.leaflet-container')).toBeVisible();
 
     guards.assertNoRuntimeErrors('/routes workflow');
   });

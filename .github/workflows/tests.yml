@@ -122,12 +122,21 @@ jobs:
           ref: ${{ steps.engine.outputs.ref }}
           path: engine
       - name: Set up Python
-        uses: actions/setup-python@v5
+        # v7 reads /etc/os-release when lsb_release is missing, as it is in the Playwright image.
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
+          cache-dependency-path: |
+            requirements*.txt
+            engine/pyproject.toml
       - name: Install Python dependencies
         run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Install the engine
+        # The engine gets its own interpreter, as in production: the app never imports it.
+        run: |
+          python -m venv "$RUNNER_TEMP/engine-venv"
+          "$RUNNER_TEMP/engine-venv/bin/pip" install "$GITHUB_WORKSPACE/engine[swiss]"
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -152,10 +161,17 @@ jobs:
           done
           exit $missing
       - name: Seed database and build quality map
+        # The pinned engine matches its Swiss examples with their GTFS feed. Unlike tests/fixtures/result-v1,
+        # the bundle declares the routes and gtfs_identity capabilities and holds routes, so every page has data.
         run: |
+          examples="$GITHUB_WORKSPACE/engine/examples"
+          "$RUNNER_TEMP/engine-venv/bin/osm-public-transport-matcher" swiss \
+            --source "$examples/swiss/stops_ATLAS.csv" --osm "$examples/swiss/osm.xml" \
+            --processed "$examples/swiss/processed" --gtfs "$examples/gtfs" \
+            --output "$RUNNER_TEMP/e2e-bundle"
           python backend/importing/init.py
           flask db upgrade
-          python -c "from pathlib import Path; from backend.importing.importer import import_bundle; import_bundle(Path('tests/fixtures/result-v1'))"
+          python -c "import sys; from pathlib import Path; from backend.importing.importer import import_bundle; import_bundle(Path(sys.argv[1]))" "$RUNNER_TEMP/e2e-bundle"
           python scripts/quality.py map --engine-dir "$GITHUB_WORKSPACE/engine"
       - name: Run Playwright E2E suite
         run: |
