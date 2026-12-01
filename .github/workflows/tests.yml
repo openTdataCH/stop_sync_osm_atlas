@@ -15,14 +15,14 @@ jobs:
       # To upload the evidence as a release asset; see the last step.
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Read the engine pin
         id: engine
         run: echo "ref=$(cat engine.ref)" >> "$GITHUB_OUTPUT"
       - name: Checkout pinned engine
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # The engine repository is public, so the default token can read it.
           repository: openTdataCH/osm-public-transport-matcher
@@ -33,7 +33,7 @@ jobs:
         run: make quality ENGINE_DIR="$GITHUB_WORKSPACE/engine"
       - name: Publish evidence, including failures
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: quality-${{ github.sha }}
           path: quality/
@@ -41,7 +41,7 @@ jobs:
           retention-days: 30
       - name: Set up Node for the documentation diagrams
         if: always()
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -111,12 +111,12 @@ jobs:
       PYTHONPATH: .
       BASE_URL: http://127.0.0.1:5001
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Read the engine pin
         id: engine
         run: echo "ref=$(cat engine.ref)" >> "$GITHUB_OUTPUT"
       - name: Checkout pinned engine
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: openTdataCH/osm-public-transport-matcher
           ref: ${{ steps.engine.outputs.ref }}
@@ -142,7 +142,7 @@ jobs:
           uv venv --python 3.13 "$RUNNER_TEMP/engine-venv"
           uv pip install --python "$RUNNER_TEMP/engine-venv/bin/python" "$GITHUB_WORKSPACE/engine[swiss]"
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -193,7 +193,7 @@ jobs:
           npm run test:e2e:all
       - name: Upload Playwright report on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-${{ github.sha }}
           path: |
