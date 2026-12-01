@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProblemsApiSchemas",
+  "$defs": {
+    "ProblemDuplicateGroup": {
+      "type": "object",
+      "required": ["id", "problem", "group_type", "members", "priority"],
+      "properties": {
+        "id": { "type": "string" },
+        "problem": { "const": "duplicates" },
+        "group_type": { "enum": ["osm", "atlas"] },
+        "uic_ref": { "type": ["string", "null"] },
+        "atlas_lat": { "type": ["number", "null"] },
+        "atlas_lon": { "type": ["number", "null"] },
+        "osm_lat": { "type": ["number", "null"] },
+        "osm_lon": { "type": ["number", "null"] },
+        "osm_local_ref": { "type": ["string", "null"] },
+        "sloid": { "type": ["string", "null"] },
+        "atlas_designation": { "type": ["string", "null"] },
+        "priority": { "type": "integer" },
+        "members": {
+          "type": "array",
+          "items": { "$ref": "stops.schema.json#/$defs/StopData" }
+        }
+      }
+    },
+    "ProblemsPageResponse": {
+      "type": "object",
+      "required": ["problems", "total", "problem_count", "page", "limit"],
+      "properties": {
+        "problems": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/ProblemDuplicateGroup" },
+              { "$ref": "stops.schema.json#/$defs/StopData" }
+            ]
+          }
+        },
+        "total": { "type": "integer" },
+        "problem_count": { "type": "integer" },
+        "page": { "type": "integer" },
+        "limit": { "type": "integer" },
+        "focus_found": { "type": "boolean" }
+      }
+    },
+    "ProblemStatsResponse": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["all"],
+        "properties": {
+          "all": { "type": "integer" }
+        }
+      }
+    }
+  }
+}

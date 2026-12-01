@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExportsApiSchemas",
+  "$defs": {
+    "ExportStartResponse": {
+      "type": "object",
+      "required": ["task_id"],
+      "properties": {
+        "task_id": { "type": "string" },
+        "status": { "type": "string" }
+      }
+    },
+    "ExportProgressResponse": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["starting", "processing", "finalizing", "completed", "error", "cancelled"] },
+        "processed": { "type": ["integer", "null"] },
+        "total": { "type": ["integer", "null"] },
+        "eta": { "type": ["number", "null"] },
+        "error": { "type": ["string", "null"] },
+        "created_at": { "type": ["string", "null"] }
+      }
+    },
+    "ExportCancelResponse": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "const": "cancelled" }
+      }
+    },
+    "DocsPartialResponse": {
+      "type": "object",
+      "required": ["content_html"],
+      "properties": {
+        "content_html": { "type": "string" },
+        "header_html": { "type": "string" },
+        "active_slug": { "type": "string" },
+        "active_section": { "type": ["string", "null"] },
+        "title": { "type": "string" },
+        "canonical_url": { "type": ["string", "null"] },
+        "prev_page": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["slug"],
+              "properties": {
+                "slug": { "type": "string" },
+                "title": { "type": "string" }
+              }
+            },
+            { "type": "null" }
+          ]
+        },
+        "next_page": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["slug"],
+              "properties": {
+                "slug": { "type": "string" },
+                "title": { "type": "string" }
+              }
+            },
+            { "type": "null" }
+          ]
+        }
+      }
+    }
+  }
+}

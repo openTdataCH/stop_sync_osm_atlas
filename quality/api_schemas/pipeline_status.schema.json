@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PipelineStatusResponse",
+  "type": "object",
+  "required": ["status", "phase", "message"],
+  "properties": {
+    "status": { "type": "string" },
+    "phase": { "type": "string" },
+    "message": { "type": "string" },
+    "processed": { "type": ["integer", "null"] },
+    "total": { "type": ["integer", "null"] },
+    "eta_seconds": { "type": ["number", "null"] },
+    "run_id": { "type": ["string", "null"] },
+    "trigger": { "type": ["string", "null"] },
+    "started_at": { "type": ["string", "null"] },
+    "phase_started_at": { "type": ["string", "null"] },
+    "phase_history": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/PipelinePhaseHistoryEntry" }
+    },
+    "phase_outcomes": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "progress_schema_version": { "type": "integer" },
+    "stage_plan": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/PipelineStageSpec" }
+    },
+    "stage_states": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/PipelineStageState" }
+    },
+    "updated_at": { "type": ["string", "null"] },
+    "finished_at": { "type": ["string", "null"] },
+    "last_success_at": { "type": ["string", "null"] },
+    "last_error": { "type": ["string", "null"] },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "dataset_published": { "type": "boolean" },
+    "failed_phase": { "type": ["string", "null"] },
+    "failed_stage": { "type": ["string", "null"] },
+    "last_pipeline_data_import_ended_at": { "type": ["string", "null"] },
+    "next_run_at": { "type": ["string", "null"] },
+    "last_scheduled_run_started_at": { "type": ["string", "null"] },
+    "data_warning": { "type": ["string", "null"] }
+  },
+  "$defs": {
+    "PipelinePhaseHistoryEntry": {
+      "type": "object",
+      "required": ["phase"],
+      "properties": {
+        "phase": { "type": "string" },
+        "started_at": { "type": ["string", "null"] },
+        "finished_at": { "type": ["string", "null"] },
+        "duration_seconds": { "type": ["number", "null"] },
+        "status": { "type": ["string", "null"] }
+      }
+    },
+    "PipelineStageSpec": {
+      "type": "object",
+      "required": ["id", "label"],
+      "properties": {
+        "id": { "type": "string" },
+        "parent_id": { "type": ["string", "null"] },
+        "phase": { "type": ["string", "null"] },
+        "order": { "type": "integer" },
+        "label": { "type": "string" },
+        "description": { "type": ["string", "null"] }
+      }
+    },
+    "PipelineStageState": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "type": "string" },
+        "started_at": { "type": ["string", "null"] },
+        "finished_at": { "type": ["string", "null"] },
+        "duration_seconds": { "type": ["number", "null"] },
+        "processed": { "type": ["integer", "null"] },
+        "total": { "type": ["integer", "null"] },
+        "error": { "type": ["string", "null"] },
+        "reason": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

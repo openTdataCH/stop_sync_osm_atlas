@@ -1,0 +1,328 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "QualityApiResponse",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["available", "revision", "reason"],
+      "properties": {
+        "available": { "const": false },
+        "revision": { "type": ["string", "null"] },
+        "reason": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": ["available", "revision", "source", "run_url", "source_urls", "report", "code_map"],
+      "properties": {
+        "available": { "const": true },
+        "revision": { "type": ["string", "null"] },
+        "source": { "enum": ["ci", "local"] },
+        "run_url": { "type": ["string", "null"] },
+        "source_urls": {
+          "type": "object",
+          "required": ["app", "engine"],
+          "properties": {
+            "app": { "type": "string" },
+            "engine": { "type": "string" }
+          },
+          "additionalProperties": { "type": "string" }
+        },
+        "report": {
+          "oneOf": [
+            { "$ref": "#/$defs/QualityReport" },
+            { "type": "null" }
+          ]
+        },
+        "code_map": { "$ref": "#/$defs/CodeMap" }
+      },
+      "additionalProperties": false
+    }
+  ],
+  "$defs": {
+    "QualityCheckResult": {
+      "type": "object",
+      "required": ["name", "status"],
+      "properties": {
+        "name": { "type": "string" },
+        "status": { "type": "string" },
+        "command": { "type": "array", "items": { "type": "string" } },
+        "returncode": { "type": "integer" },
+        "duration_seconds": { "type": "number" },
+        "message": { "type": "string" }
+      }
+    },
+    "QualityModuleReport": {
+      "type": "object",
+      "required": ["criticality", "tests", "coverage", "duplication", "docs", "architecture"],
+      "properties": {
+        "criticality": { "type": "string" },
+        "tests": {
+          "type": "object",
+          "required": ["status"],
+          "properties": {
+            "status": { "type": "string" },
+            "count": { "type": "integer" },
+            "skipped": { "type": "integer" },
+            "missing_files": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "coverage": {
+          "type": "object",
+          "required": ["status"],
+          "properties": {
+            "status": { "type": "string" },
+            "lines": { "type": ["number", "null"] },
+            "branches": { "type": ["number", "null"] },
+            "missing_files": { "type": "array", "items": { "type": "string" } },
+            "errors": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "duplication": {
+          "type": "object",
+          "required": ["status"],
+          "properties": {
+            "status": { "type": "string" },
+            "count": { "type": "integer" },
+            "new": { "type": "integer" }
+          }
+        },
+        "docs": {
+          "type": "object",
+          "required": ["status"],
+          "properties": {
+            "status": { "type": "string" },
+            "satisfied": { "type": "integer" },
+            "required": { "type": "integer" },
+            "slots": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "architecture": {
+          "type": "object",
+          "required": ["status"],
+          "properties": {
+            "status": { "type": "string" },
+            "violations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "module": { "type": "string" },
+                  "file": { "type": "string" },
+                  "line": { "type": "integer" },
+                  "import": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "QualityFileCoverage": {
+      "type": "object",
+      "properties": {
+        "lines": { "type": ["number", "null"] },
+        "branches": { "type": ["number", "null"] }
+      }
+    },
+    "QualityReport": {
+      "type": "object",
+      "required": ["schema_version", "completeness", "modules"],
+      "properties": {
+        "schema_version": { "type": "integer" },
+        "generated_at": { "type": "string" },
+        "completeness": { "type": "string" },
+        "revision": {
+          "type": "object",
+          "properties": {
+            "app": { "type": ["string", "null"] },
+            "engine": { "type": ["string", "null"] }
+          }
+        },
+        "checks": { "type": "array", "items": { "$ref": "#/$defs/QualityCheckResult" } },
+        "tools": { "type": "object", "additionalProperties": { "type": "string" } },
+        "modules": { "type": "object", "additionalProperties": { "$ref": "#/$defs/QualityModuleReport" } },
+        "files": { "type": "object", "additionalProperties": { "$ref": "#/$defs/QualityFileCoverage" } }
+      }
+    },
+    "CodeMapModule": {
+      "type": "object",
+      "required": ["id", "repository", "title", "criticality"],
+      "properties": {
+        "id": { "type": "string" },
+        "repository": { "type": "string" },
+        "title": { "type": "string" },
+        "criticality": { "type": "string" },
+        "responsibility": { "type": "string" },
+        "owner": { "type": "string" },
+        "reviewed": { "type": "string" },
+        "invariants": { "type": "array", "items": { "type": "string" } },
+        "entrypoints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["entry"],
+            "properties": {
+              "entry": { "type": "string" },
+              "symbol": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "dependencies": { "type": "array", "items": { "type": "string" } },
+        "tests": { "type": "array", "items": { "type": "string" } },
+        "docs": {
+          "type": "object",
+          "additionalProperties": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "CodeMapFile": {
+      "type": "object",
+      "required": ["id", "module"],
+      "properties": {
+        "id": { "type": "string" },
+        "module": { "type": "string" },
+        "lines": { "type": "integer" },
+        "symbols": { "type": "integer" }
+      }
+    },
+    "CodeMapSymbol": {
+      "type": "object",
+      "required": ["id", "name", "file", "line"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "file": { "type": "string" },
+        "line": { "type": "integer" },
+        "unused": { "type": "boolean" }
+      }
+    },
+    "CodeMapLink": {
+      "type": "object",
+      "required": ["source", "target", "kind", "count"],
+      "properties": {
+        "source": { "type": "string" },
+        "target": { "type": "string" },
+        "kind": { "type": "string" },
+        "count": { "type": "integer" }
+      }
+    },
+    "CodeMapInterfaceEntry": {
+      "type": "object",
+      "required": ["id", "name", "file", "line", "used_by"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "file": { "type": "string" },
+        "line": { "type": "integer" },
+        "used_by": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "CodeMapRoute": {
+      "type": "object",
+      "required": ["pattern", "methods", "endpoint", "file", "line", "requested_by", "linked_by"],
+      "properties": {
+        "pattern": { "type": "string" },
+        "methods": { "type": "array", "items": { "type": "string" } },
+        "endpoint": { "type": "string" },
+        "symbol": { "type": "string" },
+        "file": { "type": "string" },
+        "line": { "type": "integer" },
+        "requested_by": { "type": "array", "items": { "type": "string" } },
+        "linked_by": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "CodeMapClone": {
+      "type": "object",
+      "required": ["files", "locations"],
+      "properties": {
+        "files": { "type": "array", "items": { "type": "string" } },
+        "lines": { "type": ["integer", "null"] },
+        "locations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["file", "start", "end"],
+            "properties": {
+              "file": { "type": "string" },
+              "start": { "type": "integer" },
+              "end": { "type": "integer" }
+            }
+          }
+        }
+      }
+    },
+    "CodeMapContract": {
+      "type": "object",
+      "required": ["id", "title", "producers", "consumers"],
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "producers": { "type": "array", "items": { "type": "string" } },
+        "consumers": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "CodeMapBlindSpots": {
+      "type": "object",
+      "properties": {
+        "unmatched": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["file", "line", "kind", "reference"],
+            "properties": {
+              "file": { "type": "string" },
+              "line": { "type": "integer" },
+              "kind": { "type": "string" },
+              "reference": { "type": "string" }
+            }
+          }
+        },
+        "dynamic": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["file", "line", "kind", "expression"],
+            "properties": {
+              "file": { "type": "string" },
+              "line": { "type": "integer" },
+              "kind": { "type": "string" },
+              "expression": { "type": "string" }
+            }
+          }
+        },
+        "shared_names": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "symbols"],
+            "properties": {
+              "name": { "type": "string" },
+              "symbols": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
+    "CodeMap": {
+      "type": "object",
+      "required": ["schema_version", "modules", "files", "links"],
+      "properties": {
+        "schema_version": { "type": "integer" },
+        "generated_at": { "type": "string" },
+        "limitations": { "type": "array", "items": { "type": "string" } },
+        "modules": { "type": "array", "items": { "$ref": "#/$defs/CodeMapModule" } },
+        "contracts": { "type": "array", "items": { "$ref": "#/$defs/CodeMapContract" } },
+        "files": { "type": "array", "items": { "$ref": "#/$defs/CodeMapFile" } },
+        "interface": { "type": "object", "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/CodeMapInterfaceEntry" } } },
+        "routes": { "type": "array", "items": { "$ref": "#/$defs/CodeMapRoute" } },
+        "symbols": { "type": "array", "items": { "$ref": "#/$defs/CodeMapSymbol" } },
+        "clones": { "type": "array", "items": { "$ref": "#/$defs/CodeMapClone" } },
+        "symbol_links": { "type": "array", "items": { "$ref": "#/$defs/CodeMapLink" } },
+        "blind_spots": { "$ref": "#/$defs/CodeMapBlindSpots" },
+        "links": { "type": "array", "items": { "$ref": "#/$defs/CodeMapLink" } }
+      }
+    }
+  }
+}
