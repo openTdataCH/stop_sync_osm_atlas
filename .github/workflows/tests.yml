@@ -165,13 +165,14 @@ jobs:
           done
           exit $missing
       - name: Seed database and build quality map
-        # The pinned engine matches its Swiss examples with their GTFS feed. Unlike tests/fixtures/result-v1,
-        # the bundle declares the routes and gtfs_identity capabilities and holds routes, so every page has data.
+        # The pinned engine matches its Swiss example with the example's own GTFS feed. Unlike
+        # tests/fixtures/result-v1, the bundle declares the routes and gtfs_identity capabilities and holds a
+        # matched route (R-j25 with OSM relation 100), so every page, including a route map, has data.
         run: |
           examples="$GITHUB_WORKSPACE/engine/examples"
           "$RUNNER_TEMP/engine-venv/bin/osm-public-transport-matcher" swiss \
             --source "$examples/swiss/stops_ATLAS.csv" --osm "$examples/swiss/osm.xml" \
-            --processed "$examples/swiss/processed" --gtfs "$examples/gtfs" \
+            --processed "$examples/swiss/processed" --gtfs "$examples/swiss/gtfs" \
             --output "$RUNNER_TEMP/e2e-bundle"
           python backend/importing/init.py
           flask db upgrade
