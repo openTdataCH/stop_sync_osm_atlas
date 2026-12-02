@@ -80,7 +80,7 @@ def test_stats_data_template_handles_missing_source_downloads():
     assert html.index('class="stats-section-nav"') < html.index('id="pipelineRunCard"')
     assert html.index('id="pipelineRunCard"') < html.index('aria-label="Source freshness"')
     assert 'href="#pipelineRunCard" aria-current="location">Pipeline</a>' in html
-    assert 'class="stats-section-nav-shell"' in html
+    assert 'class="stats-section-nav-shell c-page-tabs--fade"' in html
     assert html.index('class="stats-section-nav"') < html.index('id="stops-matching"')
     assert "The analytics below reflect the latest published dataset." not in html
     assert html.count('data-pipeline-stage=') == 8
