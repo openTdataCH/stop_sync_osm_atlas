@@ -184,8 +184,6 @@ export interface FiltersController {
   readonly state: FiltersState;
   readonly searchTokenNames: Map<string, string>;
   getActiveFilterCount(): number;
-  filterUrlQuery(): string;
-  routeVariantsParam(): string | null;
   initEventHandlers(): void;
   initSearchSuggestions(): void;
   setupMasterCheckbox(masterCheckboxSelector: string, childCheckboxSelector: string): void;
@@ -2084,8 +2082,6 @@ export function createFiltersController(
     state,
     searchTokenNames,
     getActiveFilterCount: () => getActiveFilterCount(state),
-    filterUrlQuery: () => buildFilterUrlQuery(state),
-    routeVariantsParam: () => routeVariantsParam(state.searches),
     initEventHandlers,
     initSearchSuggestions,
     setupMasterCheckbox,

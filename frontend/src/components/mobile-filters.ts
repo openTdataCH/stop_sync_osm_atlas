@@ -26,7 +26,6 @@ export interface MobileFiltersOptions {
 export interface MobileFiltersController {
   setOpen(nextOpen: boolean, source?: string, event?: Event | null): void;
   toggle(source?: string, event?: Event | null): void;
-  isOpen(): boolean;
   destroy(): void;
 }
 
@@ -118,9 +117,6 @@ export function bindMobileFilters(options: MobileFiltersOptions = {}): MobileFil
   return {
     setOpen,
     toggle,
-    isOpen(): boolean {
-      return open;
-    },
     destroy(): void {
       if (destroyed) return;
       destroyed = true;

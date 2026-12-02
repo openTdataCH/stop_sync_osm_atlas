@@ -1,4 +1,5 @@
 import {
+  buildFilterUrlQuery,
   createFiltersController,
   parseSearchFilterText,
   searchFilterText,
@@ -121,7 +122,7 @@ describe('map filter links', () => {
     expect(controller.state.searches.map((entry) => entry.direction)).toEqual(['', '', '0']);
     // A matched rule is a matched scope, so Top N stays.
     expect(controller.state.topN).toBe(15);
-    expect(controller.filterUrlQuery()).toBe(query);
+    expect(buildFilterUrlQuery(controller.state)).toBe(query);
 
     const lookupUrls = fetchMock.mock.calls.map(([url]) => {
       const parsed = new URL(String(url), 'http://localhost');
@@ -138,7 +139,7 @@ describe('map filter links', () => {
 
     expect(controller.state.topN).toBeNull();
     expect(clearTopNMarkers).toHaveBeenCalled();
-    expect(controller.filterUrlQuery()).toBe('stop_filter=osm_unmatched');
+    expect(buildFilterUrlQuery(controller.state)).toBe('stop_filter=osm_unmatched');
   });
 
   test('a parent filter stands for its children, and Top N survives with the matched scope', () => {
@@ -147,7 +148,7 @@ describe('map filter links', () => {
 
     expect(checkbox('filterIdentifier').checked).toBe(true);
     expect(checkbox('filterOSMNearby').checked).toBe(true);
-    expect(controller.filterUrlQuery()).toBe('stop_filter=matched,atlas_unmatched&top_n=20');
+    expect(buildFilterUrlQuery(controller.state)).toBe('stop_filter=matched,atlas_unmatched&top_n=20');
   });
 
   test('the address bar follows the filters once syncing is on, keeping the view and the stop', () => {
@@ -176,7 +177,7 @@ describe('map filter links', () => {
       { kind: 'route', value: '91-11-A-j26-1', direction: '1', variants: null },
     );
 
-    expect(controller.filterUrlQuery()).toBe('search=route:91-11-A-j26-1+dir:1');
+    expect(buildFilterUrlQuery(controller.state)).toBe('search=route:91-11-A-j26-1+dir:1');
   });
 
   test('the Problems filter is restored from a link, written back and shown as chips', () => {
@@ -185,7 +186,7 @@ describe('map filter links', () => {
 
     expect(controller.state.problemTypes).toEqual(['distance']);
     expect(controller.state.problemPriorities).toEqual(['1', '2']);
-    expect(controller.filterUrlQuery()).toBe('problem_type=distance&priority=1,2');
+    expect(buildFilterUrlQuery(controller.state)).toBe('problem_type=distance&priority=1,2');
     const chips = document.getElementById('activeFilters')?.textContent ?? '';
     expect(chips).toContain('Problem: Distance');
     expect(chips).toContain('Problem priority: P1');
@@ -210,7 +211,7 @@ describe('map filter links', () => {
     removeType!.click();
     expect(checkbox('problemType-distance').checked).toBe(false);
     expect(controller.state.problemTypes).toEqual([]);
-    expect(controller.filterUrlQuery()).toBe('priority=1,2');
+    expect(buildFilterUrlQuery(controller.state)).toBe('priority=1,2');
 
     const removePriority = document.querySelector<HTMLElement>(
       '#activeFilters .remove-filter[data-target=".filter-problem-priority[value=\\"1\\"]"]',
@@ -219,7 +220,7 @@ describe('map filter links', () => {
     removePriority!.click();
     expect(checkbox('problemPriority-1').checked).toBe(false);
     expect(controller.state.problemPriorities).toEqual(['2']);
-    expect(controller.filterUrlQuery()).toBe('priority=2');
+    expect(buildFilterUrlQuery(controller.state)).toBe('priority=2');
   });
 
   test('a filter that is already applied is left alone, with a toast instead of an alert', () => {

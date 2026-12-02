@@ -1,6 +1,7 @@
 import type { RouteVariantsResponse, RouteVariantSummary } from '../../frontend/types/api';
 import {
   createFiltersController,
+  routeVariantsParam,
   type FiltersController,
 } from '../../frontend/src/pages/filters';
 
@@ -90,7 +91,7 @@ describe('route filter narrowed to variants', () => {
     });
 
     expect(controller.state.searches.map((entry) => entry.value)).toEqual(['91-10-A-j26-1']);
-    expect(JSON.parse(controller.routeVariantsParam()!)).toEqual([
+    expect(JSON.parse(routeVariantsParam(controller.state.searches)!)).toEqual([
       { gtfs: SELNAU.key, osm: '1561015' },
     ]);
     const currentEl = chip().querySelector<HTMLElement>('.direction-current')!;
@@ -108,7 +109,7 @@ describe('route filter narrowed to variants', () => {
 
   test("the dropdown lists the line's variants by direction, and choosing one or a direction narrows or widens the filter", async () => {
     controller.filterByRoute('91-10-A-j26-1', '');
-    expect(controller.routeVariantsParam()).toBeNull();
+    expect(routeVariantsParam(controller.state.searches)).toBeNull();
 
     click(chip());
     await flush();
@@ -134,7 +135,7 @@ describe('route filter narrowed to variants', () => {
     expect(chip().classList).toContain('open');
 
     click(list.querySelector('[data-variant="2"]')!);
-    expect(JSON.parse(controller.routeVariantsParam()!)).toEqual([{ gtfs: null, osm: '1561012' }]);
+    expect(JSON.parse(routeVariantsParam(controller.state.searches)!)).toEqual([{ gtfs: null, osm: '1561012' }]);
     expect(window.location.search).toBe('?sloid=ch:1:sloid:7&osm_variant=1561012');
 
     click(chip());
@@ -147,7 +148,7 @@ describe('route filter narrowed to variants', () => {
 
     click(chip().querySelector('.direction-option[data-direction="1"]')!);
     expect(controller.state.searches.map((entry) => entry.direction)).toEqual(['1']);
-    expect(controller.routeVariantsParam()).toBeNull();
+    expect(routeVariantsParam(controller.state.searches)).toBeNull();
     expect(window.location.search).toBe('?sloid=ch:1:sloid:7');
   });
 

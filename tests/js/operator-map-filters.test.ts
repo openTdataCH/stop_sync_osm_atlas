@@ -1,4 +1,5 @@
 import {
+  buildFilterUrlQuery,
   createFiltersController,
   type FiltersController,
   type OperatorDropdownHandle,
@@ -128,7 +129,7 @@ describe('operator map filters', () => {
     });
     expect(controller.getActiveFilterCount()).toBe(2);
     expect(checkbox('filterMissingOsmOperator').checked).toBe(true);
-    expect(controller.filterUrlQuery()).toContain('missing_osm_operator=true');
+    expect(buildFilterUrlQuery(controller.state)).toContain('missing_osm_operator=true');
 
     controller.updateFiltersUI();
     expect(document.getElementById('activeFilters')?.textContent).toContain('No operator tag');

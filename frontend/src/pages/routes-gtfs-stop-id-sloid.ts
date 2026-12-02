@@ -120,7 +120,6 @@ export type LinkedStopResult =
 
 export interface RoutesGtfsMapController {
   setFilters(filters: FilterInput): Promise<FilterUpdateResult>;
-  clearFilters(): Promise<FilterUpdateResult>;
   clearAllFilters(): Promise<FilterUpdateResult>;
   getFilters(): FilterState;
   getFilterCacheKey(): string;
@@ -128,7 +127,6 @@ export interface RoutesGtfsMapController {
   search(rawValue?: string | null): Promise<IdentifierSearchResult>;
   clearSearch(): Promise<FilterUpdateResult>;
   getSearch(): IdentifierSearchState | null;
-  reload(): Promise<ViewportLoadResult<GtfsSloidMapResponse>>;
   openLinkedStop(): Promise<LinkedStopResult>;
   destroy(): void;
 }
@@ -1368,7 +1366,6 @@ export function initRoutesGtfsStopIdSloidMap(): RoutesGtfsMapController | null {
 
   return Object.freeze({
     setFilters,
-    clearFilters: () => setFilters({}),
     clearAllFilters: clearAllMapFilters,
     getFilters: filterAdapter.getState,
     getFilterCacheKey: filterAdapter.getCacheKey,
@@ -1376,7 +1373,6 @@ export function initRoutesGtfsStopIdSloidMap(): RoutesGtfsMapController | null {
     search: submitIdentifierSearch,
     clearSearch: clearIdentifierSearch,
     getSearch: identifierSearch.getState,
-    reload: () => viewportLoader.reload({ force: true, reason: 'api' }),
     openLinkedStop,
     destroy,
   });

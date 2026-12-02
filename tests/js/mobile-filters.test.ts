@@ -4,6 +4,9 @@ import {
   type MobileFiltersController,
 } from '../../frontend/src/components/mobile-filters';
 
+const isOverlayOpen = (): boolean =>
+  document.querySelector('.top-filters-overlay')?.classList.contains('is-mobile-open') ?? false;
+
 describe('MobileFilters', () => {
   const controllers: MobileFiltersController[] = [];
 
@@ -39,10 +42,7 @@ describe('MobileFilters', () => {
 
     document.getElementById('mobileFiltersToggle')?.click();
 
-    expect(controller.isOpen()).toBe(true);
-    expect(document.querySelector('.top-filters-overlay')?.classList.contains('is-mobile-open')).toBe(
-      true,
-    );
+    expect(isOverlayOpen()).toBe(true);
     expect(document.getElementById('mobileFiltersToggle')?.getAttribute('aria-expanded')).toBe(
       'true',
     );
@@ -53,10 +53,7 @@ describe('MobileFilters', () => {
 
     controller.setOpen(false);
 
-    expect(controller.isOpen()).toBe(false);
-    expect(document.querySelector('.top-filters-overlay')?.classList.contains('is-mobile-open')).toBe(
-      false,
-    );
+    expect(isOverlayOpen()).toBe(false);
     expect(document.getElementById('mobileFiltersToggle')?.getAttribute('aria-expanded')).toBe(
       'false',
     );
@@ -79,7 +76,7 @@ describe('MobileFilters', () => {
     controller.setOpen(true);
     document.getElementById('outside')?.click();
 
-    expect(controller.isOpen()).toBe(false);
+    expect(isOverlayOpen()).toBe(false);
     expect(onOpenChange).toHaveBeenLastCalledWith(
       false,
       expect.objectContaining({ source: 'outside-click' }),
@@ -88,7 +85,7 @@ describe('MobileFilters', () => {
     controller.setOpen(true);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
-    expect(controller.isOpen()).toBe(false);
+    expect(isOverlayOpen()).toBe(false);
     expect(onOpenChange).toHaveBeenLastCalledWith(
       false,
       expect.objectContaining({ source: 'escape' }),
@@ -114,10 +111,7 @@ describe('MobileFilters', () => {
     document.getElementById('outside')?.click();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
-    expect(controller.isOpen()).toBe(true);
-    expect(document.querySelector('.top-filters-overlay')?.classList.contains('is-mobile-open')).toBe(
-      true,
-    );
+    expect(isOverlayOpen()).toBe(true);
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 

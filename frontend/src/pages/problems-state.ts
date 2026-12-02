@@ -58,7 +58,6 @@ export interface ProblemsStore {
   getAllProblems(): ProblemItem[];
   setAllProblems(problems: readonly ProblemItem[]): void;
   addProblems(problems: readonly ProblemItem[]): void;
-  clearAllProblems(): void;
 
   getProblemsByEntry(): ProblemEntry[];
   setProblemsByEntry(grouped: ProblemEntry[]): void;
@@ -204,9 +203,6 @@ export function createProblemsStore(): ProblemsStore {
       if (Array.isArray(problems) && problems.length > 0) {
         allProblems = allProblems.concat(problems);
       }
-    },
-    clearAllProblems: () => {
-      allProblems = [];
     },
 
     getProblemsByEntry: () => problemsByEntry,

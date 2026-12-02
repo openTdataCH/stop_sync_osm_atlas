@@ -62,7 +62,7 @@ export interface HeaderSummaryBindOptions {
   onClearAll?: (event: MouseEvent) => void;
 }
 
-export interface HeaderSummaryState {
+interface HeaderSummaryState {
   collapsed: boolean;
   filtersExpanded: boolean;
   activeFilterCount: number | null;
@@ -72,7 +72,6 @@ export interface HeaderSummaryController {
   setCollapsed(collapsed: boolean, source?: string, event?: Event | null): void;
   setFiltersExpanded(expanded: boolean, source?: string, event?: Event | null): void;
   syncFilters(next?: { activeFilterCount?: number; expanded?: boolean }): void;
-  getState(): HeaderSummaryState;
   destroy(): void;
 }
 
@@ -312,13 +311,6 @@ export function bindHeaderSummary(options: HeaderSummaryBindOptions = {}): Heade
     setCollapsed: setCollapsedState,
     setFiltersExpanded,
     syncFilters: syncControllerFilters,
-    getState(): HeaderSummaryState {
-      return {
-        collapsed: state.collapsed,
-        filtersExpanded: state.filtersExpanded,
-        activeFilterCount: ownsFilterCount ? resolveActiveFilterCount() : null,
-      };
-    },
     destroy(): void {
       if (destroyed) return;
       destroyed = true;

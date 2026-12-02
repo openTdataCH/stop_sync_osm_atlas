@@ -5,7 +5,6 @@
 import type {
   ExportCancelResponse,
   ExportProgressResponse,
-  ExportStartResponse,
   FocusedStopResponse,
   GlobalStatsResponse,
   GtfsSloidMapResponse,
@@ -54,29 +53,12 @@ export interface ApiGetEndpoints {
   '/api/routes/gtfs-stop-id-sloid/popup': GtfsSloidPopupResponse;
 }
 
-export interface ApiPostEndpoints {
-  '/api/generate_report_async': ExportStartResponse;
-  '/api/docs/generate_pdf_async': ExportStartResponse;
-}
-
 export function fetchApi<K extends keyof ApiGetEndpoints>(
   path: K,
   params?: QueryParams | URLSearchParams | null,
   options?: Omit<FetchJsonOptions, 'method' | 'body'>,
 ): Promise<ApiGetEndpoints[K]> {
   return fetchJson<ApiGetEndpoints[K]>(path, params, options);
-}
-
-export function postApi<K extends keyof ApiPostEndpoints>(
-  path: K,
-  body: unknown,
-  options?: Omit<FetchJsonOptions, 'method' | 'body'>,
-): Promise<ApiPostEndpoints[K]> {
-  return fetchJson<ApiPostEndpoints[K]>(path, null, {
-    ...options,
-    method: 'POST',
-    body,
-  });
 }
 
 export function fetchExportProgress(

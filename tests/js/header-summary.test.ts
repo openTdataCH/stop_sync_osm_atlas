@@ -111,13 +111,11 @@ describe('HeaderSummary filter visibility', () => {
     });
     controllers.push(controller);
 
-    expect(controller.getState().activeFilterCount).toBe(5);
     expect(document.getElementById('headerSummaryFiltersLabel')?.textContent).toBe(
       'Filters: 5 filters active',
     );
 
     controller.syncFilters({ activeFilterCount: 3 });
-    expect(controller.getState().activeFilterCount).toBe(3);
     expect(document.getElementById('headerSummaryFiltersLabel')?.textContent).toBe(
       'Filters: 3 filters active',
     );
@@ -125,7 +123,6 @@ describe('HeaderSummary filter visibility', () => {
     // Calling syncFilters without activeFilterCount falls back to getActiveFilterCount().
     dynamicCount = 4;
     controller.syncFilters();
-    expect(controller.getState().activeFilterCount).toBe(4);
     expect(document.getElementById('headerSummaryFiltersLabel')?.textContent).toBe(
       'Filters: 4 filters active',
     );
@@ -174,7 +171,7 @@ describe('HeaderSummary filter visibility', () => {
 
     document.getElementById('customFiltersToggle')?.click();
 
-    expect(controller.getState().filtersExpanded).toBe(true);
+    expect(document.getElementById('customFiltersToggle')?.getAttribute('aria-expanded')).toBe('true');
     expect(document.getElementById('customFiltersPanel')?.classList.contains('d-none')).toBe(false);
     expect(onFiltersExpandedChange).toHaveBeenCalledWith(
       true,
@@ -201,8 +198,13 @@ describe('HeaderSummary filter visibility', () => {
 
     document.getElementById('headerSummaryFiltersToggle')?.click();
 
-    expect(controller.getState().activeFilterCount).toBeNull();
-    expect(controller.getState().filtersExpanded).toBe(true);
+    // Without a count the binding keeps the server-rendered label.
+    expect(document.getElementById('headerSummaryFiltersLabel')?.textContent).toBe(
+      'Filters: None (All entries)',
+    );
+    expect(document.getElementById('headerSummaryFiltersToggle')?.getAttribute('aria-expanded')).toBe(
+      'true',
+    );
     expect(document.getElementById('headerSummaryFiltersPanel')?.classList.contains('d-none')).toBe(
       false,
     );
@@ -218,7 +220,9 @@ describe('HeaderSummary filter visibility', () => {
 
     document.getElementById('headerSummaryMobileToggle')?.click();
 
-    expect(controller.getState().collapsed).toBe(false);
+    expect(
+      document.getElementById('headerSummaryInfo')?.classList.contains('header-summary--collapsed'),
+    ).toBe(false);
     expect(onCollapsedChange).not.toHaveBeenCalled();
   });
 
@@ -239,11 +243,15 @@ describe('HeaderSummary filter visibility', () => {
     document.getElementById('headerSummaryMobileToggle')?.click();
     document.getElementById('clearAllFilters')?.click();
 
-    expect(controller.getState()).toEqual({
-      collapsed: false,
-      filtersExpanded: false,
-      activeFilterCount: 3,
-    });
+    expect(
+      document.getElementById('headerSummaryInfo')?.classList.contains('header-summary--collapsed'),
+    ).toBe(false);
+    expect(document.getElementById('headerSummaryFiltersPanel')?.classList.contains('d-none')).toBe(
+      true,
+    );
+    expect(document.getElementById('headerSummaryFiltersLabel')?.textContent).toBe(
+      'Filters: 3 filters active',
+    );
     expect(onCollapsedChange).not.toHaveBeenCalled();
     expect(onFiltersExpandedChange).not.toHaveBeenCalled();
     expect(onClearAll).not.toHaveBeenCalled();
