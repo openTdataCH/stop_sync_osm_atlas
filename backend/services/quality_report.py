@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 import time
 
 from backend.services import ci_release
@@ -48,21 +49,34 @@ def download(revision):
 
 
 def load_evidence(root):
-    """``(evidence, source, revision)`` for the dashboard, or EvidenceUnavailable.
+    """``(evidence, source, revision, running)`` for the dashboard, or EvidenceUnavailable.
 
-    A local run's file wins and is ``local``. Otherwise the evidence is the ``ci`` run of this code's commit:
-    downloaded once, kept in ``.cache`` and in memory, because the file of a commit never changes.
+    ``running`` is this code's commit, ``revision`` the commit the evidence measured. A local run's file wins and is
+    ``local``. Otherwise the evidence is the ``ci`` run of ``running``: downloaded once, kept in ``.cache`` and in
+    memory, because the file of a commit never changes. Until CI has published it, the newest file in ``.cache``
+    stands in, with its own ``revision``: results that are out of date are more use than none.
     """
     root = Path(root)
-    revision = app_revision()
+    running = app_revision()
     try:
-        return _validated(json.loads((root / LOCAL).read_text())), 'local', revision
+        return _validated(json.loads((root / LOCAL).read_text())), 'local', running, running
     except (OSError, ValueError):
         pass
-    if revision is None:
+    if running is None:
         raise EvidenceUnavailable('unknown_commit')
+    try:
+        return _ci_evidence(root, running), 'ci', running, running
+    except EvidenceUnavailable:
+        previous = _newest_cached(root)
+        if previous is None:
+            raise
+        return _loaded[previous], 'ci', previous, running
+
+
+def _ci_evidence(root, revision):
+    """The CI evidence of ``revision``, from memory, ``.cache`` or GitHub; EvidenceUnavailable when it has none."""
     if revision in _loaded:
-        return _loaded[revision], 'ci', revision
+        return _loaded[revision]
     cached = root / CACHE / f'{revision}.json'
     try:
         evidence = _validated(json.loads(cached.read_text()))
@@ -86,4 +100,24 @@ def load_evidence(root):
         except OSError:
             pass
     _loaded[revision] = evidence
-    return evidence, 'ci', revision
+    return evidence
+
+
+def _newest_cached(root):
+    """The commit of the most recently downloaded valid file in ``.cache``, loaded into memory; None when none."""
+    def downloaded(path):
+        try:
+            return path.stat().st_mtime
+        except OSError:
+            return float('-inf')
+
+    files = [path for path in (root / CACHE).glob('*.json') if re.fullmatch(r'[0-9a-f]{40}', path.stem)]
+    for path in sorted(files, key=downloaded, reverse=True):
+        if path.stem in _loaded:
+            return path.stem
+        try:
+            _loaded[path.stem] = _validated(json.loads(path.read_text()))
+        except (OSError, ValueError):
+            continue
+        return path.stem
+    return None

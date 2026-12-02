@@ -14,10 +14,11 @@
     },
     {
       "type": "object",
-      "required": ["available", "revision", "source", "run_url", "source_urls", "report", "code_map"],
+      "required": ["available", "revision", "running_revision", "source", "run_url", "source_urls", "report", "code_map"],
       "properties": {
         "available": { "const": true },
         "revision": { "type": ["string", "null"] },
+        "running_revision": { "type": ["string", "null"] },
         "source": { "enum": ["ci", "local"] },
         "run_url": { "type": ["string", "null"] },
         "source_urls": {

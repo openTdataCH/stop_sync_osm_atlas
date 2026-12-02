@@ -311,6 +311,7 @@ export type QualityApiResponse = ({
 }) | ({
   available: true;
   revision: string | null;
+  running_revision: string | null;
   source: "ci" | "local";
   run_url: string | null;
   source_urls: {

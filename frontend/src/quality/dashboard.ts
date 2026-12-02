@@ -1262,6 +1262,16 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     if (runTitle) runTitle.innerHTML = local ? 'Local run' : `CI results${commit}`;
     const warning = query('#qualityWarning');
     if (warning) warning.hidden = !local;
+    // Until CI publishes this commit, the server shows the newest results it downloaded, of another commit.
+    const outdated = !local && data.running_revision !== null && data.running_revision !== data.revision;
+    const outdatedText = query('#qualityOutdatedText');
+    if (outdatedText && outdated) {
+      outdatedText.innerHTML =
+        `Not up to date: this site runs commit <code>${escapeHtml(String(data.running_revision).slice(0, 7))}</code>, ` +
+        'which has no CI results yet. They replace these a few minutes after its checks finish on GitHub.';
+    }
+    const outdatedBanner = query('#qualityOutdated');
+    if (outdatedBanner) outdatedBanner.hidden = !outdated;
     const status = data.report ? runStatus(data.report) : { tone: 'warn', label: 'Map only' };
     const pill = query('#qualityRunStatus');
     if (pill) {

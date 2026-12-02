@@ -1033,7 +1033,7 @@ describe('QualityDashboard', () => {
         <div id="qualityDashboard" data-api-url="/api/quality">
           <div id="qualityUnavailable" hidden><p id="qualityUnavailableText"></p></div>
           <div id="qualityContent" hidden>
-            <span id="qualityRunEyebrow"></span><h2 id="qualityRunTitle"></h2><p id="qualityWarning" hidden></p><span id="qualityRunStatus"></span>
+            <span id="qualityRunEyebrow"></span><h2 id="qualityRunTitle"></h2><p id="qualityWarning" hidden></p><p id="qualityOutdated" hidden><span id="qualityOutdatedText"></span></p><span id="qualityRunStatus"></span>
             <dl id="qualitySummary"></dl>
             <div id="qualityFigures"></div>
             <section id="qualityMapSection">
@@ -1139,6 +1139,7 @@ describe('QualityDashboard', () => {
     const results = (extra?: Partial<QualityAvailableData>): QualityAvailableData => ({
       available: true,
       revision: 'a'.repeat(40),
+      running_revision: 'a'.repeat(40),
       source: 'ci',
       run_url: 'https://ci/run',
       source_urls: { app: 'https://github.com/x/app/blob/sha/', engine: '' },
@@ -1451,6 +1452,26 @@ describe('QualityDashboard', () => {
         .querySelectorAll<HTMLElement>('[data-needs-report]')
         .forEach((section) => expect(section.hidden).toBe(true));
       expect(document.getElementById('qualityCleanup')!.textContent).toContain('run');
+    });
+
+    test('results of an earlier commit are shown, and say they are not up to date', async () => {
+      await open(null, results({ revision: 'c'.repeat(40) }));
+      expect(document.getElementById('qualityContent')!.hidden).toBe(false);
+      expect(document.getElementById('qualityRunTitle')!.textContent).toBe('CI results for commit ccccccc');
+      expect(document.getElementById('qualityOutdated')!.hidden).toBe(false);
+      expect(document.getElementById('qualityOutdatedText')!.textContent).toContain(
+        'Not up to date: this site runs commit aaaaaaa, which has no CI results yet.',
+      );
+    });
+
+    test('the results of the running commit are up to date', async () => {
+      await open();
+      expect(document.getElementById('qualityOutdated')!.hidden).toBe(true);
+    });
+
+    test('a local run is never called out of date', async () => {
+      await open(null, results({ source: 'local', revision: 'c'.repeat(40) }));
+      expect(document.getElementById('qualityOutdated')!.hidden).toBe(true);
     });
 
     test('missing results say why, and are never shown as content', async () => {

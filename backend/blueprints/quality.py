@@ -24,7 +24,7 @@ def quality_dashboard():
 def quality_data():
     """Everything the dashboard draws. Missing evidence is reported as unavailable, never as a pass."""
     try:
-        evidence, source, revision = load_evidence(_repo_root())
+        evidence, source, revision, running = load_evidence(_repo_root())
     except EvidenceUnavailable as error:
         return jsonify(available=False, revision=error.revision, reason=error.reason)
     # Source links go to the commits that were measured; a map built alone was read from this checkout.
@@ -32,6 +32,8 @@ def quality_data():
     return jsonify(
         available=True,
         revision=revision,
+        # Differs from ``revision`` while CI has not published this commit and an earlier download stands in.
+        running_revision=running,
         source=source,
         run_url=f'{APP_REPOSITORY_URL}/commit/{revision}/checks' if source == 'ci' else None,
         source_urls={

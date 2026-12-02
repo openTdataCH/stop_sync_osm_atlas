@@ -1,5 +1,6 @@
 """The dashboard's evidence: this code's commit, a local run first, then what CI published, never a guess."""
 import json
+import os
 
 import pytest
 
@@ -88,8 +89,8 @@ def test_an_unknown_commit_has_no_evidence_and_asks_nobody(tmp_path, monkeypatch
 
 
 def test_ci_evidence_is_downloaded_once_and_then_read_from_the_cache(tmp_path, at_commit, published, monkeypatch):
-    evidence, source, revision = load_evidence(tmp_path)
-    assert (source, revision) == ('ci', SHA)
+    evidence, source, revision, running = load_evidence(tmp_path)
+    assert (source, revision, running) == ('ci', SHA, SHA)
     assert evidence['report']['modules']['app.test']['coverage']['branches'] == 99
     assert json.loads((tmp_path / '.cache/quality' / f'{SHA}.json').read_text()) == evidence
     assert list((tmp_path / '.cache/quality').iterdir()) == [tmp_path / '.cache/quality' / f'{SHA}.json']
@@ -117,6 +118,38 @@ def test_a_commit_without_results_is_asked_for_again_only_after_a_while(tmp_path
     assert asked == [SHA, SHA]
 
 
+def test_until_ci_publishes_a_commit_the_newest_downloaded_results_stand_in(tmp_path, at_commit, published, monkeypatch):
+    files, asked = published
+    del files[SHA]
+    clock = [1000.0]
+    monkeypatch.setattr(quality_report.time, 'monotonic', lambda: clock[0])
+    cache = tmp_path / '.cache/quality'
+    cache.mkdir(parents=True)
+    older, newer, broken = 'c' * 40, 'd' * 40, 'e' * 40
+    for when, name, text in [(100, older, json.dumps(_evidence())), (200, newer, json.dumps(_evidence(report=None))),
+                             (300, broken, '{}'), (400, f'{SHA}.json.123.tmp', '')]:
+        path = cache / (name if name.endswith('.tmp') else f'{name}.json')
+        path.write_text(text)
+        os.utime(path, (when, when))
+    # The newest valid download, not the order of the names; a file of another shape is passed over.
+    evidence, source, revision, running = load_evidence(tmp_path)
+    assert (source, revision, running, evidence['report']) == ('ci', newer, SHA, None)
+    assert load_evidence(tmp_path)[2] == newer
+    assert asked == [SHA]
+    # CI finishes; after the pause the commit's own results replace the stand-in.
+    files[SHA] = json.dumps(_evidence()).encode()
+    clock[0] += quality_report.RETRY_SECONDS
+    assert load_evidence(tmp_path)[2:] == (SHA, SHA)
+
+
+def test_without_any_download_a_commit_without_results_has_no_evidence(tmp_path, at_commit, published):
+    del published[0][SHA]
+    (tmp_path / '.cache/quality').mkdir(parents=True)
+    (tmp_path / '.cache/quality/notes.json').write_text(json.dumps(_evidence()))
+    with pytest.raises(EvidenceUnavailable, match='no_results'):
+        load_evidence(tmp_path)
+
+
 @pytest.mark.parametrize('body', [
     b'not JSON', b'null', b'{}', json.dumps({'schema_version': 2, 'report': None, 'code_map': CODE_MAP}).encode(),
     json.dumps(_evidence(code_map={'schema_version': 1})).encode(),
@@ -134,8 +167,8 @@ def test_a_local_run_wins_and_needs_neither_commit_nor_github(tmp_path, monkeypa
     monkeypatch.setattr(quality_report, 'app_revision', lambda: None)
     (tmp_path / 'quality').mkdir()
     (tmp_path / 'quality/evidence.json').write_text(json.dumps(_evidence(report=None)))
-    evidence, source, revision = load_evidence(tmp_path)
-    assert (source, revision, evidence['report']) == ('local', None, None)
+    evidence, source, revision, running = load_evidence(tmp_path)
+    assert (source, revision, running, evidence['report']) == ('local', None, None, None)
     assert evidence['code_map'] == CODE_MAP
     assert published[1] == []
 

@@ -53,12 +53,21 @@ def test_an_unknown_commit_is_unavailable(client, checkout, monkeypatch):
 def test_serves_the_ci_evidence_of_the_running_commit_with_links_to_what_was_measured(client, checkout, monkeypatch):
     monkeypatch.setattr(quality_report, 'download', lambda revision: json.dumps(_evidence()).encode())
     data = client.get('/api/quality').get_json()
-    assert (data['available'], data['source'], data['revision']) == (True, 'ci', SHA)
+    assert (data['available'], data['source'], data['revision'], data['running_revision']) == (True, 'ci', SHA, SHA)
     assert data['code_map'] == CODE_MAP
     assert data['report']['modules']['app.test']['coverage']['status'] == 'measured'
     assert data['run_url'] == f'https://github.com/openTdataCH/stop_sync_osm_atlas/commit/{SHA}/checks'
     assert data['source_urls'] == {'app': f'https://github.com/openTdataCH/stop_sync_osm_atlas/blob/{SHA}/',
                                    'engine': f"https://github.com/openTdataCH/osm-public-transport-matcher/blob/{'b' * 40}/"}
+
+
+def test_until_ci_publishes_the_commit_serves_the_newest_download_and_names_both_commits(client, checkout):
+    older = 'c' * 40
+    (checkout / '.cache/quality').mkdir(parents=True)
+    (checkout / f'.cache/quality/{older}.json').write_text(json.dumps(_evidence()))
+    data = client.get('/api/quality').get_json()
+    assert (data['available'], data['source'], data['revision'], data['running_revision']) == (True, 'ci', older, SHA)
+    assert data['run_url'] == f'https://github.com/openTdataCH/stop_sync_osm_atlas/commit/{older}/checks'
 
 
 def test_serves_a_local_map_without_a_report_and_links_to_this_checkout(client, checkout):
