@@ -1,7 +1,5 @@
-import {
-  generateGtfsStopIdSloidPopupHtml,
-  generatePopupHtml,
-} from '../../frontend/src/components/popup-renderer';
+import { generateGtfsStopIdSloidPopupHtml } from '../../frontend/src/components/popup-gtfs-sloid';
+import { generatePopupHtml } from '../../frontend/src/components/popup-renderer';
 
 describe('GTFS/SLOID popup route controls', () => {
   test('SLOID popups use the shared collapsible Routes list without Index-only actions', () => {

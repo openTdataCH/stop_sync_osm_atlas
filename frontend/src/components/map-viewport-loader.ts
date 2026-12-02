@@ -1,7 +1,7 @@
 /**
  * Coordinates bounds-driven map requests without knowing their URL or payload.
  */
-import { isAbortError } from '../shared/utils';
+import { assertFunction, isAbort } from '../shared/utils';
 
 export interface ViewportLoaderMap {
   getBounds(): L.LatLngBounds;
@@ -100,21 +100,11 @@ export interface MapViewportLoaderInstance<TData> {
 
 export type MapViewportLoader<TData = unknown> = MapViewportLoaderInstance<TData>;
 
-function assertFunction(value: unknown, name: string): void {
-  if (typeof value !== 'function') {
-    throw new Error(`MapViewportLoader requires options.${name} to be a function.`);
-  }
-}
-
 function normalizeEvents(events: string | readonly string[] | undefined): string[] {
   if (Array.isArray(events)) return events.slice();
   return String(events || 'moveend zoomend')
     .split(/\s+/)
     .filter(Boolean);
-}
-
-function isAbort(error: unknown, controller: AbortController | null | undefined): boolean {
-  return isAbortError(error) || Boolean(controller?.signal?.aborted);
 }
 
 export function createMapViewportLoader<TData = unknown>(
@@ -130,8 +120,8 @@ export function createMapViewportLoader<TData = unknown>(
   ) {
     throw new Error('MapViewportLoader requires a Leaflet map with bounds, zoom, on(), and off().');
   }
-  assertFunction(options.load, 'load');
-  assertFunction(options.onData, 'onData');
+  assertFunction(options.load, 'MapViewportLoader', 'load');
+  assertFunction(options.onData, 'MapViewportLoader', 'onData');
 
   const events = normalizeEvents(options.events);
   const debounceMs = Math.max(0, Number(options.debounceMs) || 0);

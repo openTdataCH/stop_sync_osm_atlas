@@ -233,6 +233,18 @@ export function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError';
 }
 
+// A request that failed because it was cancelled, by its error or by its controller.
+export function isAbort(error: unknown, controller: AbortController | null | undefined): boolean {
+  return isAbortError(error) || Boolean(controller?.signal?.aborted);
+}
+
+// For the factories that take callbacks in their options, such as MapViewportLoader.
+export function assertFunction(value: unknown, owner: string, name: string): void {
+  if (typeof value !== 'function') {
+    throw new Error(`${owner} requires options.${name} to be a function.`);
+  }
+}
+
 export function buildErrorMessage(error: unknown, fallbackMessage: string): string {
   if (error instanceof HttpError) {
     return extractServerMessage(error.body) || fallbackMessage;

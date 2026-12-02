@@ -5,7 +5,7 @@
  * are injected by page adapters. This component owns request deduplication,
  * marker lifetime checks, optional caching, retry, and cleanup.
  */
-import { isAbortError } from '../shared/utils';
+import { isAbort } from '../shared/utils';
 import type { DraggablePopupInstance } from './move-popup';
 
 export type PopupCacheOption = 'payload' | 'content' | false | null;
@@ -148,10 +148,6 @@ function cacheMode(value: PopupCacheOption | undefined): 'payload' | 'content' |
   if (value === false || value === null) return false;
   if (value === 'content') return 'content';
   return 'payload';
-}
-
-function isAbort(error: unknown, controller: AbortController | null | undefined): boolean {
-  return isAbortError(error) || Boolean(controller?.signal?.aborted);
 }
 
 function validateMarker<TPopup>(marker: PopupMarker<TPopup> | null | undefined): void {

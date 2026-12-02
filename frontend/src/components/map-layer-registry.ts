@@ -5,6 +5,7 @@
  * registry only decides whether a layer can be reused, must be replaced, or
  * is no longer present.
  */
+import { assertFunction } from '../shared/utils';
 
 export interface LayerDescriptor {
   key: string | number;
@@ -89,12 +90,6 @@ interface NormalizedDescriptor<TDescriptor extends LayerDescriptor> {
   descriptor: TDescriptor;
 }
 
-function assertFunction(value: unknown, name: string): void {
-  if (typeof value !== 'function') {
-    throw new Error(`MapLayerRegistry requires options.${name} to be a function.`);
-  }
-}
-
 function assertLayerGroup<TLayer extends L.Layer>(
   layerGroup: RegistryLayerGroup<TLayer> | null | undefined,
 ): void {
@@ -163,7 +158,7 @@ export function createMapLayerRegistry<
   options: MapLayerRegistryOptions<TDescriptor, TLayer, TContext>,
 ): MapLayerRegistryInstance<TDescriptor, TLayer, TContext> {
   assertLayerGroup(options?.layerGroup);
-  assertFunction(options?.create, 'create');
+  assertFunction(options?.create, 'MapLayerRegistry', 'create');
 
   const layerGroup = options.layerGroup;
   const entries = new Map<string, RegistryEntry<TDescriptor, TLayer>>();

@@ -38,6 +38,16 @@ import {
 } from './code-map';
 import {
   GRAPH_STYLE,
+  kindsText,
+  legendHtml,
+  mapElements,
+  nodeColor,
+  type DashboardState,
+  type QualityContext,
+  type QualityContextData,
+  type QualityUnavailableData,
+} from './graph';
+import {
   blindSpotsHtml,
   checksHtml,
   cleanupHtml,
@@ -47,24 +57,16 @@ import {
   fileHtml,
   findingsHtml,
   functionHtml,
-  kindsText,
   laneSummary,
-  legendHtml,
-  mapElements,
   moduleHtml,
   moduleLinkHtml,
   modulesHtml,
-  nodeColor,
   overviewHtml,
   runStatus,
   summaryHtml,
   tableHtml,
   unavailableHtml,
-  type DashboardState,
-  type QualityContext,
-  type QualityContextData,
-  type QualityUnavailableData,
-} from './rendering';
+} from './panels';
 
 export interface QualityDashboardHandle extends Promise<void> {
   ready: Promise<void>;

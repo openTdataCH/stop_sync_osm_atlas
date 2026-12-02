@@ -233,11 +233,27 @@ export const FILTER_URL_KEYS: readonly string[] = [
   'search',
 ];
 
-const DISTANCE_METHOD_CHECKBOX_SELECTORS: readonly string[] =
-  MATCH_METHOD_FILTERS.distanceMatching.map((filter) => filter.selector);
-const ROUTE_METHOD_CHECKBOX_SELECTORS: readonly string[] = MATCH_METHOD_FILTERS.routeMatching.map(
-  (filter) => filter.selector,
-);
+const MATCH_METHOD_GROUPS: readonly MatchMethodGroup[] = ['methods', 'distanceMatching', 'routeMatching'];
+
+// The chips of each group of matched-stop filters. While every rule of a group with a
+// master checkbox is selected, one chip stands for the whole group.
+const MATCH_METHOD_CHIPS: Readonly<
+  Record<MatchMethodGroup, { type: string; all?: { label: string; type: string; target: string } }>
+> = {
+  methods: { type: 'specificMatch' },
+  distanceMatching: {
+    type: 'specificDistance',
+    all: {
+      label: 'Distance Match: All Rules',
+      type: 'masterDistance',
+      target: '#masterDistanceMatchingCheckbox',
+    },
+  },
+  routeMatching: {
+    type: 'specificRoute',
+    all: { label: 'GTFS Route Match: All', type: 'masterRoute', target: '#masterRouteMatchingCheckbox' },
+  },
+};
 
 const OSM_GROUP_LABELS: Readonly<Record<string, string>> = {
   ptv2_pair_uic_ref: 'UIC-based pairs',
@@ -313,40 +329,45 @@ function setElementHtml(id: string, html: string): void {
   if (el) el.innerHTML = html;
 }
 
-function areAllFilterSelectorsChecked(selectors: readonly string[]): boolean {
-  return selectors.length > 0 && selectors.every((selector) => isChecked(selector));
-}
-
 function resolveFilterLabel(label: string | (() => string)): string {
   return typeof label === 'function' ? label() : label;
 }
 
-function readIdentifierMatchFlags(readChecked: boolean): IdentifierMatchFlags {
+type MatchFlags<G extends MatchMethodGroup> = Record<
+  (typeof MATCH_METHOD_FILTERS)[G][number]['value'],
+  boolean
+>;
+
+// One group's flags, read from its checkboxes (all false without readChecked).
+function readMatchFlags<G extends MatchMethodGroup>(group: G, readChecked: boolean): MatchFlags<G> {
+  const filters: readonly MatchMethodFilterDefinition[] = MATCH_METHOD_FILTERS[group];
+  return Object.fromEntries(
+    filters.map((filter) => [filter.value, readChecked && isChecked(filter.selector)]),
+  ) as MatchFlags<G>;
+}
+
+// A group with a master checkbox is allSelected while every one of its rules is checked.
+function withAllSelected<T extends Record<string, boolean>>(flags: T): T & { allSelected: boolean } {
+  return { allSelected: Object.values(flags).every(Boolean), ...flags };
+}
+
+function readMatchedOptions(allSelected: boolean, readChecked: boolean): MatchedFilterOptions {
   return {
-    identifier: readChecked ? isChecked('#filterIdentifier') : false,
-    two_sided_stop: readChecked ? isChecked('#filterTwoSidedStop') : false,
-    reference: readChecked ? isChecked('#filterReference') : false,
-    name: readChecked ? isChecked('#filterName') : false,
+    allSelected,
+    methods: readMatchFlags('methods', readChecked),
+    distanceMatching: withAllSelected(readMatchFlags('distanceMatching', readChecked)),
+    routeMatching: withAllSelected(readMatchFlags('routeMatching', readChecked)),
   };
 }
 
-function readDistanceMatchFlags(readChecked: boolean, allSelected: boolean): DistanceMatchFlags {
-  return {
-    allSelected,
-    group_distance: readChecked ? isChecked('#distanceMethodGroup') : false,
-    group_long_distance: readChecked ? isChecked('#distanceMethodGroupLong') : false,
-    local_ref_distance: readChecked ? isChecked('#distanceMethodLocalRef') : false,
-    distance_only_candidate: readChecked ? isChecked('#distanceMethodOnlyCandidate') : false,
-    distance_ratio: readChecked ? isChecked('#distanceMethodRatio') : false,
-  };
-}
-
-function readRouteMatchFlags(readChecked: boolean, allSelected: boolean): RouteMatchFlags {
-  return {
-    allSelected,
-    gtfs_shared_route: readChecked ? isChecked('#routeMethodSharedRoute') : false,
-    gtfs_shared_direction: readChecked ? isChecked('#routeMethodSharedDirection') : false,
-  };
+// The checked filters of one group of matched-stop filters.
+function selectedMatchFilters(
+  state: FiltersState,
+  group: MatchMethodGroup,
+): MatchMethodFilterDefinition[] {
+  const flags: Readonly<Record<string, boolean>> = state.matchedOptions[group];
+  const filters: readonly MatchMethodFilterDefinition[] = MATCH_METHOD_FILTERS[group];
+  return filters.filter((filter) => flags[filter.value]);
 }
 
 export function createInitialFiltersState(): FiltersState {
@@ -359,12 +380,7 @@ export function createInitialFiltersState(): FiltersState {
     osmOperatorWikidata: [],
     missingOsmOperator: false,
     missingOsmOperatorWikidata: false,
-    matchedOptions: {
-      allSelected: true,
-      methods: readIdentifierMatchFlags(false),
-      distanceMatching: readDistanceMatchFlags(false, false),
-      routeMatching: readRouteMatchFlags(false, false),
-    },
+    matchedOptions: readMatchedOptions(true, false),
     unmatchedOptions: {
       allSelected: true,
       reasons: { noNearbyOSM: false, osmNearby: false },
@@ -411,26 +427,9 @@ function removeValueFromArray(values: string[], value: string): boolean {
 }
 
 export function getSelectedMatchedMethodFilters(state: FiltersState): string[] {
-  const selectedMethods: string[] = [];
-  const { matchedOptions } = state;
-
-  for (const filter of MATCH_METHOD_FILTERS.methods) {
-    if (matchedOptions.methods[filter.value]) {
-      selectedMethods.push(filter.value);
-    }
-  }
-  for (const filter of MATCH_METHOD_FILTERS.distanceMatching) {
-    if (matchedOptions.distanceMatching[filter.value]) {
-      selectedMethods.push(filter.value);
-    }
-  }
-  for (const filter of MATCH_METHOD_FILTERS.routeMatching) {
-    if (matchedOptions.routeMatching[filter.value]) {
-      selectedMethods.push(filter.value);
-    }
-  }
-
-  return selectedMethods;
+  return MATCH_METHOD_GROUPS.flatMap((group) =>
+    selectedMatchFilters(state, group).map((filter) => filter.value),
+  );
 }
 
 export function getSelectedUnmatchedReasonFilters(state: FiltersState): string[] {
@@ -458,7 +457,7 @@ export function isAtlasUnmatchedScopeActive(state: FiltersState): boolean {
 }
 
 function countSelectedFlags(
-  flags: Record<string, boolean>,
+  flags: Readonly<Record<string, boolean>>,
   excludedKeys: readonly string[] = [],
 ): number {
   let count = 0;
@@ -478,18 +477,9 @@ export function getActiveFilterCount(state: FiltersState): number {
     if (state.matchedOptions.allSelected) {
       count += 1;
     } else {
-      count += countSelectedFlags(state.matchedOptions.methods);
-
-      if (state.matchedOptions.distanceMatching.allSelected) {
-        count += 1;
-      } else {
-        count += countSelectedFlags(state.matchedOptions.distanceMatching, ['allSelected']);
-      }
-
-      if (state.matchedOptions.routeMatching.allSelected) {
-        count += 1;
-      } else {
-        count += countSelectedFlags(state.matchedOptions.routeMatching, ['allSelected']);
+      for (const group of MATCH_METHOD_GROUPS) {
+        const flags: Readonly<Record<string, boolean>> = state.matchedOptions[group];
+        count += flags.allSelected ? 1 : countSelectedFlags(flags, ['allSelected']);
       }
     }
   }
@@ -1040,63 +1030,26 @@ export function createFiltersController(
           data: { type: 'masterMatched', target: '#masterMatchedCheckbox' },
         });
       } else {
-        const matchedSubConditionStrings: string[] = [];
-
-        const methodChips = MATCH_METHOD_FILTERS.methods
-          .filter((filter) => state.matchedOptions.methods[filter.value])
-          .map((filter) =>
-            buildRemovableChip({
-              label: `Match: ${resolveFilterLabel(filter.label)}`,
+        const matchedSubConditionStrings = MATCH_METHOD_GROUPS.map((group) => {
+          const chips = MATCH_METHOD_CHIPS[group];
+          const flags: Readonly<Record<string, boolean>> = state.matchedOptions[group];
+          if (chips.all && flags.allSelected) {
+            return buildRemovableChip({
+              label: chips.all.label,
               badgeClass: 'filter-chip-matched',
-              data: { type: 'specificMatch', target: filter.selector },
-            }),
-          );
-        const smGrp = buildOrGroupHtml(methodChips);
-        if (smGrp) matchedSubConditionStrings.push(smGrp);
-
-        if (state.matchedOptions.distanceMatching.allSelected) {
-          matchedSubConditionStrings.push(
-            buildRemovableChip({
-              label: 'Distance Match: All Rules',
-              badgeClass: 'filter-chip-matched',
-              data: { type: 'masterDistance', target: '#masterDistanceMatchingCheckbox' },
-            }),
-          );
-        } else {
-          const distChips = MATCH_METHOD_FILTERS.distanceMatching
-            .filter((filter) => state.matchedOptions.distanceMatching[filter.value])
-            .map((filter) =>
+              data: { type: chips.all.type, target: chips.all.target },
+            });
+          }
+          return buildOrGroupHtml(
+            selectedMatchFilters(state, group).map((filter) =>
               buildRemovableChip({
                 label: `Match: ${resolveFilterLabel(filter.label)}`,
                 badgeClass: 'filter-chip-matched',
-                data: { type: 'specificDistance', target: filter.selector },
+                data: { type: chips.type, target: filter.selector },
               }),
-            );
-          const distGrp = buildOrGroupHtml(distChips);
-          if (distGrp) matchedSubConditionStrings.push(distGrp);
-        }
-
-        if (state.matchedOptions.routeMatching.allSelected) {
-          matchedSubConditionStrings.push(
-            buildRemovableChip({
-              label: 'GTFS Route Match: All',
-              badgeClass: 'filter-chip-matched',
-              data: { type: 'masterRoute', target: '#masterRouteMatchingCheckbox' },
-            }),
+            ),
           );
-        } else {
-          const routeChips = MATCH_METHOD_FILTERS.routeMatching
-            .filter((filter) => state.matchedOptions.routeMatching[filter.value])
-            .map((filter) =>
-              buildRemovableChip({
-                label: `Match: ${resolveFilterLabel(filter.label)}`,
-                badgeClass: 'filter-chip-matched',
-                data: { type: 'specificRoute', target: filter.selector },
-              }),
-            );
-          const rGrp = buildOrGroupHtml(routeChips);
-          if (rGrp) matchedSubConditionStrings.push(rGrp);
-        }
+        }).filter(Boolean);
 
         if (matchedSubConditionStrings.length > 0) {
           matchedDisplayString = joinWithAndHtml(matchedSubConditionStrings);
@@ -1295,11 +1248,6 @@ export function createFiltersController(
   }
 
   function updateActiveFilters(): void {
-    const allDistanceMethodsSelected = areAllFilterSelectorsChecked(
-      DISTANCE_METHOD_CHECKBOX_SELECTORS,
-    );
-    const allRouteMethodsSelected = areAllFilterSelectorsChecked(ROUTE_METHOD_CHECKBOX_SELECTORS);
-
     // Note: master checkbox sync is handled by setupMasterCheckbox() bidirectional handlers.
     // Do NOT force-sync here — it races with setupMasterCheckbox's change propagation.
     state.stopType = [];
@@ -1328,12 +1276,7 @@ export function createFiltersController(
       : checkedValues('.filter-problem-type');
     state.problemPriorities = checkedValues('.filter-problem-priority');
 
-    state.matchedOptions = {
-      allSelected: isChecked('#masterMatchedCheckbox'),
-      methods: readIdentifierMatchFlags(true),
-      distanceMatching: readDistanceMatchFlags(true, allDistanceMethodsSelected),
-      routeMatching: readRouteMatchFlags(true, allRouteMethodsSelected),
-    };
+    state.matchedOptions = readMatchedOptions(isChecked('#masterMatchedCheckbox'), true);
 
     state.unmatchedOptions = {
       allSelected: isChecked('#masterUnmatchedAtlasCheckbox'),

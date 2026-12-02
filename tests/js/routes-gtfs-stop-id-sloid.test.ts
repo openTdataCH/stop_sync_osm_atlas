@@ -20,7 +20,7 @@ import type {
   MapViewportLoaderOptions,
   ViewportRequestContext,
 } from '../../frontend/src/components/map-viewport-loader';
-import * as PopupRendererModule from '../../frontend/src/components/popup-renderer';
+import * as PopupGtfsSloidModule from '../../frontend/src/components/popup-gtfs-sloid';
 import {
   initRoutesGtfsStopIdSloidMap,
   type RoutesGtfsMapController,
@@ -475,7 +475,7 @@ describe('Routes GTFS stop_id/SLOID map adapter', () => {
       .spyOn(MapRendererModule, 'createPopupWithOptions')
       .mockImplementation((content) => ({ content }) as unknown as L.Popup);
     jest
-      .spyOn(PopupRendererModule, 'generateGtfsStopIdSloidPopupHtml')
+      .spyOn(PopupGtfsSloidModule, 'generateGtfsStopIdSloidPopupHtml')
       .mockImplementation((payload) => `<p>${payload.entity_type}</p>`);
     jest
       .spyOn(HeaderSummaryModule, 'bindHeaderSummary')

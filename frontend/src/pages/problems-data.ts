@@ -7,7 +7,7 @@
  */
 import type { ProblemsPageResponse, ProblemStatsResponse, StopData } from '../../types/api';
 import { fetchApi } from '../shared/api';
-import { byId } from '../shared/dom';
+import { byId, setText } from '../shared/dom';
 import { isAbortError, showTemporaryMessage } from '../shared/utils';
 import { formatArea } from './problems-area';
 import {
@@ -186,11 +186,6 @@ export function groupProblemsByEntry(problems: readonly ProblemItem[]): ProblemE
   return Array.from(grouped.values(), orderGroup);
 }
 
-function setText(id: string, text: string): void {
-  const el = byId(id);
-  if (el) el.textContent = text;
-}
-
 function setChecked(id: string, checked: boolean): void {
   const el = byId<HTMLInputElement>(id);
   if (el) el.checked = checked;
@@ -208,7 +203,7 @@ export function updateTypeButtonDisplay(): void {
   } else {
     buttonText = `Type: ${selectedTypes.length} selected`;
   }
-  setText('typeFilterButtonProblems', buttonText);
+  setText(byId('typeFilterButtonProblems'), buttonText);
 
   setChecked('filterProblemTypeAll', isAllProblemTypesSelected(selectedTypes));
   for (const type of ALL_PROBLEM_TYPES) {
@@ -371,7 +366,7 @@ export function fetchProblems(
   ProblemsState.setIsLoadingMore(true);
 
   if (mode === 'fresh' || mode === 'prepend') {
-    setText('problemTypeDisplay', 'Loading...');
+    setText(byId('problemTypeDisplay'), 'Loading...');
   }
 
   const params: Record<string, string | number> = {
@@ -393,7 +388,7 @@ export function fetchProblems(
 
         if (hasPayloadError(data)) {
           if (mode !== 'prefetch' || pendingAdvanceAfterAppend) {
-            setText('problemTypeDisplay', 'Error loading problems.');
+            setText(byId('problemTypeDisplay'), 'Error loading problems.');
           }
           pendingAdvanceAfterAppend = false;
           return;
@@ -424,7 +419,7 @@ export function fetchProblems(
         const allProblems = ProblemsState.getAllProblems();
         if (allProblems.length === 0) {
           pendingAdvanceAfterAppend = false;
-          setText('problemTypeDisplay', 'No problems found for this filter combination.');
+          setText(byId('problemTypeDisplay'), 'No problems found for this filter combination.');
           const content = byId('actionButtonsContent');
           if (content) content.innerHTML = '';
           hooks.updateFloatingChips?.(null);
@@ -501,7 +496,7 @@ export function fetchProblems(
         const isForeground = mode !== 'prefetch' || pendingAdvanceAfterAppend;
         pendingAdvanceAfterAppend = false;
         if (isForeground) {
-          setText('problemTypeDisplay', 'Error loading problems.');
+          setText(byId('problemTypeDisplay'), 'Error loading problems.');
         } else {
           console.warn('Could not prefetch the next problems page:', error);
         }
@@ -531,10 +526,10 @@ export function initializeProblemTypeFilter(): Promise<void> {
       (stats: ProblemStatsResponse) => {
         if (requestSequence !== statsRequestSequence) return;
         const count = (type: string): string => String(stats[type]?.all ?? 0);
-        setText('typeCountAll', count('all'));
+        setText(byId('typeCountAll'), count('all'));
         for (const type of ALL_PROBLEM_TYPES) {
           const meta = getProblemsPageTypeMeta(type);
-          setText(meta.countElementId, count(type));
+          setText(byId(meta.countElementId), count(type));
         }
 
         updateTypeButtonDisplay();

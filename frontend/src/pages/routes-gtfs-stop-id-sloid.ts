@@ -42,10 +42,8 @@ import {
   type ViewportLoadResult,
   type ViewportRequestContext,
 } from '../components/map-viewport-loader';
-import {
-  bindPopupInteractions,
-  generateGtfsStopIdSloidPopupHtml,
-} from '../components/popup-renderer';
+import { generateGtfsStopIdSloidPopupHtml } from '../components/popup-gtfs-sloid';
+import { bindPopupInteractions } from '../components/popup-renderer';
 import { fetchApi } from '../shared/api';
 import { AppConstants } from '../shared/constants';
 import { byId, element } from '../shared/dom';

@@ -34,12 +34,12 @@ import {
   type QualityDashboardHandle,
 } from '../../frontend/src/quality/dashboard';
 import {
-  laneSummary,
   mapElements,
   nodeColor,
   type QualityAvailableData,
   type QualityElementDefinition,
-} from '../../frontend/src/quality/rendering';
+} from '../../frontend/src/quality/graph';
+import { laneSummary } from '../../frontend/src/quality/panels';
 import { escapeHtml } from '../../frontend/src/shared/utils';
 
 function codeMap(): CodeMap {

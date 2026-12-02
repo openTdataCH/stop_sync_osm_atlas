@@ -1,6 +1,6 @@
 import { generateProblemChipGroups } from '../../frontend/src/components/filter-chip-utils';
+import { generateGtfsStopIdSloidPopupHtml } from '../../frontend/src/components/popup-gtfs-sloid';
 import {
-  generateGtfsStopIdSloidPopupHtml,
   generatePopupHtml,
   generateSingleAtlasBubbleHtml,
 } from '../../frontend/src/components/popup-renderer';
