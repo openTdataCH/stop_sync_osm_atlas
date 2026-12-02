@@ -8,15 +8,15 @@
 {% endblock %}
 
 {% block content %}
-<div class="quality-page" id="qualityDashboard" data-api-url="{{ url_for('quality.quality_data') }}">
-  <div class="quality-container">
-    <header class="quality-header">
+<div class="c-page" id="qualityDashboard" data-api-url="{{ url_for('quality.quality_data') }}">
+  <div class="c-page__container">
+    <header class="c-page-header">
       <h1>Code quality</h1>
       <p>
         The module catalog divides both repositories into modules, each with one responsibility. The map shows how
         their code depends on each other and what there is to clean up; the tables show what CI measured on the
         commit running here.
-        <a class="quality-header__link" href="{{ url_for('docs.docs_page', page='code_quality') }}">How this is measured <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+        <a class="c-lead-link" href="{{ url_for('docs.docs_page', page='code_quality') }}">How this is measured <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
       </p>
     </header>
 
@@ -26,11 +26,11 @@
     </div>
 
     <div id="qualityContent" hidden>
-      <section class="quality-run" aria-labelledby="qualityRunTitle">
-        <div class="quality-run__head">
+      <section class="c-run-card quality-run" aria-labelledby="qualityRunTitle">
+        <div class="c-run-card__head">
           <div>
-            <div class="quality-eyebrow" id="qualityRunEyebrow">Measured by CI</div>
-            <h2 class="quality-run__title" id="qualityRunTitle">CI results</h2>
+            <div class="c-eyebrow" id="qualityRunEyebrow">Measured by CI</div>
+            <h2 class="c-run-card__title" id="qualityRunTitle">CI results</h2>
             <p class="quality-run__warning" id="qualityWarning" role="alert" hidden>
               <i class="fas fa-laptop-code" aria-hidden="true"></i>
               <span>This comes from <code>quality/evidence.json</code>, written by a run of the checks on this computer. It is not the CI result of a commit.</span>
@@ -45,10 +45,10 @@
         <dl class="quality-run__facts" id="qualitySummary" aria-live="polite"></dl>
       </section>
 
-      <div class="quality-figures" id="qualityFigures"></div>
+      <div class="c-figures" id="qualityFigures"></div>
 
       <section id="qualityMapSection" aria-labelledby="qualityMapTitle">
-        <h2 class="quality-section-title" id="qualityMapTitle">Code map</h2>
+        <h2 class="c-section-title" id="qualityMapTitle">Code map</h2>
         <div class="quality-workspace">
           <div class="quality-toolbar">
             <div class="quality-segmented" role="group" aria-label="Map level">
@@ -96,7 +96,7 @@
                 </div>
                 <div class="quality-explorer__head">
                   <h3 class="quality-explorer__title">Modules <span class="quality-explorer__unit" id="qualityExplorerUnit"></span></h3>
-                  <button type="button" class="quality-explorer__reset" id="qualityExplorerReset" data-reset>Reset</button>
+                  <button type="button" class="c-link-button quality-explorer__reset" id="qualityExplorerReset" data-reset>Reset</button>
                 </div>
                 <ul class="quality-explorer__modules" id="qualityExplorerModules"></ul>
               </aside>
@@ -119,45 +119,45 @@
       </section>
 
       <section id="qualityCleanupSection" aria-labelledby="qualityCleanupTitle">
-        <h2 class="quality-section-title" id="qualityCleanupTitle">Cleanup candidates</h2>
-        <p class="quality-lead">
+        <h2 class="c-section-title" id="qualityCleanupTitle">Cleanup candidates</h2>
+        <p class="c-lead">
           Places to look, not failures. Each row opens its place on the map.
         </p>
         <div class="quality-findings" id="qualityCleanup"></div>
       </section>
 
       <section id="qualityFindingsSection" aria-labelledby="qualityFindingsTitle">
-        <h2 class="quality-section-title" id="qualityFindingsTitle">Module boundaries</h2>
+        <h2 class="c-section-title" id="qualityFindingsTitle">Module boundaries</h2>
         <div class="quality-findings" id="qualityFindings"></div>
       </section>
 
       <section id="qualityBlindSpotsSection" aria-labelledby="qualityBlindSpotsTitle">
-        <h2 class="quality-section-title" id="qualityBlindSpotsTitle">What the map cannot see</h2>
-        <p class="quality-lead">
+        <h2 class="c-section-title" id="qualityBlindSpotsTitle">What the map cannot see</h2>
+        <p class="c-lead">
           The map links code by reading it, without running it. These are the places where reading is not enough, so a
           missing line there does not prove that two modules are independent.
-          <a class="quality-header__link" href="{{ url_for('docs.docs_page', page='code_quality', _anchor='what-the-map-cannot-see') }}">Limits of the method <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+          <a class="c-lead-link" href="{{ url_for('docs.docs_page', page='code_quality', _anchor='what-the-map-cannot-see') }}">Limits of the method <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
         </p>
         <div class="quality-findings" id="qualityBlindSpots"></div>
       </section>
 
       <section aria-labelledby="qualityTableTitle" data-needs-report>
-        <h2 class="quality-section-title" id="qualityTableTitle">CI results by module</h2>
-        <div class="quality-block">
-          <p class="quality-lead">
+        <h2 class="c-section-title" id="qualityTableTitle">CI results by module</h2>
+        <div class="c-block">
+          <p class="c-lead">
             Duplicated blocks are code clones of at least 10 lines; the status says whether any is new since the
             reviewed baseline. There is no combined quality score. For the coverage of each file, colour the map by
             branch coverage on <strong>Files</strong>.
           </p>
-          <div class="quality-table-wrap">
-            <table class="quality-table" id="qualityTable"></table>
+          <div class="c-table-wrap">
+            <table class="c-table quality-table" id="qualityTable"></table>
           </div>
         </div>
       </section>
 
       <section aria-labelledby="qualityChecksTitle" data-needs-report>
-        <h2 class="quality-section-title" id="qualityChecksTitle">Required checks</h2>
-        <div class="quality-block">
+        <h2 class="c-section-title" id="qualityChecksTitle">Required checks</h2>
+        <div class="c-block">
           <div id="qualityChecks"></div>
         </div>
       </section>

@@ -24,7 +24,6 @@
 @import url('src/06-components/c-dropdown.css');
 @import url('src/06-components/c-navbar.css');
 @import url('src/06-components/c-header.css');
-@import url('src/06-components/c-filter-panel.css');
 @import url('src/06-components/c-toast.css');
 @import url('src/06-components/c-direction-dropdown.css');
 @import url('src/06-components/c-operator-dropdown.css');
@@ -32,3 +31,7 @@
 @import url('src/06-components/c-map-banner.css');
 @import url('src/06-components/c-page-tabs.css');
 @import url('src/06-components/c-pagination.css');
+@import url('src/06-components/c-page.css');
+@import url('src/06-components/c-dashboard.css');
+@import url('src/06-components/c-info-tip.css');
+@import url('src/06-components/c-link-button.css');

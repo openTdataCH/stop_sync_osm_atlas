@@ -216,7 +216,7 @@ export function buildMatchesBarHtml(): string {
 // The Index page turns this into a permalink; the raw id keeps the
 // URL format in one place (Permalinks.stopParams).
 export function buildCopyLinkButtonHtml(type: BubbleEntityType, ref: string | number): string {
-  return `<button type="button" class="popup-copy-link" data-permalink-type="${escapeHtml(type)}" data-permalink-ref="${escapeHtml(ref)}" title="Copy a link that opens the map on this stop"><i class="fas fa-link"></i> Copy link</button>`;
+  return `<button type="button" class="c-link-button popup-copy-link" data-permalink-type="${escapeHtml(type)}" data-permalink-ref="${escapeHtml(ref)}" title="Copy a link that opens the map on this stop"><i class="fas fa-link"></i> Copy link</button>`;
 }
 
 interface RenderBubbleCardOptions {

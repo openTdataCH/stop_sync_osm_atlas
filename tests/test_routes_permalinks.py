@@ -165,5 +165,5 @@ def test_variant_panels_carry_stable_ids_and_a_copy_link(app):
 
     assert f'data-gtfs-variant="{MATCHED_ATLAS}"' in rendered
     assert 'data-osm-variant="2169538"' in rendered
-    assert 'class="route-copy-link"' in rendered
+    assert 'class="c-link-button route-copy-link"' in rendered
     assert 'js/pages/routes.js' in rendered

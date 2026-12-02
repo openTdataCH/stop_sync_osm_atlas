@@ -25,7 +25,8 @@
     box-shadow var(--transition-fast);
 }
 
-.form-control:focus {
+.form-control:focus,
+.form-check-input:focus {
   border-color: var(--color-primary);
   outline: 0;
   box-shadow: 0 0 0 3px var(--color-focus-ring);
@@ -112,12 +113,6 @@
   background-position: center;
 }
 
-.form-check-input:focus {
-  border-color: var(--color-primary);
-  outline: 0;
-  box-shadow: 0 0 0 3px var(--color-focus-ring);
-}
-
 .form-check-label {
   font-weight: var(--font-medium);
   color: var(--color-fg);
@@ -140,6 +135,13 @@
   flex-wrap: wrap;
   align-items: stretch;
   width: 100%;
+}
+
+/* The pill-shaped search box of the map, route and operator pages. */
+.smart-search-input-group {
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-full);
 }
 
 .input-group .form-control {

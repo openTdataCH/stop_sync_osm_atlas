@@ -1,0 +1,115 @@
+/* ==========================================================================
+   PAGE COMPONENT
+
+   The frame of the pages without a full-screen map (Routes, Data, Operators,
+   Code quality): a tinted background and a centred column. A page that opens
+   with its heading uses the page header. A quiet page action, such as
+   Download PDF, also sits in the documentation page headers.
+   ========================================================================== */
+
+.c-page {
+  width: 100%;
+  min-width: 0;
+  min-height: calc(100vh - var(--navbar-height));
+  padding-bottom: 5rem;
+  background: var(--color-bg-subtle);
+}
+
+.c-page__container {
+  width: 100%;
+  min-width: 0;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 0 clamp(1rem, 3vw, 2.5rem);
+}
+
+/* A phone keeps more of its width for the content. */
+@media (max-width: 575.98px) {
+  .c-page__container {
+    padding: 0 0.85rem;
+  }
+}
+
+/* -------------------------------------------------------------------------
+   Page header: the heading and the lead under it
+   ------------------------------------------------------------------------- */
+.c-page-header {
+  max-width: 58rem;
+  margin-bottom: 1.35rem;
+  padding-top: 1rem;
+}
+
+.c-page-header h1 {
+  margin: 0;
+  color: var(--color-fg);
+  font-size: clamp(1.65rem, 3vw, 2.1rem);
+  font-weight: 720;
+  letter-spacing: -0.035em;
+  line-height: 1.16;
+}
+
+.c-page-header > p {
+  margin: 0.55rem 0 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.c-page-header > p code {
+  padding: 0.12em 0.35em;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-surface-glass);
+  color: var(--color-fg-muted);
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+}
+
+/* The link that ends a lead: "How this is measured →". */
+.c-lead-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: 0.25rem;
+  color: var(--color-primary);
+  font-weight: var(--font-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.c-lead-link:hover {
+  color: var(--color-primary-hover);
+  text-decoration: underline;
+}
+
+.c-lead-link i {
+  font-size: 0.75em;
+}
+
+/* On a phone the link takes its own line under the lead. */
+@media (max-width: 760px) {
+  .c-lead-link {
+    display: flex;
+    width: fit-content;
+    margin: 0.25rem 0 0;
+  }
+}
+
+/* A quiet action in a page header, such as Download PDF. */
+.c-page-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-fg-muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.c-page-action:hover,
+.c-page-action:focus-visible {
+  color: var(--color-fg);
+  text-decoration: underline;
+}

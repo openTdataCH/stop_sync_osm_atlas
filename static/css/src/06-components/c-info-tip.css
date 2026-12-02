@@ -1,0 +1,96 @@
+/* ==========================================================================
+   INFO TIP COMPONENT
+
+   A round ⓘ button whose note opens on hover or keyboard focus: beside the
+   Operators heading, and over the GTFS stop_id ↔ SLOID map.
+   ========================================================================== */
+
+.c-info-tip {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  line-height: 1;
+}
+
+.c-info-tip__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface-glass);
+  color: var(--color-primary);
+  cursor: help;
+  font-size: 0.78rem;
+  transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.c-info-tip__button:hover,
+.c-info-tip__button:focus-visible {
+  border-color: var(--color-primary);
+  background: var(--color-primary-subtle);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+  outline: none;
+}
+
+.c-info-tip__note {
+  position: absolute;
+  z-index: 1000;
+  top: calc(100% + 0.6rem);
+  left: 0;
+  width: min(340px, calc(100vw - 2rem));
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-glass);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: var(--font-normal);
+  letter-spacing: normal;
+  line-height: var(--leading-normal);
+  text-transform: none;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px);
+  transition: opacity var(--transition-base), transform var(--transition-base);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.c-info-tip:hover .c-info-tip__note,
+.c-info-tip:focus-within .c-info-tip__note {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+/* A tip at the right edge opens its note leftwards. */
+.c-info-tip--end .c-info-tip__note {
+  right: 0;
+  left: auto;
+}
+
+.c-info-tip__note p {
+  margin: 0;
+}
+
+.c-info-tip__note a {
+  color: var(--color-primary);
+  font-weight: var(--font-semibold);
+  text-decoration: none;
+}
+
+.c-info-tip__note a:hover {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .c-info-tip__note {
+    transition: none;
+  }
+}

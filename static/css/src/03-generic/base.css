@@ -130,12 +130,3 @@ img {
   display: flex;
   flex-direction: column;
 }
-
-@media (max-width: 768px) {
-  .container-fluid {
-    padding-left: var(--space-2);
-    padding-right: var(--space-2);
-  }
-}
-
-

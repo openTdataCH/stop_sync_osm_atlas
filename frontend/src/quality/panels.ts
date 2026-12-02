@@ -243,10 +243,10 @@ const GUIDE: Record<MapLevel, { title: string; steps: readonly string[] }> = {
 function panelHeaderHtml(level: MapLevel): string {
   return (
     '<div class="quality-panel__header">' +
-    '<div class="quality-panel__tabs" role="group" aria-label="Map level">' +
+    '<div class="quality-segmented quality-segmented--small" role="group" aria-label="Map level">' +
     PANEL_TABS.map(
       ([id, label]) =>
-        `<button type="button" class="quality-panel__tab${id === level ? ' is-active' : ''}" data-panel-level="${id}" aria-pressed="${id === level}">${label}</button>`,
+        `<button type="button" class="quality-segmented__option${id === level ? ' is-active' : ''}" data-panel-level="${id}" aria-pressed="${id === level}">${label}</button>`,
     ).join('') +
     `</div>${HIDE_PANEL_BUTTON}</div>`
   );
@@ -264,8 +264,8 @@ function detailChrome(
   return (
     panelHeaderHtml(level) +
     `<details class="quality-panel__guide"><summary>${GUIDE[level].title}</summary>${guideStepsHtml(level)}</details>` +
-    `<div class="quality-panel__context"><p class="quality-eyebrow">${eyebrow}</p>` +
-    '<button type="button" class="quality-panel__clear" data-clear-selection title="Clear selection (Esc)">Clear</button></div>'
+    `<div class="quality-panel__context"><p class="c-eyebrow">${eyebrow}</p>` +
+    '<button type="button" class="c-link-button quality-panel__clear" data-clear-selection title="Clear selection (Esc)">Clear</button></div>'
   );
 }
 
@@ -826,8 +826,8 @@ export function figuresHtml(context: QualityContext): string {
   const codeMap = context.data.code_map;
   const findings = context.findings;
   const figure = (value: number, label: string, target: string, warn?: boolean): string =>
-    `<a class="quality-figure${warn && value ? ' quality-figure--warn' : ''}" href="#${target}">` +
-    `<strong class="quality-figure__value">${value.toLocaleString('en')}</strong><span class="quality-figure__label">${label}</span></a>`;
+    `<a class="c-figure${warn && value ? ' c-figure--warn' : ''}" href="#${target}">` +
+    `<strong class="c-figure__value">${value.toLocaleString('en')}</strong><span class="c-figure__label">${label}</span></a>`;
   return (
     figure(codeMap.modules.length, 'Modules', 'qualityMapTitle') +
     figure(codeMap.files.length, 'Files', 'qualityMapTitle') +

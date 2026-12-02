@@ -8,23 +8,23 @@
 {% endblock %}
 
 {% block content %}
-<div class="operators-page">
-  <div class="operators-container">
-    <header class="operators-header">
+<div class="c-page operators-page">
+  <div class="c-page__container">
+    <header class="c-page-header">
       <div class="operators-header__heading">
         <h1>ATLAS to OSM operators</h1>
-        <div class="operators-info" aria-label="About operator discrepancies">
-          <button type="button" class="operators-info__button" aria-label="Info">
+        <div class="c-info-tip" aria-label="About operator discrepancies">
+          <button type="button" class="c-info-tip__button" aria-label="Info">
             <i class="fas fa-info-circle" aria-hidden="true"></i>
           </button>
-          <div class="operators-info__tooltip" role="note">
+          <div class="c-info-tip__note" role="note">
             <p>Discrepancies between ATLAS and OSM operators can be explored on the <a href="{{ url_for('pages.problems') }}">Problems</a> page by selecting <strong>Attributes</strong> problems (Priority 3). Check the <a href="{{ url_for('docs.docs_page', page='stop_problems') }}">Stop Problems documentation</a> for more details.</p>
           </div>
         </div>
       </div>
       <p>
         See how each ATLAS operator maps to the <code>operator</code> values found on its matched OpenStreetMap stops.
-        <a href="https://transmodel-ids.toolforge.org/sboid/" target="_blank" rel="noopener noreferrer" class="operators-header__link">
+        <a href="https://transmodel-ids.toolforge.org/sboid/" target="_blank" rel="noopener noreferrer" class="c-lead-link">
           <i class="fas fa-external-link-alt" aria-hidden="true"></i> View SBOID mapping dashboard
         </a>
       </p>

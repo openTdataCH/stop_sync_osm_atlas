@@ -13,7 +13,7 @@
 SECTION 0 — OVERVIEW, NAVIGATION & PIPELINE
 ══════════════════════════════════════════ #}
 {% if not is_pdf %}
-<div class="stats-section-nav-shell">
+<div class="stats-section-nav-shell c-page-tabs--fade">
   <nav class="stats-section-nav" aria-label="Analytics sections">
     <span class="stats-section-nav__indicator" aria-hidden="true"></span>
     <a class="stats-section-nav__link is-active" href="#pipelineRunCard" aria-current="location">Pipeline</a>
@@ -32,12 +32,12 @@ SECTION 0 — OVERVIEW, NAVIGATION & PIPELINE
 {% endif %}
 
 {% if not is_pdf %}
-<section class="pipeline-run-card{% if pipeline_is_running %} is-running{% elif pipeline_has_failed %} is-failed{% endif %}" id="pipelineRunCard" aria-live="polite"
+<section class="c-run-card pipeline-run-card{% if pipeline_is_running %} is-running{% elif pipeline_has_failed %} is-failed{% endif %}" id="pipelineRunCard" aria-live="polite"
   data-last-completed="{{ pipeline_completed_at }}">
-  <div class="pipeline-run-card__header">
+  <div class="c-run-card__head">
     <div>
-      <div class="pipeline-run-card__eyebrow">Pipeline</div>
-      <h2 class="pipeline-run-card__title" id="analyticsPipelineTitle">{% if pipeline_is_running %}Pipeline update in progress{% elif pipeline_has_failed %}Latest pipeline run failed{% elif pipeline_has_completed %}Latest run complete{% else %}Waiting for first pipeline run{% endif %}</h2>
+      <div class="c-eyebrow">Pipeline</div>
+      <h2 class="c-run-card__title" id="analyticsPipelineTitle">{% if pipeline_is_running %}Pipeline update in progress{% elif pipeline_has_failed %}Latest pipeline run failed{% elif pipeline_has_completed %}Latest run complete{% else %}Waiting for first pipeline run{% endif %}</h2>
       <p class="pipeline-run-card__message" id="analyticsPipelineMessage"{% if not pipeline_is_running and not pipeline_has_failed %} hidden{% endif %}>{% if pipeline_is_running %}{{ current_pipeline_status.message or 'Preparing the next analytics snapshot.' }}{% elif pipeline_has_failed %}{{ current_pipeline_status.last_error or current_pipeline_status.message or 'The previous analytics snapshot remains available below.' }}{% endif %}</p>
       <p class="pipeline-run-card__detail" id="analyticsPipelineDetail" hidden></p>
     </div>
@@ -119,10 +119,10 @@ marks the data source only (ATLAS navy, OSM green) and problem severity.
   'not_public_transport': 'Not public transport',
 } %}
 {% macro figure(label, value, note=none) -%}
-<div class="stats-figure">
-  <strong class="stats-figure__value">{{ value }}</strong>
-  <span class="stats-figure__label">{{ label }}</span>
-  {%- if note %}<small class="stats-figure__note">{{ note }}</small>{% endif %}
+<div class="c-figure">
+  <strong class="c-figure__value">{{ value }}</strong>
+  <span class="c-figure__label">{{ label }}</span>
+  {%- if note %}<small class="c-figure__note">{{ note }}</small>{% endif %}
 </div>
 {%- endmacro %}
 {% macro kv(label, value, detail=none) -%}
@@ -132,8 +132,8 @@ marks the data source only (ATLAS navy, OSM green) and problem severity.
 <div><dt><i class="stats-swatch {{ swatch }}" aria-hidden="true"></i>{{ label }}</dt><dd>{{ value }}{% if detail %} <small>{{ detail }}</small>{% endif %}</dd></div>
 {%- endmacro %}
 {% macro priority_table(breakdown, types, empty_text) -%}
-<div class="stats-table-wrap">
-  <table class="stats-table stats-table--priorities stats-table--compact">
+<div class="c-table-wrap">
+  <table class="c-table stats-priority-table c-table--compact">
     <thead><tr><th scope="col">Problem type</th><th scope="col">Count</th></tr></thead>
     {% for prio, label, severity in [(1, 'Critical', 'danger'), (2, 'Significant', 'warning'), (3, 'Minor', 'minor')] %}
     {#- stats.json stores the priorities as strings ("1"), live queries as numbers. #}
@@ -162,11 +162,11 @@ marks the data source only (ATLAS navy, OSM green) and problem severity.
 {# ══════════════════════════════════════════
 SECTION 1 — STOPS MATCHING
 ══════════════════════════════════════════ #}
-<h2 class="stats-section-title" id="stops-matching">Stop matching</h2>
+<h2 class="c-section-title" id="stops-matching">Stop matching</h2>
 
 {% set s = stats.summary %}
 {% set isolated_atlas = stats.unmatched_analysis.atlas.no_osm_within_50m|default(0) %}
-<div class="stats-figures">
+<div class="c-figures">
   {{ figure('Matched ATLAS platforms', num(s.distinct_matched_atlas), pct(s.match_rate_percent) ~ ' of ' ~ num(s.atlas_platforms) ~ ' platforms') }}
   {{ figure('Match rate without isolated platforms', pct(s.matched_atlas_with_osm_within_50m_percent), 'Leaves out ' ~ num(isolated_atlas) ~ ' unmatched platforms with no OSM stop within 50 m') }}
   {{ figure('Matched OSM stop units', num(s.matched_osm_stops), share(s.matched_osm_stops, s.osm_stops) ~ ' of ' ~ num(s.osm_stops) ~ ' stop units') }}
@@ -196,10 +196,10 @@ SECTION 1 — STOPS MATCHING
 </tr>
 {%- endmacro %}
 
-<section class="stats-block" aria-labelledby="matchingStagesTitle">
-  <h3 class="stats-block__title" id="matchingStagesTitle">Matches by rule</h3>
-  <div class="stats-table-wrap">
-    <table class="stats-table">
+<section class="c-block" aria-labelledby="matchingStagesTitle">
+  <h3 class="c-block__title" id="matchingStagesTitle">Matches by rule</h3>
+  <div class="c-table-wrap">
+    <table class="c-table">
       <thead>
         <tr>
           <th scope="col">Rule, in run order</th>
@@ -233,7 +233,7 @@ SECTION 1 — STOPS MATCHING
   </div>
   {% set empty = rules|selectattr('count', 'equalto', 0)|map(attribute='label')|list %}
   {% if empty %}
-  <p class="stats-note">{{ empty|join(', ') }} still {{ 'run' if empty|length > 1 else 'runs' }} but produced no matches in this run.</p>
+  <p class="c-note">{{ empty|join(', ') }} still {{ 'run' if empty|length > 1 else 'runs' }} but produced no matches in this run.</p>
   {% endif %}
 </section>
 
@@ -241,32 +241,32 @@ SECTION 1 — STOPS MATCHING
 {% set qm = stats.quality_metrics %}
 {% set dq = qm.distance_quality %}
 {% set cp = qm.cross_predicate_consistency %}
-<section class="stats-block" aria-labelledby="distanceTitle">
-  <h3 class="stats-block__title" id="distanceTitle">Distance between matched stops</h3>
+<section class="c-block" aria-labelledby="distanceTitle">
+  <h3 class="c-block__title" id="distanceTitle">Distance between matched stops</h3>
   {% if dq.overall and dq.overall.mean_m is not none %}
-  <div class="stats-figures">
+  <div class="c-figures">
     {{ figure('Mean', dec(dq.overall.mean_m) ~ ' m') }}
     {{ figure('Median', dec(dq.overall.median_m) ~ ' m') }}
     {{ figure('95th percentile', dec(dq.overall.p95_m) ~ ' m') }}
   </div>
   {% endif %}
-  <h4 class="stats-block__subtitle">Compared with the nearest OSM stop</h4>
-  <p class="stats-block__lead">If every pair had been matched to its nearest OSM node instead:</p>
-  <div class="stats-figures">
+  <h4 class="c-block__subtitle">Compared with the nearest OSM stop</h4>
+  <p class="c-lead">If every pair had been matched to its nearest OSM node instead:</p>
+  <div class="c-figures">
     {{ figure('Pairs that would stay the same', num(cp.consistent_with_nearest), pct(cp.consistency_percent) ~ ' of compared pairs') }}
     {{ figure('Pairs that would differ', num(cp.would_differ_by_nearest)) }}
   </div>
 </section>
 
 {% set mto = qm.many_to_one %}
-<section class="stats-block" aria-labelledby="manyToOneTitle">
-  <h3 class="stats-block__title" id="manyToOneTitle">Many-to-one matches</h3>
-  <p class="stats-block__lead">OSM platform/stop_position groups count as one OSM stop here.</p>
+<section class="c-block" aria-labelledby="manyToOneTitle">
+  <h3 class="c-block__title" id="manyToOneTitle">Many-to-one matches</h3>
+  <p class="c-lead">OSM platform/stop_position groups count as one OSM stop here.</p>
   <div class="stats-columns stats-columns--2">
     <section class="stats-panel" data-source="atlas" aria-labelledby="atlasToOsmTitle">
       <div class="stats-panel__head">
         <div>
-          <span class="stats-eyebrow">One ATLAS → many OSM</span>
+          <span class="c-eyebrow">One ATLAS → many OSM</span>
           <h4 id="atlasToOsmTitle">{{ num(mto.source_to_multiple_osm.count) }} ATLAS platforms</h4>
         </div>
         <span class="stats-key">1A : nO</span>
@@ -286,15 +286,15 @@ SECTION 1 — STOPS MATCHING
         {% endfor %}
       </div>
       {% elif mto.source_to_multiple_osm.count > 0 %}
-      <p class="stats-note">Detailed ratio breakdown not available for this run.</p>
+      <p class="c-note">Detailed ratio breakdown not available for this run.</p>
       {% else %}
-      <p class="stats-note">No ATLAS platform is matched to more than one OSM stop.</p>
+      <p class="c-note">No ATLAS platform is matched to more than one OSM stop.</p>
       {% endif %}
     </section>
     <section class="stats-panel" data-source="osm" aria-labelledby="osmToAtlasTitle">
       <div class="stats-panel__head">
         <div>
-          <span class="stats-eyebrow">Many ATLAS → one OSM</span>
+          <span class="c-eyebrow">Many ATLAS → one OSM</span>
           <h4 id="osmToAtlasTitle">{{ num(mto.osm_to_multiple_source.count) }} OSM stops</h4>
         </div>
         <span class="stats-key">nA : 1O</span>
@@ -314,9 +314,9 @@ SECTION 1 — STOPS MATCHING
         {% endfor %}
       </div>
       {% elif mto.osm_to_multiple_source.count > 0 %}
-      <p class="stats-note">Detailed ratio breakdown not available for this run.</p>
+      <p class="c-note">Detailed ratio breakdown not available for this run.</p>
       {% else %}
-      <p class="stats-note">No OSM stop is matched to more than one ATLAS platform.</p>
+      <p class="c-note">No OSM stop is matched to more than one ATLAS platform.</p>
       {% endif %}
     </section>
   </div>
@@ -326,13 +326,13 @@ SECTION 1 — STOPS MATCHING
 {# ══════════════════════════════════════════
 SECTION 2 — UNMATCHED
 ══════════════════════════════════════════ #}
-<h2 class="stats-section-title" id="unmatched">Unmatched</h2>
+<h2 class="c-section-title" id="unmatched">Unmatched</h2>
 
 {% set ua = stats.unmatched_analysis %}
 {% set atlas_unmatched_denom = ua.atlas.total if ua.atlas.total > 0 else 1 %}
 {% set osm_unmatched_denom = ua.osm.total if ua.osm.total > 0 else 1 %}
-<section class="stats-block" aria-label="Unmatched stops">
-  <p class="stats-block__lead">Isolated entries have nothing from the other source within 50 m; they usually need mapping, not a better match.</p>
+<section class="c-block" aria-label="Unmatched stops">
+  <p class="c-lead">Isolated entries have nothing from the other source within 50 m; they usually need mapping, not a better match.</p>
   <div class="stats-columns stats-columns--2">
     {% for source, label, title, help, count, far_label, far, near_label, near, denom in [
       ('atlas', 'ATLAS', num(ua.atlas.total) ~ ' unmatched platforms', none, ua.atlas.total, 'No OSM stop within 50 m', ua.atlas.no_osm_within_50m, 'OSM stop within 50 m', ua.atlas.has_nearby_osm, atlas_unmatched_denom),
@@ -340,7 +340,7 @@ SECTION 2 — UNMATCHED
     ] %}
     <section class="stats-panel" data-source="{{ source }}">
       <div class="stats-panel__head">
-        <div><span class="stats-eyebrow">{{ label }}</span><h4>{{ title }}</h4></div>
+        <div><span class="c-eyebrow">{{ label }}</span><h4>{{ title }}</h4></div>
       </div>
       {% if help %}<p class="stats-panel__help">{{ help }}</p>{% endif %}
       <div class="stats-split" aria-label="{{ label }} unmatched by distance">
@@ -357,9 +357,9 @@ SECTION 2 — UNMATCHED
 </section>
 
 {% set mat = ua.osm.matrix if ua.osm.matrix is defined else {} %}
-<section class="stats-block" data-source="osm" aria-labelledby="attributeMatrixTitle">
-  <h3 class="stats-block__title" id="attributeMatrixTitle">What data do unmatched OSM elements have?</h3>
-  <p class="stats-block__lead">Identifier combinations of the {{ num(ua.osm.total) }} unmatched OSM elements. <em>Routes</em> means the element belongs to a route relation. Elements with identifiers are the most likely to match.</p>
+<section class="c-block" data-source="osm" aria-labelledby="attributeMatrixTitle">
+  <h3 class="c-block__title" id="attributeMatrixTitle">What data do unmatched OSM elements have?</h3>
+  <p class="c-lead">Identifier combinations of the {{ num(ua.osm.total) }} unmatched OSM elements. <em>Routes</em> means the element belongs to a route relation. Elements with identifiers are the most likely to match.</p>
   <div class="attribute-matrix__grid">
     {% for label, count in [
       ('UIC + local ref + routes', mat.all_three|default(0)),
@@ -381,26 +381,26 @@ SECTION 2 — UNMATCHED
 {# ══════════════════════════════════════════
 SECTION 3 — ROUTE MATCHING
 ══════════════════════════════════════════ #}
-<h2 class="stats-section-title" id="route-matching">Route matching</h2>
+<h2 class="c-section-title" id="route-matching">Route matching</h2>
 
 {% if stats.route_links is defined and stats.route_links %}
 {% set rl = stats.route_links %}
 {% set rli = rl.itineraries %}
-<p class="stats-block__lead">A GTFS line and an OSM line are compared when the OSM line carries the GTFS route ID, or when they have the same mode and line number. They are linked when one itinerary of each has at least 80% of the stops in the same order. A GTFS line whose stops agree with no OSM line is linked through its route ID alone, if the two share a stop. A line can have several links: the timetable splits one line into several GTFS lines, and OSM can hold one line twice. Inside a linked pair, itineraries are linked one to one when at least 80% of their stops match in order and their directions, where both are known, are the same.</p>
-<div class="stats-figures">
+<p class="c-lead">A GTFS line and an OSM line are compared when the OSM line carries the GTFS route ID, or when they have the same mode and line number. They are linked when one itinerary of each has at least 80% of the stops in the same order. A GTFS line whose stops agree with no OSM line is linked through its route ID alone, if the two share a stop. A line can have several links: the timetable splits one line into several GTFS lines, and OSM can hold one line twice. Inside a linked pair, itineraries are linked one to one when at least 80% of their stops match in order and their directions, where both are known, are the same.</p>
+<div class="c-figures">
   {{ figure('Linked line pairs', num(rl.line_links)) }}
   {{ figure('GTFS lines linked', share(rl.gtfs_lines.linked, rl.gtfs_lines.total), of(rl.gtfs_lines.linked, rl.gtfs_lines.total) ~ ' lines') }}
   {{ figure('OSM lines linked', share(rl.osm_lines.linked, rl.osm_lines.public_transport), of(rl.osm_lines.linked, rl.osm_lines.public_transport) ~ ' public transport lines') }}
   {{ figure('Linked itinerary pairs', num(rli.links), share(rli.gtfs_linked, rli.gtfs_in_linked_lines) ~ ' of the GTFS itineraries in linked lines') }}
 </div>
 {% if rl.osm_lines.with_several_links is defined %}
-<p class="stats-note">{{ num(rl.osm_lines.with_several_links) }} OSM line{{ ' is' if rl.osm_lines.with_several_links == 1 else 's are' }} linked to several GTFS lines, and {{ num(rl.gtfs_lines.with_several_links) }} GTFS line{{ '' if rl.gtfs_lines.with_several_links == 1 else 's' }} to several OSM lines. Each link is one card on the <a href="{{ url_for('routes.routes_page', matched='matched') }}">routes page</a>.</p>
+<p class="c-note">{{ num(rl.osm_lines.with_several_links) }} OSM line{{ ' is' if rl.osm_lines.with_several_links == 1 else 's are' }} linked to several GTFS lines, and {{ num(rl.gtfs_lines.with_several_links) }} GTFS line{{ '' if rl.gtfs_lines.with_several_links == 1 else 's' }} to several OSM lines. Each link is one card on the <a href="{{ url_for('routes.routes_page', matched='matched') }}">routes page</a>.</p>
 {% endif %}
 
-<section class="stats-block" aria-labelledby="linesByModeTitle">
-  <h3 class="stats-block__title" id="linesByModeTitle">Lines by mode</h3>
-  <div class="stats-table-wrap">
-    <table class="stats-table">
+<section class="c-block" aria-labelledby="linesByModeTitle">
+  <h3 class="c-block__title" id="linesByModeTitle">Lines by mode</h3>
+  <div class="c-table-wrap">
+    <table class="c-table">
       <thead>
         <tr><th scope="col">Mode</th><th scope="col">GTFS lines</th><th scope="col">Linked</th><th scope="col">Share</th><th scope="col">OSM lines</th><th scope="col">Linked</th><th scope="col">Share</th></tr>
       </thead>
@@ -422,24 +422,24 @@ SECTION 3 — ROUTE MATCHING
       </tfoot>
     </table>
   </div>
-  <p class="stats-note">The mode of a GTFS line comes from its route type, the mode of an OSM line from the <code>route</code> tag of its relations. Light rail counts as tram.</p>
+  <p class="c-note">The mode of a GTFS line comes from its route type, the mode of an OSM line from the <code>route</code> tag of its relations. Light rail counts as tram.</p>
 </section>
 
 {% set gu = rl.gtfs_lines.unlinked %}
 {% set ou = rl.osm_lines.unlinked %}
 {% set bmr = rl.by_match_method %}
 {% set bmr_total = rl.line_links if rl.line_links > 0 else 1 %}
-<section class="stats-block" aria-labelledby="unlinkedLinesTitle">
-  <h3 class="stats-block__title" id="unlinkedLinesTitle">Why lines stay unlinked</h3>
+<section class="c-block" aria-labelledby="unlinkedLinesTitle">
+  <h3 class="c-block__title" id="unlinkedLinesTitle">Why lines stay unlinked</h3>
   <div class="stats-columns stats-columns--2">
     <div>
-      <h4 class="stats-block__subtitle">{{ num(rl.gtfs_lines.total - rl.gtfs_lines.linked) }} GTFS lines</h4>
+      <h4 class="c-block__subtitle">{{ num(rl.gtfs_lines.total - rl.gtfs_lines.linked) }} GTFS lines</h4>
       <dl class="stats-kv stats-kv--single">
         {{ kv('No OSM line carries the route ID', num(gu.no_osm_line)) }}
         {% if gu.osm_line_already_linked %}{{ kv('The OSM line with the route ID is linked to another GTFS line', num(gu.osm_line_already_linked)) }}{% endif %}
         {% if gu.osm_line_not_confirmed %}{{ kv('An OSM line carries the route ID, but shares no stop with the line or has another number', num(gu.osm_line_not_confirmed)) }}{% endif %}
       </dl>
-      <h4 class="stats-block__subtitle">How the {{ num(rl.line_links) }} linked pairs were linked</h4>
+      <h4 class="c-block__subtitle">How the {{ num(rl.line_links) }} linked pairs were linked</h4>
       <div class="stats-bars">
         {% for label, key in [
           ('Equal GTFS route ID', 'exact_gtfs_route_id'),
@@ -458,7 +458,7 @@ SECTION 3 — ROUTE MATCHING
       </div>
     </div>
     <div>
-      <h4 class="stats-block__subtitle">{{ num(rl.osm_lines.total - rl.osm_lines.linked) }} OSM lines</h4>
+      <h4 class="c-block__subtitle">{{ num(rl.osm_lines.total - rl.osm_lines.linked) }} OSM lines</h4>
       <dl class="stats-kv stats-kv--single">
         {{ kv('No gtfs:route_id', num(ou.no_route_id)) }}
         {{ kv('Its gtfs:route_id is not in the current GTFS', num(ou.route_id_not_in_gtfs)) }}
@@ -468,16 +468,16 @@ SECTION 3 — ROUTE MATCHING
         {{ kv('Not in GTFS by design (FlixBus)', num(ou.non_gtfs)) }}
         {% if ou.not_public_transport %}{{ kv('Not public transport (piste, mtb, …)', num(ou.not_public_transport)) }}{% endif %}
       </dl>
-      <p class="stats-note">A Swiss route ID contains the timetable year (<code>-j26-</code>), and the year is ignored when IDs are compared. The rest of an ID can still change from one year to the next, and an ID can pass to another line, often one with the same number in another town, so an ID alone links two lines only when they share a stop, and an ID of another year only when they also have the same number. A GTFS line linked to another OSM line usually means that this OSM line carries an outdated or copied ID. Every OSM line counted here was also compared with the GTFS lines of its mode and number, and none has 80% of its stops in order.</p>
+      <p class="c-note">A Swiss route ID contains the timetable year (<code>-j26-</code>), and the year is ignored when IDs are compared. The rest of an ID can still change from one year to the next, and an ID can pass to another line, often one with the same number in another town, so an ID alone links two lines only when they share a stop, and an ID of another year only when they also have the same number. A GTFS line linked to another OSM line usually means that this OSM line carries an outdated or copied ID. Every OSM line counted here was also compared with the GTFS lines of its mode and number, and none has 80% of its stops in order.</p>
     </div>
   </div>
 </section>
 
 {% set ipl = rl.itineraries_per_line %}
 {% set gap = rl.linked_line_itinerary_gap %}
-<section class="stats-block" aria-labelledby="itineraryLinksTitle">
-  <h3 class="stats-block__title" id="itineraryLinksTitle">Itineraries in linked lines</h3>
-  <p class="stats-block__lead">An itinerary is one stop pattern of a line: one per distinct GTFS stop sequence, one per OSM route relation. Only itineraries of linked lines can be linked, once in each link of their line.</p>
+<section class="c-block" aria-labelledby="itineraryLinksTitle">
+  <h3 class="c-block__title" id="itineraryLinksTitle">Itineraries in linked lines</h3>
+  <p class="c-lead">An itinerary is one stop pattern of a line: one per distinct GTFS stop sequence, one per OSM route relation. Only itineraries of linked lines can be linked, once in each link of their line.</p>
   <dl class="stats-kv">
     {{ kv('GTFS itineraries linked', of(rli.gtfs_linked, rli.gtfs_in_linked_lines), share(rli.gtfs_linked, rli.gtfs_in_linked_lines)) }}
     {{ kv('OSM itineraries linked', of(rli.osm_linked, rli.osm_in_linked_lines), share(rli.osm_linked, rli.osm_in_linked_lines)) }}
@@ -485,9 +485,9 @@ SECTION 3 — ROUTE MATCHING
   </dl>
   <div class="stats-columns stats-columns--2">
     <div>
-      <h4 class="stats-block__subtitle">Itineraries per line</h4>
-      <div class="stats-table-wrap">
-        <table class="stats-table">
+      <h4 class="c-block__subtitle">Itineraries per line</h4>
+      <div class="c-table-wrap">
+        <table class="c-table">
           <thead><tr><th scope="col">Lines</th><th scope="col">Mean</th><th scope="col">Median</th></tr></thead>
           <tbody>
             <tr><th scope="row">GTFS</th><td>{{ dec(ipl.gtfs.mean) }}</td><td>{{ dec(ipl.gtfs.median) }}</td></tr>
@@ -498,7 +498,7 @@ SECTION 3 — ROUTE MATCHING
       </div>
     </div>
     <div>
-      <h4 class="stats-block__subtitle">Linked line pairs compared</h4>
+      <h4 class="c-block__subtitle">Linked line pairs compared</h4>
       <dl class="stats-kv stats-kv--single">
         {{ kv('GTFS has more itineraries', num(gap.gtfs_has_more), share(gap.gtfs_has_more, rl.line_links)) }}
         {{ kv('Same number of itineraries', num(gap.same), share(gap.same, rl.line_links)) }}
@@ -508,20 +508,20 @@ SECTION 3 — ROUTE MATCHING
   </div>
 </section>
 {% else %}
-<p class="stats-empty">Route matching statistics are not available for this run.</p>
+<p class="c-empty">Route matching statistics are not available for this run.</p>
 {% endif %}
 
 {# ══════════════════════════════════════════
 SECTION 4 — PROBLEMS
 ══════════════════════════════════════════ #}
-<h2 class="stats-section-title" id="problems">Problems</h2>
+<h2 class="c-section-title" id="problems">Problems</h2>
 
 {% if stats.problems is defined and stats.problems %}
 {% set probs = stats.problems %}
-<section class="stats-block" aria-labelledby="stopProblemsTitle">
-  <h3 class="stats-block__title" id="stopProblemsTitle">Stop problems</h3>
-  <p class="stats-block__lead">An entry is one row of the stop list: a matched pair, an unmatched platform or an unmatched OSM element.</p>
-  <div class="stats-figures">
+<section class="c-block" aria-labelledby="stopProblemsTitle">
+  <h3 class="c-block__title" id="stopProblemsTitle">Stop problems</h3>
+  <p class="c-lead">An entry is one row of the stop list: a matched pair, an unmatched platform or an unmatched OSM element.</p>
+  <div class="c-figures">
     {{ figure('Entries without problems', num(probs.clean_entries), share(probs.clean_entries, probs.total_stops) ~ ' of ' ~ num(probs.total_stops)) }}
     {{ figure('Entries with problems', num(probs.stops_with_problems), share(probs.stops_with_problems, probs.total_stops) ~ ' of ' ~ num(probs.total_stops)) }}
     {{ figure('Entries with several problem types', num(probs.multiple_problems)) }}
@@ -537,18 +537,18 @@ SECTION 4 — PROBLEMS
   ], 'No problems at this priority') }}
 </section>
 {% else %}
-<p class="stats-empty">No problem statistics available.</p>
+<p class="c-empty">No problem statistics available.</p>
 {% endif %}
 
 {# ══════════════════════════════════════════
 SECTION 5 — ATLAS STOPS
 ══════════════════════════════════════════ #}
-<h2 class="stats-section-title" id="atlas">ATLAS stops</h2>
+<h2 class="c-section-title" id="atlas">ATLAS stops</h2>
 
 {% set af = stats.atlas_filtering if stats.atlas_filtering is defined and stats.atlas_filtering else {} %}
 {% set at = stats.atlas_stops if stats.atlas_stops is defined and stats.atlas_stops else {} %}
 {% if at %}
-<div class="stats-figures">
+<div class="c-figures">
   {{ figure('Platforms', num(at.platforms), 'Boarding platforms in Switzerland, valid today') }}
   {{ figure('Matched platforms', num(at.matched), share(at.matched, at.platforms)) }}
   {% if stats.gtfs is defined and stats.gtfs %}{{ figure('Referenced by GTFS', num(stats.gtfs.atlas_platforms.referenced), share(stats.gtfs.atlas_platforms.referenced, at.platforms) ~ ' have a GTFS stop ID') }}{% endif %}
@@ -556,10 +556,10 @@ SECTION 5 — ATLAS STOPS
 {% endif %}
 
 {% if af %}
-<section class="stats-block" data-source="atlas" aria-labelledby="atlasFilteringTitle">
-  <h3 class="stats-block__title" id="atlasFilteringTitle">From the ATLAS download to platforms</h3>
-  <div class="stats-table-wrap">
-    <table class="stats-table stats-table--compact">
+<section class="c-block" data-source="atlas" aria-labelledby="atlasFilteringTitle">
+  <h3 class="c-block__title" id="atlasFilteringTitle">From the ATLAS download to platforms</h3>
+  <div class="c-table-wrap">
+    <table class="c-table c-table--compact">
       <thead><tr><th scope="col">Step</th><th scope="col">Removed</th><th scope="col">Kept</th></tr></thead>
       <tbody>
         <tr><th scope="row">Traffic points in the download</th><td class="is-secondary">–</td><td>{{ num(af.raw_total) }}</td></tr>
@@ -575,10 +575,10 @@ SECTION 5 — ATLAS STOPS
 
 {% if at %}
 {% set dup = at.duplicates %}
-<section class="stats-block" data-source="atlas" aria-labelledby="atlasDuplicatesTitle">
-  <h3 class="stats-block__title" id="atlasDuplicatesTitle">Duplicate platforms</h3>
-  <p class="stats-block__lead">Platforms with the same UIC number and the same designation form a duplicate group. Counts are SLOIDs.</p>
-  <div class="stats-figures">
+<section class="c-block" data-source="atlas" aria-labelledby="atlasDuplicatesTitle">
+  <h3 class="c-block__title" id="atlasDuplicatesTitle">Duplicate platforms</h3>
+  <p class="c-lead">Platforms with the same UIC number and the same designation form a duplicate group. Counts are SLOIDs.</p>
+  <div class="c-figures">
     {{ figure('Duplicate groups', num(dup.groups)) }}
     {{ figure('SLOIDs in a group', num(dup.sloids)) }}
     {{ figure('Matched', num(dup.matched_sloids), share(dup.matched_sloids, dup.sloids)) }}
@@ -586,29 +586,29 @@ SECTION 5 — ATLAS STOPS
   </div>
 </section>
 {% else %}
-<p class="stats-empty">ATLAS statistics are not available for this run.</p>
+<p class="c-empty">ATLAS statistics are not available for this run.</p>
 {% endif %}
 
 {# ══════════════════════════════════════════
 SECTION 6 — SWISS GTFS
 ══════════════════════════════════════════ #}
-<h2 class="stats-section-title" id="gtfs">Swiss GTFS</h2>
+<h2 class="c-section-title" id="gtfs">Swiss GTFS</h2>
 
 {% set gs = stats.gtfs if stats.gtfs is defined and stats.gtfs else {} %}
 {% if gs %}
 {% set gstops = gs.stops %}
-<div class="stats-figures">
+<div class="c-figures">
   {{ figure('GTFS stop IDs', num(gstops.total)) }}
   {{ figure('Used by trips', num(gstops.used), share(gstops.used, gstops.total) ~ ' of the stop IDs') }}
   {{ figure('Used stop IDs resolved to a SLOID', share(gstops.used_resolved, gstops.used), of(gstops.used_resolved, gstops.used)) }}
   {{ figure('Lines', num(gs.routes.lines), num(gs.routes.itineraries) ~ ' itineraries') }}
 </div>
 
-<section class="stats-block" data-source="atlas" aria-labelledby="gtfsStopsTitle">
-  <h3 class="stats-block__title" id="gtfsStopsTitle">GTFS stop IDs → ATLAS SLOIDs</h3>
-  <p class="stats-block__lead">Route matching works on SLOIDs, so every GTFS stop a trip calls at must resolve to one. Trips never call parent stations, so their low share does not affect matching.</p>
-  <div class="stats-table-wrap">
-    <table class="stats-table">
+<section class="c-block" data-source="atlas" aria-labelledby="gtfsStopsTitle">
+  <h3 class="c-block__title" id="gtfsStopsTitle">GTFS stop IDs → ATLAS SLOIDs</h3>
+  <p class="c-lead">Route matching works on SLOIDs, so every GTFS stop a trip calls at must resolve to one. Trips never call parent stations, so their low share does not affect matching.</p>
+  <div class="c-table-wrap">
+    <table class="c-table">
       <thead>
         <tr><th scope="col">Kind of stop ID</th><th scope="col">Stop IDs</th><th scope="col">Resolved</th><th scope="col">Share</th><th scope="col">Used by trips</th><th scope="col">Resolved</th><th scope="col">Share</th></tr>
       </thead>
@@ -644,8 +644,8 @@ SECTION 6 — SWISS GTFS
   <div class="mapping-paths">
     <div class="mapping-paths__header">
       <div>
-        <span class="stats-eyebrow">Ordered fallback sequence</span>
-        <h4 class="stats-block__subtitle">How GTFS stop IDs reach an ATLAS SLOID</h4>
+        <span class="c-eyebrow">Ordered fallback sequence</span>
+        <h4 class="c-block__subtitle">How GTFS stop IDs reach an ATLAS SLOID</h4>
         <p>Each unresolved stop ID continues to the next method. The bar shows that method's share of all assignments.</p>
       </div>
       <div class="mapping-paths__total"><strong>{{ num(assignment_total) }}</strong><span>assignments</span></div>
@@ -669,7 +669,7 @@ SECTION 6 — SWISS GTFS
 
   <div class="stats-columns stats-columns--2">
     <div>
-      <h4 class="stats-block__subtitle">Cardinality</h4>
+      <h4 class="c-block__subtitle">Cardinality</h4>
       <dl class="stats-kv stats-kv--single">
         {{ kv('GTFS stop ID → one SLOID', num(ga.cardinality.stop_to_sloid.one_to_one)) }}
         {{ kv('GTFS stop ID → several SLOIDs', num(ga.cardinality.stop_to_sloid.one_to_many)) }}
@@ -680,7 +680,7 @@ SECTION 6 — SWISS GTFS
     {% if ga.unmatched_reasons is defined and ga.unmatched_reasons %}
     {% set ur = ga.unmatched_reasons %}
     <div>
-      <h4 class="stats-block__subtitle">Why stop IDs stay unresolved</h4>
+      <h4 class="c-block__subtitle">Why stop IDs stay unresolved</h4>
       <dl class="stats-kv stats-kv--single">
         {{ kv('Several ATLAS platforms share the UIC number', num(ur.non_unique_atlas_number_after_strict_miss)) }}
         {{ kv('No ATLAS platform has the UIC number', num(ur.no_atlas_candidate_for_uic_number)) }}
@@ -688,7 +688,7 @@ SECTION 6 — SWISS GTFS
         {{ kv('Several candidates within the proximity radius', num(ur.coordinate_proximity_conflicting_gtfs_stop_ids)) }}
         {% endif %}
       </dl>
-      <p class="stats-note">Counts include parent stations, which share their UIC number with all their platforms.</p>
+      <p class="c-note">Counts include parent stations, which share their UIC number with all their platforms.</p>
     </div>
     {% endif %}
   </div>
@@ -696,9 +696,9 @@ SECTION 6 — SWISS GTFS
 </section>
 
 {% set gr = gs.routes %}
-<section class="stats-block" data-source="atlas" aria-labelledby="gtfsRoutesTitle">
-  <h3 class="stats-block__title" id="gtfsRoutesTitle">Lines and itineraries</h3>
-  <p class="stats-block__lead">A GTFS route is one line. Its trips are grouped into itineraries, one per distinct stop sequence.</p>
+<section class="c-block" data-source="atlas" aria-labelledby="gtfsRoutesTitle">
+  <h3 class="c-block__title" id="gtfsRoutesTitle">Lines and itineraries</h3>
+  <p class="c-lead">A GTFS route is one line. Its trips are grouped into itineraries, one per distinct stop sequence.</p>
   <dl class="stats-kv">
     {{ kv('Lines', num(gr.lines)) }}
     {{ kv('Line directions', num(gr.directions)) }}
@@ -708,33 +708,33 @@ SECTION 6 — SWISS GTFS
   </dl>
 </section>
 {% else %}
-<p class="stats-empty">GTFS statistics are not available for this run.</p>
+<p class="c-empty">GTFS statistics are not available for this run.</p>
 {% endif %}
 
 {# ══════════════════════════════════════════
 SECTION 7 — OSM STOPS
 ══════════════════════════════════════════ #}
-<h2 class="stats-section-title" id="osm-stops">OSM stops</h2>
+<h2 class="c-section-title" id="osm-stops">OSM stops</h2>
 
 {% set os = stats.osm_stops if stats.osm_stops is defined and stats.osm_stops else {} %}
 {% if os %}
 {% set el = os.elements %}
 {% set su = os.stop_units %}
-<div class="stats-figures" data-source="osm">
+<div class="c-figures" data-source="osm">
   {{ figure('Elements', num(el.total), 'Nodes and ways tagged as a stop') }}
   {{ figure('Stop units', num(su.total), 'An element, or a group matched as one stop') }}
   {{ figure('Matched stop units', num(su.matched), share(su.matched, su.total)) }}
   {{ figure('Served by a route', num(su.served_by_routes), share(su.served_by_routes, su.total) ~ ' of stop units are in a route relation') }}
 </div>
 
-<section class="stats-block" data-source="osm" aria-labelledby="osmGeometryTitle">
-  <h3 class="stats-block__title" id="osmGeometryTitle">Geometry</h3>
-  <p class="stats-block__lead">Most stops are mapped as nodes; a way (an area or line) is matched at its centre. Before matching, the elements of one physical stop are grouped into a stop unit.</p>
+<section class="c-block" data-source="osm" aria-labelledby="osmGeometryTitle">
+  <h3 class="c-block__title" id="osmGeometryTitle">Geometry</h3>
+  <p class="c-lead">Most stops are mapped as nodes; a way (an area or line) is matched at its centre. Before matching, the elements of one physical stop are grouped into a stop unit.</p>
   <div class="stats-columns stats-columns--2">
     <div>
-      <h4 class="stats-block__subtitle">Elements by type</h4>
-      <div class="stats-table-wrap">
-        <table class="stats-table">
+      <h4 class="c-block__subtitle">Elements by type</h4>
+      <div class="c-table-wrap">
+        <table class="c-table">
           <thead><tr><th scope="col">Type</th><th scope="col">Elements</th><th scope="col">Ways</th><th scope="col">Matched</th><th scope="col">Share</th></tr></thead>
           <tbody>
             {% set type_labels = {
@@ -752,9 +752,9 @@ SECTION 7 — OSM STOPS
       </div>
     </div>
     <div>
-      <h4 class="stats-block__subtitle">Stop units by size</h4>
-      <div class="stats-table-wrap">
-        <table class="stats-table">
+      <h4 class="c-block__subtitle">Stop units by size</h4>
+      <div class="c-table-wrap">
+        <table class="c-table">
           <thead><tr><th scope="col">Stop unit</th><th scope="col">Units</th><th scope="col">Elements</th><th scope="col">Matched</th><th scope="col">Share</th></tr></thead>
           <tbody>
             {% for kind, label in [('single', 'Single element'), ('pair', 'Pair'), ('two_sided_stop', 'Two-sided stop')] %}
@@ -769,13 +769,13 @@ SECTION 7 — OSM STOPS
       </div>
     </div>
   </div>
-  <p class="stats-note">An element or stop unit counts as matched when it, or one of its elements, is matched to an ATLAS platform. Not counted: {{ num(el.retired.total) }} retired elements with a lifecycle prefix such as <code>disused:</code>.</p>
+  <p class="c-note">An element or stop unit counts as matched when it, or one of its elements, is matched to an ATLAS platform. Not counted: {{ num(el.retired.total) }} retired elements with a lifecycle prefix such as <code>disused:</code>.</p>
 </section>
 
 {% set og = os.groups %}
-<section class="stats-block" data-source="osm" aria-labelledby="osmGroupsTitle">
-  <h3 class="stats-block__title" id="osmGroupsTitle">Groups</h3>
-  <p class="stats-block__lead">A pair joins a platform and its stop position; a PTv2 two-sided stop joins a stop position and the platforms on both sides. When one element of a group matches, the match is passed on to the others.</p>
+<section class="c-block" data-source="osm" aria-labelledby="osmGroupsTitle">
+  <h3 class="c-block__title" id="osmGroupsTitle">Groups</h3>
+  <p class="c-lead">A pair joins a platform and its stop position; a PTv2 two-sided stop joins a stop position and the platforms on both sides. When one element of a group matches, the match is passed on to the others.</p>
   {% set group_labels = {
     'ptv2_pair_uic_ref_equal_count': 'Same UIC ref, equal counts on both sides, within 15 m',
     'ptv2_pair_uic_ref': 'Same UIC ref, mutual nearest within 12 m',
@@ -785,8 +785,8 @@ SECTION 7 — OSM STOPS
     'tram_stop_pair': 'Tram stop, mutual nearest',
     'ptv2_two_sided_stop': 'PTv2 two-sided stop: a stop position between two elements, all with one UIC ref',
   } %}
-  <div class="stats-table-wrap">
-    <table class="stats-table">
+  <div class="c-table-wrap">
+    <table class="c-table">
       <thead>
         <tr><th scope="col">Group type</th><th scope="col">Groups</th><th scope="col">All matched</th>{% if og.partly_matched %}<th scope="col">Partly matched</th>{% endif %}<th scope="col">None matched</th><th scope="col">Share matched</th></tr>
       </thead>
@@ -807,11 +807,11 @@ SECTION 7 — OSM STOPS
 </section>
 
 {% set tg = os.tags %}
-<section class="stats-block" data-source="osm" aria-labelledby="osmTagsTitle">
-  <h3 class="stats-block__title" id="osmTagsTitle">Tags</h3>
-  <p class="stats-block__lead">Share of elements with each tag. Amenities belong on platforms, so read them in the platform column.</p>
-  <div class="stats-table-wrap">
-    <table class="stats-table">
+<section class="c-block" data-source="osm" aria-labelledby="osmTagsTitle">
+  <h3 class="c-block__title" id="osmTagsTitle">Tags</h3>
+  <p class="c-lead">Share of elements with each tag. Amenities belong on platforms, so read them in the platform column.</p>
+  <div class="c-table-wrap">
+    <table class="c-table">
       <thead>
         <tr><th scope="col">Tag</th><th scope="col">All elements <small>{{ num(tg.elements) }}</small></th><th scope="col">Platforms <small>{{ num(tg.platforms) }}</small></th><th scope="col">Stop positions <small>{{ num(tg.stop_positions) }}</small></th></tr>
       </thead>
@@ -837,42 +837,42 @@ SECTION 7 — OSM STOPS
 {% if ids and ids.elements %}
 {% set id_label = review_config.source_id_label if review_config is defined else 'SLOID' %}
 {% set source_label = review_config.source_label if review_config is defined else 'ATLAS' %}
-<section class="stats-block" data-source="osm" aria-labelledby="osmIdentifiersTitle">
-  <h3 class="stats-block__title" id="osmIdentifiersTitle">{{ id_label }} in OSM</h3>
-  <p class="stats-block__lead">An OSM element can name its {{ source_label }} platform with <code>ref:sloid</code> or <code>railway:ref:sloid</code>. The element is then linked to that platform before any other rule runs. A platform way is read only for this tag.</p>
-  <div class="stats-figures">
+<section class="c-block" data-source="osm" aria-labelledby="osmIdentifiersTitle">
+  <h3 class="c-block__title" id="osmIdentifiersTitle">{{ id_label }} in OSM</h3>
+  <p class="c-lead">An OSM element can name its {{ source_label }} platform with <code>ref:sloid</code> or <code>railway:ref:sloid</code>. The element is then linked to that platform before any other rule runs. A platform way is read only for this tag.</p>
+  <div class="c-figures">
     {{ figure('Elements with a ' ~ id_label, num(ids.elements), num(ids.ways) ~ ' of them platform ways') }}
     {{ figure('Linked by their ' ~ id_label, num(ids.linked_elements), 'to ' ~ num(ids.linked_platforms) ~ ' platforms, ' ~ share(ids.linked_platforms, stats.summary.atlas_platforms) ~ ' of all') }}
     {{ figure('Matched elements without a ' ~ id_label, num(ids.matched_without), 'their platform is known, so the tag can be added') }}
   </div>
-  <p class="stats-note">A {{ id_label }} that names a platform more than 150 m away or an unknown platform, or a value that is not a {{ id_label }}, is not used for matching and is listed under the problem type <a href="/problems?problem_type=identifier">OSM {{ id_label }}</a>.</p>
+  <p class="c-note">A {{ id_label }} that names a platform more than 150 m away or an unknown platform, or a value that is not a {{ id_label }}, is not used for matching and is listed under the problem type <a href="/problems?problem_type=identifier">OSM {{ id_label }}</a>.</p>
 </section>
 {% endif %}
 {% else %}
-<p class="stats-empty">OSM stop statistics are not available for this run.</p>
+<p class="c-empty">OSM stop statistics are not available for this run.</p>
 {% endif %}
 
 {# ══════════════════════════════════════════
 SECTION 8 — OSM ROUTES
 ══════════════════════════════════════════ #}
-<h2 class="stats-section-title" id="osm-routes">OSM routes</h2>
+<h2 class="c-section-title" id="osm-routes">OSM routes</h2>
 
 {% set orr = stats.osm_routes if stats.osm_routes is defined and stats.osm_routes else {} %}
 {% if orr %}
 {% set rel = orr.relations %}
 {% set lines = orr.lines %}
 {% set oit = orr.itineraries %}
-<div class="stats-figures" data-source="osm">
+<div class="c-figures" data-source="osm">
   {{ figure('Route relations', num(rel.total), num(rel.public_transport) ~ ' public transport') }}
   {{ figure('Lines', num(lines.public_transport), 'Public transport lines, from ' ~ num(lines.total) ~ ' in total') }}
   {{ figure('Relations with a direction', share(oit.with_direction, oit.total), of(oit.with_direction, oit.total) ~ ', from ref_trips') }}
   {{ figure('Stop members resolved to a SLOID', share(oit.resolved_stop_calls, oit.stop_calls), of(oit.resolved_stop_calls, oit.stop_calls)) }}
 </div>
 
-<section class="stats-block" data-source="osm" aria-labelledby="osmRouteModesTitle">
-  <h3 class="stats-block__title" id="osmRouteModesTitle">Relations and lines by mode</h3>
-  <div class="stats-table-wrap">
-    <table class="stats-table stats-table--compact">
+<section class="c-block" data-source="osm" aria-labelledby="osmRouteModesTitle">
+  <h3 class="c-block__title" id="osmRouteModesTitle">Relations and lines by mode</h3>
+  <div class="c-table-wrap">
+    <table class="c-table c-table--compact">
       <thead><tr><th scope="col">Mode</th><th scope="col">Relations</th><th scope="col">Lines</th></tr></thead>
       <tbody>
         {% for mode, count in rel.by_mode.items() %}
@@ -885,17 +885,17 @@ SECTION 8 — OSM ROUTES
     </table>
   </div>
   {% if rel.not_public_transport_by_route %}
-  <p class="stats-note">Not public transport: {% for route, count in rel.not_public_transport_by_route.items() %}<code>route={{ route or '(empty)' }}</code> {{ num(count) }}{{ ', ' if not loop.last }}{% endfor %}. They are not services, so the other route figures leave them out.</p>
+  <p class="c-note">Not public transport: {% for route, count in rel.not_public_transport_by_route.items() %}<code>route={{ route or '(empty)' }}</code> {{ num(count) }}{{ ', ' if not loop.last }}{% endfor %}. They are not services, so the other route figures leave them out.</p>
   {% endif %}
 </section>
 
 {% set fo = lines.by_origin %}
 {% set fo_relations = lines.relations_by_origin %}
-<section class="stats-block" data-source="osm" aria-labelledby="familyGroupingTitle">
-  <h3 class="stats-block__title" id="familyGroupingTitle">How relations are grouped into lines</h3>
-  <p class="stats-block__lead">Each route relation joins the first grouping that applies: its <code>route_master</code>, then its GTFS route ID, then the (route, ref, operator, network) key, then the relation on its own.</p>
-  <div class="stats-table-wrap">
-    <table class="stats-table stats-table--compact">
+<section class="c-block" data-source="osm" aria-labelledby="familyGroupingTitle">
+  <h3 class="c-block__title" id="familyGroupingTitle">How relations are grouped into lines</h3>
+  <p class="c-lead">Each route relation joins the first grouping that applies: its <code>route_master</code>, then its GTFS route ID, then the (route, ref, operator, network) key, then the relation on its own.</p>
+  <div class="c-table-wrap">
+    <table class="c-table c-table--compact">
       <thead><tr><th scope="col">Grouping</th><th scope="col">Lines</th><th scope="col">Share</th><th scope="col">Relations</th></tr></thead>
       <tbody>
         {% for label, key in [
@@ -915,8 +915,8 @@ SECTION 8 — OSM ROUTES
   </div>
 </section>
 
-<section class="stats-block" data-source="osm" aria-labelledby="osmRouteTagsTitle">
-  <h3 class="stats-block__title" id="osmRouteTagsTitle">Tags on public transport relations</h3>
+<section class="c-block" data-source="osm" aria-labelledby="osmRouteTagsTitle">
+  <h3 class="c-block__title" id="osmRouteTagsTitle">Tags on public transport relations</h3>
   {% set pt_denom = rel.public_transport %}
   <div class="stats-bars">
     {% for label, count in [('Member of a route_master', rel.in_route_master), ('public_transport:version=2', rel.ptv2)] %}
@@ -934,10 +934,10 @@ SECTION 8 — OSM ROUTES
     </div>
     {% endfor %}
   </div>
-  <p class="stats-note">The direction of an OSM itinerary comes from the <code>.H</code> or <code>.R</code> suffix in <code>ref_trips</code>. Without it, the itinerary is linked to a GTFS itinerary on its stops in order alone.</p>
+  <p class="c-note">The direction of an OSM itinerary comes from the <code>.H</code> or <code>.R</code> suffix in <code>ref_trips</code>. Without it, the itinerary is linked to a GTFS itinerary on its stops in order alone.</p>
 </section>
 {% else %}
-<p class="stats-empty">OSM route statistics are not available for this run.</p>
+<p class="c-empty">OSM route statistics are not available for this run.</p>
 {% endif %}
 
 {% endif %}{# end stats #}

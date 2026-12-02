@@ -88,7 +88,7 @@ def test_stats_data_template_handles_missing_source_downloads():
     assert 'data-stage-label-full="Prepare source files"' in html
     assert 'id="stops-matching"' in html
     assert 'id="unmatched"' in html
-    assert html.count('class="stats-figures"') >= 1
+    assert html.count('class="c-figures"') >= 1
     # Sections without per-source statistics say so instead of failing.
     assert "OSM stop statistics are not available" in html
     assert "Route matching statistics are not available" in html
@@ -142,7 +142,7 @@ def test_stats_data_template_keeps_live_pipeline_visible_without_stats():
         },
     )
 
-    assert 'class="pipeline-run-card is-running"' in html
+    assert 'class="c-run-card pipeline-run-card is-running"' in html
     assert "Pipeline update in progress" in html
     assert "Initializing pipeline run" in html
     assert html.index('id="pipelineRunCard"') < html.index("No stats available")
@@ -163,7 +163,7 @@ def test_stats_data_template_renders_running_state_before_javascript_poll():
         },
     )
 
-    assert 'class="pipeline-run-card is-running"' in html
+    assert 'class="c-run-card pipeline-run-card is-running"' in html
     assert "Pipeline update in progress" in html
     assert "Matching sources" in html
     assert '<span class="pipeline-run-card__dot"></span>Running' in html

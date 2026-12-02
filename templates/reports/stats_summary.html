@@ -17,11 +17,9 @@
 {% endblock %}
 
 {% block content %}
-<div class="page-shell stats-page">
-    <div class="page-shell__container stats-container">
-        {% set is_pdf = True %}
-        {% include "components/stats_data.html" %}
-    </div>
+<div class="stats-page">
+    {% set is_pdf = True %}
+    {% include "components/stats_data.html" %}
 </div>
 {% endblock %}
 
@@ -30,38 +28,35 @@
 {% endblock %}
 
 {% block extra_css %}
-/* Compact print layout for the analytics sections (stats.css). */
-.stats-page { padding: 0 !important; background: var(--color-bg) !important; }
-.stats-container { max-width: 100% !important; padding: 0 !important; }
-
-.stats-section-title {
+/* Compact print layout for the analytics sections (c-dashboard.css, stats.css). */
+.c-section-title {
     margin: 0.7rem 0 0.3rem !important;
     font-size: 0.9rem !important;
 }
 
 /* Blocks may span pages; their small parts may not. */
-.stats-block {
+.c-block {
     margin-bottom: 0.4rem !important;
     padding: 0.45rem 0.6rem !important;
     border-radius: 6px !important;
 }
-.stats-figures, .stats-panel, .stats-table tr, .stats-kv > div, .mapping-path, .attribute-matrix__item { break-inside: avoid; }
-.stats-block__title, .stats-block__subtitle, .stats-section-title { break-after: avoid; }
-.stats-block__title { margin-bottom: 0.25rem !important; font-size: 0.75rem !important; }
-.stats-block__subtitle { margin: 0.4rem 0 0.2rem !important; font-size: 0.7rem !important; }
-.stats-block__lead, .stats-note, .stats-panel__help { margin-bottom: 0.25rem !important; font-size: 0.62rem !important; }
+.c-figures, .stats-panel, .c-table tr, .stats-kv > div, .mapping-path, .attribute-matrix__item { break-inside: avoid; }
+.c-block__title, .c-block__subtitle, .c-section-title { break-after: avoid; }
+.c-block__title { margin-bottom: 0.25rem !important; font-size: 0.75rem !important; }
+.c-block__subtitle { margin: 0.4rem 0 0.2rem !important; font-size: 0.7rem !important; }
+.c-lead, .c-note, .stats-panel__help { margin-bottom: 0.25rem !important; font-size: 0.62rem !important; }
 
 /* WeasyPrint does not size auto-fit grid tracks; wrap the figures instead. */
-.stats-figures {
+.c-figures {
     display: flex !important;
     flex-wrap: wrap;
     gap: 0.3rem 0.8rem !important;
     margin-bottom: 0.35rem !important;
     padding: 0.35rem 0.5rem !important;
 }
-.stats-figure { flex: 1 1 6rem; }
-.stats-figure__value { font-size: 0.95rem !important; }
-.stats-figure__label, .stats-figure__note { font-size: 0.58rem !important; }
+.c-figure { flex: 1 1 6rem; }
+.c-figure__value { font-size: 0.95rem !important; }
+.c-figure__label, .c-figure__note { font-size: 0.58rem !important; }
 
 .stats-columns { gap: 0.4rem 0.8rem !important; }
 .stats-columns--3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
@@ -69,10 +64,10 @@
 .stats-panel__head { margin-bottom: 0.2rem !important; }
 .stats-panel__head h4 { font-size: 0.7rem !important; }
 
-.stats-table, .stats-kv dt, .stats-kv dd, .stats-legend dt, .stats-legend dd, .stats-bar { font-size: 0.62rem !important; }
-.stats-table th, .stats-table td { padding: 2px 6px !important; }
-.stats-table thead th { font-size: 0.52rem !important; letter-spacing: 0 !important; }
-.stats-eyebrow, .stats-key, .distribution-chart__row, .distribution-chart__row small, .attribute-matrix__item span, .attribute-matrix__item small { font-size: 0.55rem !important; }
+.c-table, .stats-kv dt, .stats-kv dd, .stats-legend dt, .stats-legend dd, .stats-bar { font-size: 0.62rem !important; }
+.c-table th, .c-table td { padding: 2px 6px !important; }
+.c-table thead th { font-size: 0.52rem !important; letter-spacing: 0 !important; }
+.c-eyebrow, .stats-key, .distribution-chart__row, .distribution-chart__row small, .attribute-matrix__item span, .attribute-matrix__item small { font-size: 0.55rem !important; }
 .attribute-matrix__item strong, .stats-panel__head > strong { font-size: 0.72rem !important; }
 .attribute-matrix__item { padding: 0.25rem 0.4rem !important; }
 .priority-badge { display: inline-block !important; min-width: 0 !important; padding: 2px 6px !important; font-size: 0.55rem !important; }

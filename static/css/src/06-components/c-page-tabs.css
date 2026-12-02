@@ -23,6 +23,20 @@
   background: var(--color-bg-subtle);
 }
 
+/* On the lowest sticky bar of a page (these tabs or the Analytics section
+   navigation), the content scrolling beneath fades out instead of being cut
+   off, without blocking clicks. */
+.c-page-tabs--fade::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: var(--space-4);
+  background: linear-gradient(to bottom, var(--color-bg-subtle), transparent);
+  pointer-events: none;
+}
+
 @media print {
   .c-page-tabs--sticky {
     position: static;

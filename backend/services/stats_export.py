@@ -461,6 +461,7 @@ def generate_stats_summary_pdf(stats: Dict[str, Any], output_path: str = None) -
     base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     core_css_files = [
         'static/css/src/01-settings/tokens.css',
+        'static/css/src/06-components/c-dashboard.css',
         'static/css/pages/stats.css',
         'static/css/pages/reports.css'
     ]

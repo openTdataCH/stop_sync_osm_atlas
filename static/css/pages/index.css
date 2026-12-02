@@ -47,10 +47,6 @@ main {
    Top Filters Bar (Overlay Mode)
    ------------------------------------------------------------------------- */
 
-.random-stop-hint {
-  z-index: 1005;
-}
-
 /* On wide screens Random is its icon, with the hint on hover, to leave room for the summary. */
 @media (min-width: 769px) {
   .random-stop-btn__label {
@@ -78,26 +74,9 @@ main {
 }
 
 /* -------------------------------------------------------------------------
-   Smart Search Hint Tooltip
+   Random stop tooltip: a search hint (shared-filters.css) centred under the
+   Random button, with an arrow
    ------------------------------------------------------------------------- */
-.smart-search-hint {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 1002;
-  background: var(--color-surface-glass);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
-  padding: var(--space-2) var(--space-3);
-  min-width: 250px;
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  color: var(--color-fg);
-  pointer-events: none;
-}
-
 .smart-search-hint.random-stop-hint {
   left: 50%;
   transform: translateX(-50%);
@@ -121,32 +100,6 @@ main {
   border-right: 6px solid transparent;
   border-bottom: 6px solid var(--color-surface-glass);
   filter: drop-shadow(0 -1px 0 var(--color-border));
-}
-
-.smart-search-hint__title {
-  font-weight: var(--font-semibold);
-  color: var(--color-fg-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  margin-bottom: var(--space-1);
-  font-size: 0.65rem;
-}
-
-.smart-search-hint__item {
-  padding: 2px 0;
-  line-height: var(--leading-snug);
-}
-
-.smart-search-hint__item kbd {
-  display: inline-block;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  background: var(--color-bg-muted);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: 0 0.3rem;
-  color: var(--color-primary);
-  font-weight: var(--font-medium);
 }
 
 /* -------------------------------------------------------------------------
@@ -221,24 +174,9 @@ main {
   top: calc(var(--navbar-height) + 236px);
 }
 
+/* Under the Filters toggle the chips need no frame of their own. */
 #activeFilters {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  gap: 0;
-  justify-content: flex-start;
-  padding: 0;
-  border-top: none;
-  background-color: transparent;
-  width: 100%;
-  max-width: 520px;
-}
-
-.header-summary #activeFilters {
-  width: 100%;
-  max-width: none;
   padding: 0.5rem 0 0;
-  border-top: 1px solid var(--color-border);
   background-color: transparent;
 }
 
@@ -248,9 +186,6 @@ main {
 
 .smart-search-input-group {
   width: 250px;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: 20px;
 }
 
 @media (max-width: 768px) {
@@ -262,7 +197,6 @@ main {
 
   .top-filters-bar .filter-item {
     width: calc(50% - var(--space-2));
-    margin: 0 !important;
   }
 
   .top-filters-bar .filter-item.mobile-filter-item--search,
@@ -271,7 +205,7 @@ main {
   }
 
   .smart-search-input-group {
-    width: 100% !important;
+    width: 100%;
     min-width: 0;
   }
 
@@ -292,10 +226,6 @@ main {
   .filter-item .random-stop-btn {
     width: 100%;
     justify-content: center;
-  }
-
-  #activeFilters {
-    max-width: calc(100vw - 2.5rem);
   }
 
   #filterInfoContainer {

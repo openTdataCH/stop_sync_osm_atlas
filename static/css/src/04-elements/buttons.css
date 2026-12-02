@@ -61,8 +61,10 @@
 
 /* -------------------------------------------------------------------------
    Button Variants
+   An outline button fills like the solid one on hover.
    ------------------------------------------------------------------------- */
-.btn-primary {
+.btn-primary,
+.btn-outline-primary:hover {
   background-color: var(--color-primary);
   border-color: var(--color-primary);
   color: var(--color-on-accent);
@@ -74,7 +76,8 @@
   color: var(--color-on-accent);
 }
 
-.btn-secondary {
+.btn-secondary,
+.btn-outline-secondary:hover {
   background-color: var(--color-secondary);
   border-color: var(--color-secondary);
   color: var(--color-on-accent);
@@ -95,22 +98,10 @@
   color: var(--color-primary);
 }
 
-.btn-outline-primary:hover {
-  background-color: var(--color-primary);
-  border-color: var(--color-primary);
-  color: var(--color-on-accent);
-}
-
 .btn-outline-secondary {
   background-color: transparent;
   border-color: var(--color-secondary);
   color: var(--color-secondary);
-}
-
-.btn-outline-secondary:hover {
-  background-color: var(--color-secondary);
-  border-color: var(--color-secondary);
-  color: var(--color-on-accent);
 }
 
 /* -------------------------------------------------------------------------

@@ -1239,7 +1239,7 @@ export function createFiltersController(
         }
       } else {
         container.innerHTML =
-          '<span class="badge filter-chip-badge filter-chip-secondary me-1 mb-1">All entries</span>';
+          '<span class="badge filter-chip-badge filter-chip-secondary">All entries</span>';
       }
       container.setAttribute('data-active-filter-count', String(activeCount));
     }

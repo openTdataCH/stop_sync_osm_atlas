@@ -44,7 +44,10 @@
   text-decoration: none;
 }
 
-/* Shared feedback panel for the smart-search controls used by map pages. */
+/* The panels under a search box: the formats it accepts (hint) and what
+   went wrong (feedback). Feedback comes later in the page, so it covers the
+   hint when both show. */
+.smart-search-hint,
 .smart-search-feedback {
   position: absolute;
   top: calc(100% + 4px);
@@ -55,11 +58,45 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface-glass);
-  color: var(--color-danger);
   box-shadow: var(--shadow-lg);
   backdrop-filter: blur(8px);
   font-family: var(--font-sans);
   font-size: var(--text-xs);
+}
+
+.smart-search-hint {
+  color: var(--color-fg);
+  pointer-events: none;
+}
+
+.smart-search-feedback {
+  color: var(--color-danger);
+}
+
+.smart-search-hint__title {
+  font-weight: var(--font-semibold);
+  color: var(--color-fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: var(--space-1);
+  font-size: 0.65rem;
+}
+
+.smart-search-hint__item {
+  padding: 2px 0;
+  line-height: var(--leading-snug);
+}
+
+.smart-search-hint__item kbd {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  background: var(--color-bg-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0 0.3rem;
+  color: var(--color-primary);
+  font-weight: var(--font-medium);
 }
 
 @media (max-width: 768px) {
@@ -121,6 +158,11 @@
     overflow-y: auto;
   }
 
+  /* The panel lays the filters out by width; their mx-1 spacing goes. */
+  .top-filters-bar .filter-item {
+    margin: 0 !important;
+  }
+
   .filter-item .dropdown-toggle {
     width: 100%;
     justify-content: center;
@@ -142,116 +184,4 @@
     max-height: 60vh;
     overflow-y: auto;
   }
-}
-
-/* ==========================================================================
-   FILTER CHIPS
-   Consistent styling for removable filter chips across pages.
-   ========================================================================== */
-
-.filter-chip-badge {
-  background-color: var(--color-bg) !important;
-  color: var(--color-fg) !important;
-  border: 1px solid var(--color-border) !important;
-  font-weight: 600 !important;
-  font-size: 0.75rem !important;
-  padding: 0.18rem 0.55rem !important;
-  border-radius: var(--radius-full, 999px) !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 0.2rem !important;
-  box-shadow: var(--shadow-sm) !important;
-  margin-right: 0.2rem !important;
-  margin-bottom: 0.2rem !important;
-  transition: all 0.2s ease !important;
-}
-
-.filter-chip-badge:hover {
-  box-shadow: var(--shadow-md) !important;
-  transform: translateY(-1px);
-}
-
-.filter-chip-badge a {
-  text-decoration: none !important;
-  color: inherit !important;
-  opacity: 0.5 !important;
-  font-weight: bold !important;
-  font-size: 1rem !important;
-  line-height: 0.8 !important;
-  display: inline-flex;
-  align-items: center;
-  transition: opacity 0.2s ease !important;
-  margin-left: 0.15rem;
-}
-
-.filter-chip-badge a:hover {
-  opacity: 1 !important;
-}
-
-/* Category Specific Styles */
-
-/* ATLAS / Primary category (Navy) */
-.filter-chip-atlas,
-.filter-chip-operator {
-  border-color: var(--color-primary) !important;
-  color: var(--color-primary) !important;
-}
-
-/* OSM / Success category (Green) */
-.filter-chip-osm {
-  border-color: var(--color-success) !important;
-  color: var(--color-success-fg) !important;
-}
-
-/* Matched / Warning category (Yellow/Gold) */
-.filter-chip-matched,
-.filter-chip-problem-type {
-  border-color: var(--color-warning) !important;
-  color: var(--color-warning-fg) !important;
-}
-
-/* Unmatched / Danger category (Red) */
-.filter-chip-unmatched {
-  border-color: var(--color-danger) !important;
-  color: var(--color-danger) !important;
-}
-
-/* Generic / Secondary category */
-.filter-chip-secondary {
-  border-color: var(--color-secondary) !important;
-  color: var(--color-secondary) !important;
-}
-
-.filter-chip-separator {
-  font-size: 0.65rem;
-  font-weight: 800;
-  color: var(--color-fg-muted);
-  margin: 0 0.08rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  opacity: 0.8;
-}
-
-.header-summary #activeFilters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.2rem 0.25rem;
-}
-
-.header-summary #activeFilters .filter-chip-badge,
-.header-summary #activeFilters .filter-chip-separator {
-  margin: 0 !important;
-}
-
-/* Tighter chips in the summary, so a few filters share one line. */
-.header-summary #activeFilters .filter-chip-badge {
-  padding: 0.1rem 0.4rem !important;
-  gap: 0.1rem !important;
-  white-space: nowrap;
-}
-
-.header-summary #activeFilters .filter-chip-badge a {
-  font-size: 0.85rem !important;
-  margin-left: 0.1rem;
 }

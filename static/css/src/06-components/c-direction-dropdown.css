@@ -175,25 +175,6 @@
     gap: var(--space-1);
 }
 
-.source-tag {
-    padding: 0 var(--space-1);
-    border-radius: var(--radius-sm);
-    font-size: 0.625rem;
-    font-weight: var(--font-semibold);
-    line-height: 1.6;
-    letter-spacing: 0.02em;
-}
-
-.source-tag--gtfs {
-    background-color: var(--color-primary-subtle);
-    color: var(--color-primary);
-}
-
-.source-tag--osm {
-    background-color: var(--color-success-subtle);
-    color: var(--color-success-fg);
-}
-
 /* Highlight current selection in dropdown */
 .direction-option--variant.is-current,
 .direction-dropdown[data-current=""] .direction-option[data-direction=""],

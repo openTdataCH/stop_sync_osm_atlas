@@ -324,28 +324,11 @@
   margin-bottom: var(--space-3);
 }
 
+/* The header's actions are page actions (c-page.css). */
 .docs-page-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-5);
-}
-
-.docs-page-action {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-fg-muted);
-  font-size: var(--text-sm);
-  text-decoration: none;
-}
-
-.docs-page-action:hover,
-.docs-page-action:focus-visible {
-  color: var(--color-fg);
-  text-decoration: underline;
 }
 
 /* -------------------------------------------------------------------------

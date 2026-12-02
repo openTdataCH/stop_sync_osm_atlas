@@ -71,9 +71,9 @@ test.describe('Quality dashboard, Data analytics/export, Operators, and Docs', (
     const guards = await attachRuntimeGuards(page, baseURL);
 
     await page.goto('/operators', { waitUntil: 'load' });
-    await page.locator('.operators-info__button').click();
+    await page.locator('.c-page-header .c-info-tip__button').click();
 
-    const tooltip = page.locator('.operators-info__tooltip');
+    const tooltip = page.locator('.c-page-header .c-info-tip__note');
     await expect(tooltip).toBeVisible();
     const box = await tooltip.boundingBox();
     const vw = page.viewportSize().width;

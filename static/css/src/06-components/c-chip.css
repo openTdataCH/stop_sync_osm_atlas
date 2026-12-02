@@ -1,12 +1,12 @@
 /* ==========================================================================
-   C-CHIP COMPONENT
-   Chip/badge component for displaying tags, status, and filters.
+   CHIP COMPONENT
+
+   Bootstrap's .badge as an outlined pill, and the active filter chips of the
+   map pages' summary (#activeFilters, built by filter-chip-utils.ts): a pill
+   per filter, coloured by what it filters, with an × that removes it, joined
+   by AND, OR and brackets. Last, the small tag that names a source.
    ========================================================================== */
 
-/* -------------------------------------------------------------------------
-   Badge Styles (Bootstrap compatibility)
-   Used by the filter chips and the Problems type counts.
-   ------------------------------------------------------------------------- */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -20,72 +20,118 @@
   color: var(--color-fg-muted);
 }
 
+/* The list of chips, in a tinted frame. The main map and the route list
+   show it without one (index.css, routes.css). */
+#activeFilters {
+  gap: 0.2rem 0.25rem;
+  padding: var(--space-3);
+  border-top: var(--border-width) solid var(--color-border);
+  background-color: var(--color-bg-subtle);
+}
+
 .filter-chip-badge {
-  margin: 0;
-  padding: 0.1rem 0.25rem;
-  font-family: var(--font-sans);
-  font-size: 8px;
-  font-weight: var(--font-normal);
-  line-height: var(--leading-tight);
-  color: var(--color-fg);
+  gap: 0.1rem;
+  padding: 0.1rem 0.4rem;
   border: 1px solid var(--color-border);
-  background-color: var(--color-surface-glass);
-}
-
-/* Smaller chips inside the active filter summary (covers non-filter-chip badges too). */
-#activeFilters .badge,
-#activeFilters .filter-chip-separator {
-  font-size: 0.55rem;
-  line-height: 1.1;
-}
-
-.filter-chip-separator {
-  padding: 0.1rem 0.2rem;
+  background-color: var(--color-bg);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-fg);
   font-family: var(--font-sans);
-  font-size: 0.65rem;
-  font-weight: var(--font-normal);
+  font-size: 0.75rem;
+  font-weight: 600;
   line-height: 1;
-  color: var(--color-fg-muted);
-  border-color: transparent;
-  background-color: transparent;
   white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.2s ease;
 }
 
-/* Badge with close button */
-.badge a {
-  text-decoration: none;
-  margin-left: var(--space-1);
-  font-weight: var(--font-semibold);
-  font-size: 0.95em;
-  color: inherit;
+.filter-chip-badge:hover {
+  opacity: 0.8;
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
 }
 
+/* The colour says what the chip filters: ATLAS, OSM, matched, unmatched. */
+.filter-chip-atlas,
+.filter-chip-operator {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.filter-chip-osm {
+  border-color: var(--color-success);
+  color: var(--color-success-fg);
+}
+
+.filter-chip-matched,
+.filter-chip-problem-type {
+  border-color: var(--color-warning);
+  color: var(--color-warning-fg);
+}
+
+.filter-chip-unmatched {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.filter-chip-secondary {
+  border-color: var(--color-secondary);
+  color: var(--color-secondary);
+}
+
+/* The × that removes the filter. */
 .filter-chip-badge a {
-  margin-left: 0.25rem;
-  font-size: 0.85em;
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.1rem;
+  color: inherit;
+  font-size: 0.85rem;
+  font-weight: bold;
+  line-height: 0.8;
+  text-decoration: none;
   opacity: 0.5;
-  transition: opacity var(--transition-fast);
+  transition: opacity 0.2s ease;
 }
 
 .filter-chip-badge a:hover {
   opacity: 1;
 }
 
-.badge a:hover {
-  text-decoration: none;
+/* AND, OR and the brackets around a group of alternatives. */
+.filter-chip-separator {
+  padding: 0.1rem 0.2rem;
+  color: var(--color-fg-muted);
+  font-family: var(--font-sans);
+  font-size: 0.55rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  white-space: nowrap;
   opacity: 0.8;
 }
 
-/* -------------------------------------------------------------------------
-   Filter Operator Chip
-   ------------------------------------------------------------------------- */
-.filter-chip-operator {
+/* GTFS or OSM, beside a route variant: in the variant list and in the
+   variant comparison. */
+.source-tag {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  font-size: var(--text-xs);
-  color: var(--color-fg-muted);
-  font-weight: var(--font-medium);
-  margin: 0 var(--space-1);
-  line-height: var(--leading-tight);
-  vertical-align: middle;
+  padding: 0 0.4rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.625rem;
+  font-weight: var(--font-bold);
+  letter-spacing: 0.05em;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+
+.source-tag--gtfs {
+  background-color: var(--color-primary-subtle);
+  color: var(--color-primary);
+}
+
+.source-tag--osm {
+  background-color: var(--color-success-subtle);
+  color: var(--color-success-fg);
 }

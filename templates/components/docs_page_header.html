@@ -11,11 +11,11 @@
 {% endif %}
 <div class="docs-page-actions">
   {% for link in page_header.links %}
-  <a class="docs-page-action" href="{{ url_for(link.endpoint) }}">
+  <a class="c-page-action" href="{{ url_for(link.endpoint) }}">
     <i class="fas {{ link.icon }}" aria-hidden="true"></i>{{ link.label }}
   </a>
   {% endfor %}
-  <button type="button" class="docs-page-action" data-bs-toggle="modal" data-bs-target="#docsPdfModal"
+  <button type="button" class="c-page-action" data-bs-toggle="modal" data-bs-target="#docsPdfModal"
     data-pdf-scope="page" data-page-slug="{{ page_header.slug }}" data-page-section="{{ page_header.section or '' }}"
     data-page-label="{{ page_header.label }}">
     <i class="fas fa-file-pdf" aria-hidden="true"></i>Download PDF

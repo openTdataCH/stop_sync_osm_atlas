@@ -84,7 +84,7 @@ export function buildRemovableChip(options: RemovableChipOptions = {}): string {
     ? ` aria-label="${escapeHtml(removeLabel)}" title="${escapeHtml(removeLabel)}"`
     : '';
 
-  return `<span class="${FILTER_CHIP_BADGE_CLASS}${extraBadgeClass}">${label} <a href="#" class="text-body ${removeClass}"${dataAttrs}${accessibilityAttrs}>${escapeHtml(closeChar)}</a></span>`;
+  return `<span class="${FILTER_CHIP_BADGE_CLASS}${extraBadgeClass}">${label} <a href="#" class="${removeClass}"${dataAttrs}${accessibilityAttrs}>${escapeHtml(closeChar)}</a></span>`;
 }
 
 export function generateOperatorChipsHtml(
@@ -142,7 +142,6 @@ export function generateProblemChipGroups(
   const priorityChips = selectedPriorities.map((prio) =>
     buildRemovableChip({
       label: `Priority P${prio}`,
-      badgeClass: 'bg-body-tertiary text-body border',
       removeClass: 'remove-priority-chip',
       data: { priority: String(prio) },
     }),
@@ -255,11 +254,11 @@ export function buildDirectionDropdownHtml(options: DirectionDropdownOptions = {
 
   let chipContent = (routeLabel ? `${escapeHtml(routeLabel)} ` : '') + dropdownHtml;
   if (showClose) {
-    chipContent += ` <a href="#" class="remove-filter text-body text-decoration-none ms-1" data-type="station" data-index="${escapeHtml(mapIndex)}">×</a>`;
+    chipContent += ` <a href="#" class="remove-filter ms-1" data-type="station" data-index="${escapeHtml(mapIndex)}">×</a>`;
   }
 
   return (
-    `<span class="${FILTER_CHIP_BADGE_CLASS} filter-chip-secondary shadow-sm${options.routeId ? ' filter-chip-route' : ''}" ` +
+    `<span class="${FILTER_CHIP_BADGE_CLASS} filter-chip-secondary${options.routeId ? ' filter-chip-route' : ''}" ` +
     `style="pointer-events: auto;">${chipContent}</span>`
   );
 }

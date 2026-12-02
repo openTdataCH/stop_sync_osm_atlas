@@ -426,7 +426,7 @@ def test_docs_link_to_the_code_quality_dashboard():
         assert overview.select_one('#docs-page-header a[href="/quality"]') is None
 
         quality_page = BeautifulSoup(client.get('/docs/code_quality').data.decode('utf-8'), 'html.parser')
-        header_link = quality_page.select_one('#docs-page-header a.docs-page-action[href="/quality"]')
+        header_link = quality_page.select_one('#docs-page-header a.c-page-action[href="/quality"]')
         assert header_link is not None
         assert header_link.get_text(' ', strip=True) == 'Open the dashboard'
 

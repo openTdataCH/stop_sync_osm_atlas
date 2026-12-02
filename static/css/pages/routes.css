@@ -1,5 +1,7 @@
 /* ==========================================================================
    ROUTES PAGE
+   The page frame is c-page (c-page.css); routes-page and routes-container
+   add what differs here.
    ========================================================================== */
 
 .routes-page {
@@ -10,14 +12,6 @@
     radial-gradient(1200px 500px at 10% -20%, var(--color-primary-subtle) 0%, transparent 70%),
     radial-gradient(900px 420px at 90% -10%, var(--color-success-subtle) 0%, transparent 68%),
     var(--color-bg-subtle);
-  min-height: calc(100vh - 60px);
-  padding: 0 0 var(--space-5);
-}
-
-.routes-container {
-  max-width: 1480px;
-  margin: 0 auto;
-  padding: 0 clamp(1rem, 3vw, 2.5rem);
 }
 
 /* Wide screens: the extra width goes mostly to the variant map. */
@@ -27,24 +21,14 @@
   }
 }
 
-/* Keep the fade outside the tabs' horizontal scroll area on mobile. */
+/* The tabs sit in a wrapper that carries the fade (c-page-tabs--fade),
+   outside the tabs' horizontal scroll area on mobile. */
 .routes-page-tabs {
   margin-bottom: var(--space-2);
 }
 
 .routes-page-tabs > .c-page-tabs {
   margin-bottom: 0;
-}
-
-.routes-page-tabs::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  height: var(--space-4);
-  background: linear-gradient(to bottom, var(--color-bg-subtle), transparent);
-  pointer-events: none;
 }
 
 /* The GTFS↔SLOID view is a map workspace: same tabs and page width as the
@@ -62,7 +46,6 @@
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  width: 100%;
   min-height: 0;
 }
 
@@ -131,57 +114,6 @@
   width: 270px;
 }
 
-.smart-search-input-group {
-  border-radius: 20px;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  width: 100%;
-}
-
-.smart-search-hint {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 1705;
-  background: var(--color-surface-glass);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
-  padding: var(--space-2) var(--space-3);
-  min-width: 260px;
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  color: var(--color-fg);
-  pointer-events: none;
-}
-
-.smart-search-hint__title {
-  font-weight: var(--font-semibold);
-  color: var(--color-fg-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  margin-bottom: var(--space-1);
-  font-size: 0.65rem;
-}
-
-.smart-search-hint__item {
-  padding: 2px 0;
-  line-height: var(--leading-snug);
-}
-
-.smart-search-hint__item kbd {
-  display: inline-block;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  background: var(--color-bg-muted);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: 0 0.3rem;
-  color: var(--color-primary);
-  font-weight: var(--font-medium);
-}
-
 .routes-toolbar__inline-item .dropdown-menu {
   margin-top: 0.4rem;
   z-index: 1700;
@@ -223,14 +155,20 @@
   height: 100%;
 }
 
-.routes-gtfs-map-top-right {
+/* The controls in the map's top corners: search and filters on the left,
+   the summary and the info tip on the right. */
+.routes-gtfs-map-top-right,
+.routes-gtfs-map-controls {
   position: absolute;
   top: var(--space-4);
-  right: var(--space-4);
   z-index: 1100;
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
+}
+
+.routes-gtfs-map-top-right {
+  right: var(--space-4);
   max-width: calc(100% - 2rem);
 }
 
@@ -247,13 +185,7 @@
 }
 
 .routes-gtfs-map-controls {
-  position: absolute;
-  top: var(--space-4);
   left: var(--space-4);
-  z-index: 1100;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
   max-width: calc(100% - 430px);
 }
 
@@ -297,63 +229,26 @@
   width: 100%;
 }
 
-.routes-gtfs-map-info {
-  position: relative;
-  flex: 0 0 auto;
-}
-
-.routes-gtfs-map-info__button {
+/* The map's info tip (c-info-tip) is as large as the map controls beside it and casts their shadow. */
+.routes-gtfs-map-info .c-info-tip__button {
   width: 34px;
   height: 34px;
-  border: 1px solid var(--color-primary-border);
-  border-radius: var(--radius-full);
-  background: var(--color-surface-glass);
-  color: var(--color-primary);
+  border-color: var(--color-primary-border);
   box-shadow: var(--shadow-lg);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   font-size: 0.95rem;
-  cursor: help;
 }
 
-.routes-gtfs-map-info__button:focus-visible {
+.routes-gtfs-map-info .c-info-tip__button:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
-.routes-gtfs-map-info__tooltip {
-  position: absolute;
-  top: calc(100% + 0.55rem);
-  right: 0;
+.routes-gtfs-map-info .c-info-tip__note {
   width: min(430px, calc(100vw - 2.5rem));
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-glass);
-  color: var(--color-fg);
-  font-size: var(--text-sm);
-  line-height: var(--leading-normal);
-  box-shadow: var(--shadow-lg);
-  padding: var(--space-3);
-  opacity: 0;
-  transform: translateY(-6px);
-  pointer-events: none;
-  transition: opacity 0.18s ease, transform 0.18s ease;
 }
 
-.routes-gtfs-map-info:hover .routes-gtfs-map-info__tooltip,
-.routes-gtfs-map-info:focus-within .routes-gtfs-map-info__tooltip {
-  opacity: 1;
-  transform: translateY(0);
-  pointer-events: auto;
-}
-
-.routes-gtfs-map-info__tooltip p {
-  margin: 0;
-}
-
-.routes-gtfs-map-info__legend-title {
-  margin-top: var(--space-2) !important;
+p.routes-gtfs-map-info__legend-title {
+  margin-top: var(--space-2);
   font-weight: var(--font-semibold);
   color: var(--color-primary);
 }
@@ -428,13 +323,10 @@
 }
 
 .routes-filters-display #activeFilters {
+  gap: 0;
   padding: 0;
   border-top: none;
   background: transparent;
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0;
 }
 
 .routes-filters-display .header-summary__mobile-bar {
@@ -556,12 +448,17 @@
   display: none;
 }
 
-.route-meta__summary::after {
+/* The chevron that ends a row which opens. */
+.route-meta__summary::after,
+.route-card__panel summary::after {
   content: '\f078';
   font-family: 'Font Awesome 5 Free';
   font-weight: 900;
   font-size: 0.7rem;
   color: var(--color-fg-muted);
+}
+
+.route-meta__summary::after {
   margin-left: auto;
   margin-top: 0.15rem;
 }
@@ -619,7 +516,8 @@
   word-break: break-word;
 }
 
-.route-meta__id {
+.route-meta__id,
+.route-meta__detail {
   margin-top: 0.15rem;
   color: var(--color-fg-muted);
   font-size: var(--text-xs);
@@ -639,13 +537,6 @@
 .route-meta__link:hover {
   color: var(--color-primary);
   text-decoration: underline;
-}
-
-.route-meta__detail {
-  margin-top: 0.15rem;
-  color: var(--color-fg-muted);
-  font-size: var(--text-xs);
-  word-break: break-word;
 }
 
 .route-meta__note {
@@ -758,11 +649,6 @@
 }
 
 .route-card__panel summary::after {
-  content: '\f078';
-  font-family: 'Font Awesome 5 Free';
-  font-weight: 900;
-  font-size: 0.7rem;
-  color: var(--color-fg-muted);
   margin-top: 0.2rem;
 }
 
@@ -791,23 +677,6 @@
   display: flex;
   justify-content: flex-end;
   margin-bottom: calc(-1 * var(--space-2));
-}
-
-.route-copy-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: var(--text-xs);
-  color: var(--color-primary);
-  cursor: pointer;
-}
-
-.route-copy-link:hover {
-  text-decoration: underline;
-}
-
-.route-copy-link.is-copied {
-  color: var(--color-success);
 }
 
 .route-card__panel-summary-main {
@@ -1277,10 +1146,6 @@
   .routes-gtfs-map-controls .filter-item .btn {
     padding-left: 0.65rem !important;
     padding-right: 0.65rem !important;
-  }
-
-  .routes-container {
-    padding: 0 0.85rem;
   }
 
   .route-card__header,

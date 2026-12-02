@@ -1,0 +1,32 @@
+/* ==========================================================================
+   LINK BUTTON COMPONENT
+
+   A button that reads as a link: Copy link in map popups, route cards and
+   the map header, and Reset and Clear on the Code quality page.
+   ========================================================================== */
+
+.c-link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.c-link-button:hover:not(:disabled) {
+  color: var(--color-primary-hover);
+  text-decoration: underline;
+}
+
+.c-link-button:disabled {
+  color: var(--color-fg-subtle);
+  cursor: default;
+}
+
+/* Copy link turns green for a moment once copied. */
+.c-link-button.is-copied,
+.c-link-button.is-copied:hover {
+  color: var(--color-success);
+}

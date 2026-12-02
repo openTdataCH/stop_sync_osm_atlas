@@ -11,8 +11,8 @@
 {% block content %}
 {% include "components/export_overlay.html" %}
 
-<div class="stats-page{{ ' stats-page--export' if active_view == 'reports' }}">
-  <div class="stats-container">
+<div class="c-page stats-page{{ ' stats-page--export' if active_view == 'reports' }}">
+  <div class="c-page__container">
 
     {% include "components/data_page_tabs.html" %}
 
@@ -21,7 +21,7 @@
       <div class="stats-page-header__row mt-3">
         <div class="d-flex align-items-center gap-4">
           {% if stats and not is_pdf %}
-            <button id="downloadStatsSummaryBtn" type="button" class="stats-page-action">
+            <button id="downloadStatsSummaryBtn" type="button" class="c-page-action">
               <i class="fas fa-file-pdf" aria-hidden="true"></i>Download PDF
             </button>
           {% endif %}

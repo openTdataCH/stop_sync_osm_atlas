@@ -1,6 +1,8 @@
 /* ==========================================================================
    C-HEADER COMPONENT
-   Page header component styles.
+   The summary panel over the map pages: the counts, the active filters
+   (their chips are in c-chip.css), Clear all and the copy-link button
+   (stats_overlay in templates/components/_components.html).
    ========================================================================== */
 
 /* -------------------------------------------------------------------------
@@ -151,24 +153,6 @@
 .header-summary__filters-main {
   flex: 1;
   min-width: 0;
-}
-
-.header-summary__copy-link {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-size: var(--text-xs);
-  color: var(--color-primary);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.header-summary__copy-link:hover {
-  color: var(--color-primary-hover);
-}
-
-.header-summary__copy-link.is-copied {
-  color: var(--color-success);
 }
 
 .header-summary__filters-panel {

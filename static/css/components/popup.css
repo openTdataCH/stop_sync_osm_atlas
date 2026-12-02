@@ -332,12 +332,7 @@
   --bubble-fg: var(--color-danger);
 }
 
-.osm-match.unmatched {
-  --bubble-bg: var(--color-secondary-subtle);
-  --bubble-border: var(--color-secondary-border);
-  --bubble-fg: var(--color-secondary);
-}
-
+.osm-match.unmatched,
 .gtfs-match.unmatched {
   --bubble-bg: var(--color-secondary-subtle);
   --bubble-border: var(--color-secondary-border);
@@ -481,8 +476,10 @@
 
 /* -------------------------------------------------------------------------
    Popup Buttons
+   Link buttons keep their own look. :where() leaves them out without adding
+   weight, so the button classes below still override this rule.
    ------------------------------------------------------------------------- */
-.leaflet-popup-content button {
+.leaflet-popup-content button:where(:not(.c-link-button)) {
   margin-top: var(--space-1);
   margin-right: var(--space-1);
   padding: 3px var(--space-2);
@@ -495,7 +492,7 @@
   transition: all var(--transition-base);
 }
 
-.leaflet-popup-content button:hover {
+.leaflet-popup-content button:where(:not(.c-link-button)):hover {
   background: var(--color-bg-muted);
   border-color: var(--color-fg-subtle);
   color: var(--color-fg);
@@ -577,18 +574,6 @@
   text-decoration: underline;
 }
 
-/* Styled like the iD link beside it, overriding the generic popup button. */
-.leaflet-popup-content .popup-copy-link,
-.leaflet-popup-content .popup-copy-link:hover {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: var(--text-xs);
-  color: var(--color-primary);
-  cursor: pointer;
-}
-
 .leaflet-popup-content .osm-editor-link + .popup-copy-link,
 .leaflet-popup-content .osm-editor-link + .popup-main-map-link {
   margin-left: var(--space-3);
@@ -604,15 +589,6 @@
 
 .popup-main-map-link:hover {
   text-decoration: underline;
-}
-
-.leaflet-popup-content .popup-copy-link:hover {
-  text-decoration: underline;
-}
-
-.leaflet-popup-content .popup-copy-link.is-copied,
-.leaflet-popup-content .popup-copy-link.is-copied:hover {
-  color: var(--color-success);
 }
 
 /* -------------------------------------------------------------------------
