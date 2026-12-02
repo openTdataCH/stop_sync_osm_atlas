@@ -195,12 +195,17 @@ describe('analytics pipeline timeline', () => {
     expect(details.tagName).toBe('SECTION');
     expect(details.classList.contains('is-active')).toBe(true);
     expect(details.querySelectorAll('[data-progress-stage]')).toHaveLength(2);
-    expect(
-      details.querySelector('[data-progress-stage="osm.download"] .pipeline-substage__status')!
-        .textContent,
-    ).toBe('Complete · 4s');
+    const downloadStatus = details.querySelector('[data-progress-stage="osm.download"] .pipeline-substage__status')!;
+    expect(downloadStatus.textContent).toBe('4s');
+    expect(downloadStatus.getAttribute('aria-label')).toBe('Complete, 4s');
+    const runningStatus = details.querySelector('[data-progress-stage="osm.future_parser"] .pipeline-substage__status')!;
+    expect(runningStatus.textContent).toBe('3s');
+    expect(runningStatus.getAttribute('aria-label')).toBe('Running, 3s');
     expect(details.textContent).toContain('A future parser stage');
-    expect(details.querySelector('.pipeline-stage-detail__count')!.textContent).toBe('Running');
+    expect(details.querySelector('.pipeline-stage-detail__count')!.textContent).toBe('1/2');
+    expect(details.querySelector('.pipeline-stage-detail__count')!.getAttribute('aria-label')).toBe(
+      'Running · 1 of 2 finished',
+    );
   });
 
   test('orders late phases and children while retaining focused nodes across polling', () => {
@@ -369,9 +374,12 @@ describe('analytics pipeline timeline', () => {
     const details = document.querySelector('[data-progress-phase="matching_inputs"]')!;
     expect(details.classList.contains('is-complete')).toBe(true);
     expect(details.querySelectorAll('.pipeline-substage.is-complete')).toHaveLength(2);
-    expect(details.querySelector('.pipeline-stage-detail__count')!.textContent).toBe('2/2 finished');
-    expect(details.querySelector('.pipeline-substage__status-label')!.textContent).toBe('Complete');
-    expect(details.querySelector('.pipeline-substage__status-meta')!.textContent).toBe(' · 1m 46s');
+    expect(details.querySelector('.pipeline-stage-detail__count')!.textContent).toBe('2/2');
+    expect(details.querySelector('.pipeline-substage__status-label')!.textContent).toBe('');
+    expect(details.querySelector('.pipeline-substage__status-meta')!.textContent).toBe('1m 46s');
+    expect(details.querySelector('.pipeline-substage__status')!.getAttribute('aria-label')).toBe(
+      'Complete, 1m 46s',
+    );
   });
 
   test('lists not-yet-started substages as waiting', () => {
@@ -413,11 +421,22 @@ describe('analytics pipeline timeline', () => {
 
     const group = document.querySelector('[data-progress-phase="route_matching"]')!;
     expect(group.tagName).toBe('SECTION');
+    expect(group.classList.contains('is-waiting')).toBe(true);
     expect(group.querySelectorAll('.pipeline-substage.is-waiting')).toHaveLength(2);
     expect(
       Array.from(group.querySelectorAll('.pipeline-substage__status')).map((n) => n.textContent),
+    ).toEqual(['', '']);
+    expect(
+      Array.from(group.querySelectorAll('.pipeline-substage__status')).every((n) =>
+        n.classList.contains('is-empty'),
+      ),
+    ).toBe(true);
+    expect(
+      Array.from(group.querySelectorAll('.pipeline-substage__status')).map((n) =>
+        n.getAttribute('aria-label'),
+      ),
     ).toEqual(['Waiting', 'Waiting']);
-    expect(group.querySelector('.pipeline-stage-detail__count')!.textContent).toBe('0/2 finished');
+    expect(group.querySelector('.pipeline-stage-detail__count')!.textContent).toBe('0/2');
   });
 
   test('uses a three-arrow reuse symbol instead of a relaunch arrow', () => {
@@ -774,10 +793,13 @@ describe('analytics pipeline timeline', () => {
     ).toEqual([...preparation, ...loading]);
     expect(
       document.querySelector('[data-progress-phase="source_files"] .pipeline-stage-detail__count')!.textContent,
-    ).toBe('5/5 finished');
+    ).toBe('5/5');
     expect(
       document.querySelector('[data-progress-phase="matching_inputs"] .pipeline-stage-detail__count')!.textContent,
-    ).toBe('Running');
+    ).toBe('1/3');
+    expect(
+      document.querySelector('[data-progress-phase="matching_inputs"]')!.classList.contains('is-active'),
+    ).toBe(true);
 
     const retained = timeline.querySelector('[data-pipeline-stage="matching_inputs"]');
     render('new-run', plan, states);
@@ -788,7 +810,7 @@ describe('analytics pipeline timeline', () => {
     render('new-run', plan, states);
     expect(
       document.querySelector('[data-progress-phase="matching_inputs"] .pipeline-stage-detail__count')!.textContent,
-    ).toBe('3/3 finished');
+    ).toBe('3/3');
   });
 
   test('hovering a stage detail card highlights its timeline segment', () => {

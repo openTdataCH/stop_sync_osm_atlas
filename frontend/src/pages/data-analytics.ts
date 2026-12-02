@@ -90,31 +90,48 @@ function setStageWeight(
   stageElement.style.flexGrow = weight.toFixed(3);
 }
 
-function progressStateParts(state: PipelineStageState): { label: string; details: string[] } {
+function progressStateParts(state: PipelineStageState): {
+  label: string;
+  details: string[];
+  ariaLabel: string;
+} {
   const status = state.status || 'waiting';
-  const label = STATUS_LABELS[status] ?? 'Waiting';
+  const statusWord = STATUS_LABELS[status] ?? 'Waiting';
   const details: string[] = [];
   let seconds: number | null = null;
-  if (status === 'running') seconds = elapsedSeconds(state.started_at);
+  if (status === 'running' && state.started_at) seconds = elapsedSeconds(state.started_at);
   else if (typeof state.duration_seconds === 'number') seconds = state.duration_seconds;
 
-  if (seconds !== null && status !== 'reused' && status !== 'skipped') {
+  if (seconds !== null && status !== 'reused' && status !== 'skipped' && status !== 'waiting') {
     details.push(formatDuration(seconds));
   }
   if (typeof state.processed === 'number' && typeof state.total === 'number' && state.total > 0) {
     details.push(`${state.processed}/${state.total}`);
   }
-  return { label, details };
+
+  let label = '';
+  if (status === 'reused' || status === 'skipped' || status === 'failed') {
+    label = statusWord;
+  } else if (status === 'running' && details.length === 0) {
+    label = statusWord;
+  }
+
+  const ariaLabel = details.length ? `${statusWord}, ${details.join(', ')}` : statusWord;
+  return { label, details, ariaLabel };
 }
 
-function renderProgressState(el: Element | null, state: PipelineStageState): void {
-  if (!el) return;
+function renderProgressState(el: Element | null, state: PipelineStageState): string {
   const parts = progressStateParts(state);
+  if (!el) return parts.ariaLabel;
+  const metaText = parts.details.length
+    ? `${parts.label ? ' · ' : ''}${parts.details.join(' · ')}`
+    : '';
+  const hasVisibleText = Boolean(parts.label || metaText);
   setTextIfChanged(el.querySelector('.pipeline-substage__status-label'), parts.label);
-  setTextIfChanged(
-    el.querySelector('.pipeline-substage__status-meta'),
-    parts.details.length ? ` · ${parts.details.join(' · ')}` : '',
-  );
+  setTextIfChanged(el.querySelector('.pipeline-substage__status-meta'), metaText);
+  el.classList.toggle('is-empty', !hasVisibleText);
+  el.setAttribute('aria-label', parts.ariaLabel);
+  return parts.ariaLabel;
 }
 
 function ensureStageGroup(container: HTMLElement, phase: PipelineStageSpec): HTMLElement {
@@ -457,7 +474,8 @@ export function initDataAnalytics(): DataAnalyticsHandle {
         item.className = `pipeline-substage is-${statusName}`;
         item.setAttribute('title', state.error || state.reason || spec.description || spec.label);
         setTextIfChanged(item.querySelector('.pipeline-substage__label'), spec.label);
-        renderProgressState(item.querySelector('.pipeline-substage__status'), state);
+        const statusSummary = renderProgressState(item.querySelector('.pipeline-substage__status'), state);
+        item.setAttribute('aria-label', `${spec.label}: ${statusSummary}`);
         const markerText =
           statusName === 'complete'
             ? '✓'
@@ -481,19 +499,35 @@ export function initDataAnalytics(): DataAnalyticsHandle {
         if (!id || !childIds.has(id)) item.remove();
       });
 
-      setTextIfChanged(
-        summaryCount,
-        failed ? 'Needs attention' : live ? 'Running' : `${finished}/${children.length} finished`,
-      );
+      const waiting = !live && !failed && finished === 0;
+      const complete = !live && !failed && finished === children.length;
+      const countText = failed ? 'Failed' : `${finished}/${children.length}`;
+      const countDescription = failed
+        ? 'Needs attention'
+        : live
+          ? `Running · ${finished} of ${children.length} finished`
+          : waiting
+            ? `Waiting · 0 of ${children.length} finished`
+            : `${finished} of ${children.length} finished`;
+      setTextIfChanged(summaryCount, countText);
+      if (summaryCount) {
+        summaryCount.setAttribute('title', countDescription);
+        summaryCount.setAttribute('aria-label', countDescription);
+      }
       group.classList.toggle('is-active', live);
       group.classList.toggle('is-failed', failed);
-      group.classList.toggle('is-complete', !live && !failed && finished === children.length);
+      group.classList.toggle('is-complete', complete);
+      group.classList.toggle('is-waiting', waiting);
     }
 
     Array.from(container.querySelectorAll('[data-progress-phase]')).forEach((group) => {
       const id = group.getAttribute('data-progress-phase');
       if (!id || !visiblePhases.has(id)) group.remove();
     });
+    container.style.setProperty(
+      '--pipeline-stage-count',
+      String(Math.max(1, Math.min(visiblePhases.size, 8))),
+    );
     container.hidden = visiblePhases.size === 0;
     syncStageHighlight();
   };
@@ -645,9 +679,11 @@ export function initDataAnalytics(): DataAnalyticsHandle {
       const timestamp = stageElement.querySelector<HTMLElement>('[data-stage-time]');
       const stateIcon = stageElement.querySelector<HTMLElement>('[data-stage-state]');
 
+      const waitingStage = !complete && !active && !stageFailed;
       stageElement.classList.toggle('is-complete', complete);
       stageElement.classList.toggle('is-active', active);
       stageElement.classList.toggle('is-failed', stageFailed);
+      stageElement.classList.toggle('is-waiting', waitingStage);
       if (fill) fill.style.width = `${(progress * 100).toFixed(1)}%`;
       setStageWeight(stageElement, stageSeconds, useTemplateWeight);
       if (stateIcon) {
