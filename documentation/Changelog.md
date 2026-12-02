@@ -7,23 +7,31 @@ Changes to the [result bundle contract](../engine/documentation/Result%20bundle%
 ---
 
 
+## Version 0.8.0
+
+- **TypeScript frontend and ES module bundles** — Migrated all browser code and 44 Jest suites from `static/js/` to strict TypeScript in `frontend/src/`, bundled with esbuild and served as ES modules. Added a single-source API schema contract (`quality/api_schemas/`) verified by Flask contract tests, upgraded the Code Map scanner to the TypeScript TypeChecker, and added release bundling in CI and `scripts/install_server.sh`.
+- **Playwright E2E and importer property tests** — Added a Playwright end-to-end smoke and layout-invariant test suite (`tests/e2e/`) running in CI and counted on `/quality`, plus Hypothesis property tests covering all eight bundle importer classification cases. See [A4.2](4.2%20JavaScript%20tests.md).
+- **Quality dashboard fallback** — `/quality` displays the last downloaded quality results while CI has not yet published results for the running commit. See [A4.3](4.3%20Code%20quality.md).
+- **UI and accessibility updates** — Pipeline stage detail cards on `/data` highlight their matching timeline segment on hover and include ARIA labels; improved `/quality` status badge tooltips and added the ATLAS icon to header summary stats. See [A3.5](3.5%20Pipeline%20progress.md).
+- **Switched to [Engine 0.3.0](../engine/documentation/Changelog.md#version-030)**
+
 ## Version 0.7.0
 
 - **Trusted reverse proxy (`TRUSTED_PROXY_COUNT`)** — Setting `TRUSTED_PROXY_COUNT` (0–10, default `0`) wraps the application in Werkzeug's `ProxyFix` (`x_for` and `x_proto`), so rate limits count visitors by client IP rather than the reverse proxy's address. See [A3.2](3.2%20Security%20and%20rate%20limits.md).
 - **Explicit `ENGINE_DIR` lookup** — `engine_dir()` uses `ENGINE_DIR` when set and otherwise defaults to `engine/` inside the application, without guessing sibling folders. Startup logs a warning when engine documentation is missing. See [A2.8](2.8%20Documentation%20portal.md) and [A3](3.%20Application%20architecture%20%26%20deployment.md#settings).
 - **HTML escaping hardening** — `SharedUtils.escapeHtml` escapes quotes (`"` and `'`) directly alongside `&`, `<` and `>`, removing redundant per-attribute replacements.
 - **UI fixes and layout updates** — `/quality` guide, panels and blind-spot notes, `/operators` mobile tooltip, `/data` section navigation bar on WebKit/Safari, and navbar next-update tooltip wording.
-- **Switched to Engine 0.2.0**
+- **Switched to [Engine 0.2.0](../engine/documentation/Changelog.md#version-020)**
 
 ## Version 0.6.1
 
 - **Runs started by a systemd timer** — Without the scheduler service, the next run takes over the lease of a crashed one, and the navbar shows the overdue warning and the next run time from `PIPELINE_SCHEDULE_INTERVAL_HOURS`. See [A3.3](3.3%20Background%20scheduler.md#schedule).
 - **`install_server.sh`** installs the engine once: pip already reinstalls a local folder every time.
-- **Switched to Engine 0.1.1**
+- **Switched to [Engine 0.1.1](../engine/documentation/Changelog.md#version-011)**
 
 ## Version 0.6.0
 
-The matching code moves to its own package, the [matching engine](../engine/documentation/Changelog.md), first released as 0.1.0. The application no longer matches: it imports the engine's result bundles and presents them.
+The matching code moves to its own package, the [matching engine](../engine/documentation/Changelog.md), first released as [0.1.0](../engine/documentation/Changelog.md#version-010). The application no longer matches: it imports the engine's result bundles and presents them.
 
 ### Architecture
 
