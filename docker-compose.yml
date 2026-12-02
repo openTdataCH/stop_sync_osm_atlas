@@ -103,6 +103,34 @@ services:
     mem_limit: 2g # Web app stays lighter, pipeline runs in scheduler service
     # mem_reservation: 1g # Optional: guarantee 1g
 
+  # Development only (`make dev`): rebuilds static/js/ from frontend/src/ on every save, and the app serves it from
+  # the mounted checkout. Its own node_modules volume keeps Linux packages apart from the host's.
+  frontend:
+    image: node:22-bookworm-slim
+    container_name: stop_sync_osm_atlas_frontend
+    profiles: ["dev"]
+    restart: unless-stopped
+    working_dir: /app
+    environment:
+      APP_UID: ${APP_UID:-1000}
+      APP_GID: ${APP_GID:-1000}
+    # Installs only when package-lock.json changed, then watches as the host user so the bundles stay the host's files.
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        lock=$$(sha256sum package-lock.json)
+        if [ "$$(cat node_modules/.installed-lock 2>/dev/null)" != "$$lock" ]; then
+          npm ci --no-audit --no-fund
+          echo "$$lock" > node_modules/.installed-lock
+        fi
+        exec setpriv --reuid="$$APP_UID" --regid="$$APP_GID" --clear-groups node scripts/build_frontend.mjs --watch
+    volumes:
+      - .:/app
+      - frontend_node_modules:/app/node_modules
+    mem_limit: 1g
+
   scheduler:
     image: stop_sync_osm_atlas-scheduler
     build:
@@ -125,3 +153,4 @@ services:
 
 volumes:
   postgres_data: # Persists Postgres data
+  frontend_node_modules: # The frontend watcher's Linux packages
