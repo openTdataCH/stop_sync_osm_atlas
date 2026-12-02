@@ -96,6 +96,17 @@ def owners_of(path, modules):
     return [mid for mid, length in fixed.items() if length is not None and length == longest]
 
 
+def catalog_path(root, repo='app'):
+    json_path = root / 'quality/modules.json'
+    if json_path.is_file():
+        return json_path
+    if repo == 'engine':
+        yml_path = root / 'quality/modules.yml'
+        if yml_path.is_file():
+            return yml_path
+    return json_path
+
+
 def load_catalogs(engine_root=None):
     roots = {'app': ROOT}
     if engine_root:
@@ -103,9 +114,10 @@ def load_catalogs(engine_root=None):
     exclusions = read_json(ROOT / 'quality/exclusions.json')['source']
     catalogs, ownership = {}, {}
     for repo, root in roots.items():
-        catalog = read_json(root / 'quality/modules.yml')
+        path = catalog_path(root, repo)
+        catalog = read_json(path)
         if catalog is None:
-            raise ValueError(f'Missing {repo} catalog: {root}/quality/modules.yml')
+            raise ValueError(f'Missing {repo} catalog: {path}')
         if repo == 'engine' and isinstance(catalog.get('modules'), list):
             catalog = {
                 **catalog,
@@ -179,6 +191,24 @@ def module_items(catalogs):
     return [(repo, module) for repo, catalog in catalogs.items() for module in catalog['modules']]
 
 
+def undeclared_dependencies(roots, catalogs, ownership):
+    """Static cross-module code references not declared in quality/modules.json."""
+    code = build_map(roots, catalogs, ownership)
+    owners = {item['id']: item['module'] for item in code['files']}
+    declared = {module['id']: set(module.get('dependencies', [])) for _, module in module_items(catalogs)}
+    found = {}
+    for link in code['links']:
+        if link['kind'] == 'links':
+            continue
+        source, target = owners.get(link['source']), owners.get(link['target'])
+        if source and target and source != target and target not in declared.get(source, ()):
+            found.setdefault((source, target), []).append(f"{link['source']} -> {link['target']} ({link['kind']})")
+    return [
+        {'source': source, 'target': target, 'examples': sorted(examples)[:5]}
+        for (source, target), examples in sorted(found.items())
+    ]
+
+
 def check(roots, catalogs, ownership):
     items = module_items(catalogs)
     ids = [module['id'] for _, module in items]
@@ -203,6 +233,9 @@ def check(roots, catalogs, ownership):
     violations = architecture(roots, ownership)
     if violations:
         raise ValueError('Forbidden dependencies: ' + json.dumps(violations))
+    undeclared = undeclared_dependencies(roots, catalogs, ownership)
+    if undeclared:
+        raise ValueError('Undeclared module dependencies (declare in quality/modules.json or remove the reference): ' + json.dumps(undeclared))
     return f'{len(ids)} modules, {len(ownership)} source files; ownership, references and architecture pass'
 
 

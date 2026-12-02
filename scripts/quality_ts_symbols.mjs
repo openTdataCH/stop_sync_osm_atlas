@@ -633,6 +633,7 @@ for (const [inputPath, state] of fileState.entries()) {
         // Record URL-like string expressions starting with `/` (once at top of concatenation).
         if (
             isStringPart(node) &&
+            !isInTypePosition(node) &&
             !(
                 node.parent &&
                 ts.isBinaryExpression(node.parent) &&

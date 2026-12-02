@@ -1210,7 +1210,7 @@ export function moduleLinkHtml(context: QualityContext, link: ModuleLink): strin
       ? 'The catalog declares this dependency, but no code reference was found. It may go through the database or a URL built at runtime, which the map does not see, or the declaration is out of date.'
       : link.declared
         ? 'The catalog declares this dependency.'
-        : '<strong class="quality-warn-text">The catalog does not declare this dependency.</strong> Either declare it in <code>quality/modules.yml</code> or remove the reference.';
+        : '<strong class="quality-warn-text">The catalog does not declare this dependency.</strong> Either declare it in <code>quality/modules.json</code> or remove the reference.';
   return (
     detailChrome(context.state, 'Module dependency') +
     `<h2 class="quality-panel__title">${moduleButton(link.source)} → ${moduleButton(link.target)}</h2>` +

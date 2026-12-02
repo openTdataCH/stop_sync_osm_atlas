@@ -48,7 +48,7 @@ def test_source_ownership_rejects_missing_or_duplicate_owner(tmp_path, monkeypat
     (tmp_path / 'src/a.py').write_text('answer = 42\n')
     (tmp_path / 'quality/exclusions.json').write_text('{"source": []}')
     catalog = {'source_roots': ['src'], 'modules': []}
-    path = tmp_path / 'quality/modules.yml'
+    path = tmp_path / 'quality/modules.json'
     path.write_text(json.dumps(catalog))
     monkeypatch.setattr(quality, 'ROOT', tmp_path)
     monkeypatch.setattr(quality, 'schema_validate', lambda *args: None)
@@ -71,17 +71,48 @@ def test_catalog_schema_rejects_retired_fields_in_app_but_ignores_them_in_engine
     base_module = {'id': 'app.core', 'title': 'Core', 'responsibility': 'Core logic.', 'paths': {'source': ['src/**'], 'tests': []}}
     legacy_module = {**base_module, 'id': 'engine.core', 'criticality': 'high', 'owner': 'Team', 'reviewed': '2026-10-01',
                      'invariants': ['Rule'], 'docs': {'explanation': ['README.md']}, 'entrypoints': ['a:x']}
-    (app_root / 'quality/modules.yml').write_text(json.dumps({'schema_version': 1, 'repository': 'app', 'source_roots': ['src'], 'modules': [base_module]}))
+    (app_root / 'quality/modules.json').write_text(json.dumps({'schema_version': 1, 'repository': 'app', 'source_roots': ['src'], 'modules': [base_module]}))
     (engine_root / 'quality/modules.yml').write_text(json.dumps({'schema_version': 1, 'repository': 'engine', 'source_roots': ['src'], 'modules': [legacy_module]}))
     monkeypatch.setattr(quality, 'ROOT', app_root)
     _, catalogs, _ = quality.load_catalogs(engine_root)
     assert set(catalogs['engine']['modules'][0]) == {'id', 'title', 'responsibility', 'paths'}
-    (app_root / 'quality/modules.yml').write_text(json.dumps({
+    (app_root / 'quality/modules.json').write_text(json.dumps({
         'schema_version': 1, 'repository': 'app', 'source_roots': ['src'],
         'modules': [{**base_module, 'criticality': 'high'}],
     }))
     with pytest.raises(ValueError, match='Additional properties are not allowed'):
         quality.load_catalogs(engine_root)
+
+
+def test_check_enforces_declared_module_dependencies_and_ignores_ts_type_urls(tmp_path, monkeypatch):
+    monkeypatch.setattr(quality, 'ROOT', tmp_path)
+    sources = {
+        'backend/__init__.py': '',
+        'backend/a.py': 'from backend.b import helper\n\ndef run():\n    return helper()\n',
+        'backend/b.py': 'def helper():\n    return 1\n',
+        'backend/docs.py': "from flask import Blueprint\ndocs_bp = Blueprint('docs', __name__)\n@docs_bp.get('/api/docs')\ndef docs_api():\n    return ''\n",
+        'frontend/src/types.ts': "export interface Endpoints {\n    '/api/docs': string;\n}\n",
+    }
+    for name, text in sources.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    ownership = {
+        ('app', 'backend/__init__.py'): 'app.b',
+        ('app', 'backend/a.py'): 'app.a',
+        ('app', 'backend/b.py'): 'app.b',
+        ('app', 'backend/docs.py'): 'app.docs',
+        ('app', 'frontend/src/types.ts'): 'app.b',
+    }
+    def make_catalogs(a_deps):
+        return {'app': {'modules': [
+            dict(id='app.a', title='A', responsibility='A', dependencies=a_deps, paths={'source': [], 'tests': []}),
+            dict(id='app.b', title='B', responsibility='B', dependencies=[], paths={'source': [], 'tests': []}),
+            dict(id='app.docs', title='Docs', responsibility='Docs', dependencies=[], paths={'source': [], 'tests': []}),
+        ], 'contracts': []}}
+    with pytest.raises(ValueError, match=r'Undeclared module dependencies.*"source": "app\.a", "target": "app\.b"'):
+        quality.check({'app': tmp_path}, make_catalogs([]), ownership)
+    # Declaring app.a -> app.b passes; type-only URL strings in types.ts do not create a false app.b -> app.docs edge.
+    assert 'pass' in quality.check({'app': tmp_path}, make_catalogs(['app.b']), ownership)
 
 
 def test_the_pattern_with_the_longest_fixed_start_owns_a_file():

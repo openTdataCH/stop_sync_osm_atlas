@@ -7,7 +7,7 @@ This folder holds the inputs of the application's and engine's quality checks. T
 
 | File | Contents |
 |---|---|
-| [modules.yml](modules.yml) | The module catalog: every source file's owner module, with its declared dependencies and tests |
+| [modules.json](modules.json) | The module catalog: every source file's owner module, with its declared dependencies and tests |
 | [modules.schema.json](modules.schema.json), [report.schema.json](report.schema.json) | Structure of the catalog and of the generated report |
 | [exclusions.json](exclusions.json), [baseline.json](baseline.json) | Excluded sources and the accepted duplicated blocks |
 

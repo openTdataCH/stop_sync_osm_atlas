@@ -43,7 +43,7 @@ def test_full_run_discards_old_evidence_and_preserves_failed_gates(tmp_path, mon
 @pytest.fixture
 def supported_checkout(tmp_path, monkeypatch):
     (tmp_path / 'quality').mkdir()
-    (tmp_path / 'quality' / 'modules.yml').write_text('{}')
+    (tmp_path / 'quality' / 'modules.json').write_text('{}')
     (tmp_path / 'node_modules' / '.bin').mkdir(parents=True)
     (tmp_path / 'node_modules' / '.bin' / 'eslint').touch()
     monkeypatch.setattr(run_quality, 'ROOT', tmp_path)
