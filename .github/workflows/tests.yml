@@ -9,6 +9,9 @@ permissions:
 jobs:
   quality:
     name: Required quality
+    # The report counts the browser tests of the E2E job, also when they failed.
+    needs: e2e
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -28,8 +31,17 @@ jobs:
           repository: openTdataCH/osm-public-transport-matcher
           ref: ${{ steps.engine.outputs.ref }}
           path: engine
+      - name: Download the browser test results
+        # Missing when the E2E job stopped before its tests ran; the report then says they have no results.
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: e2e-tests-${{ github.sha }}
+          path: test-results
       - name: Run required checks and generate evidence
         # The image and disposable PostGIS database of a local `make quality`.
+        env:
+          E2E_RESULTS: test-results/e2e-tests.xml
         run: make quality ENGINE_DIR="$GITHUB_WORKSPACE/engine"
       - name: Publish evidence, including failures
         if: always()
@@ -193,6 +205,14 @@ jobs:
           done
           curl -sf http://127.0.0.1:5001/ > /dev/null
           npm run test:e2e:all
+      - name: Keep the test results for the quality report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-tests-${{ github.sha }}
+          path: test-results/e2e-tests.xml
+          if-no-files-found: ignore
+          retention-days: 1
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v7

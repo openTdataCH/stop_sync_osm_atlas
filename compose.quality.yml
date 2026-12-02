@@ -26,6 +26,8 @@ services:
       DATABASE_URI: sqlite://
       TEST_POSTGRES_URI: postgresql+psycopg://test:test@postgres:5432/transport_test
       ENGINE_DIR: /workspace/engine
+      # The Playwright JUnit file, relative to the app checkout; CI sets it.
+      E2E_RESULTS: ${E2E_RESULTS:-}
       GIT_CONFIG_COUNT: '2'
       GIT_CONFIG_KEY_0: safe.directory
       GIT_CONFIG_VALUE_0: /workspace/app

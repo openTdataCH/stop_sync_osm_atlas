@@ -323,14 +323,15 @@ def testcase_file(attributes, root=None):
     return '/'.join(parts) + '.py'
 
 
-def test_results(path, javascript=False, root=None):
+def test_results(path, javascript=False, root=None, directory=None):
+    """One row per test. JUnit of Playwright names the file inside its test ``directory`` as the classname."""
     if not path.exists():
         return []
     if javascript:
         raw = read_json(path)
         return [{'file': row['name'], 'failed': row['status'] != 'passed', 'skipped': sum(a['status'] in {'pending', 'todo', 'disabled'} for a in row['assertionResults']),
                  'count': len(row['assertionResults'])} for row in raw.get('testResults', [])]
-    return [{'file': testcase_file(row.attrib, root),
+    return [{'file': f"{directory}/{row.attrib['classname']}" if directory else testcase_file(row.attrib, root),
              'test_id': f"{row.attrib.get('classname', '')}::{row.attrib['name']}" if row.attrib.get('name') else None,
              'failed': row.find('failure') is not None or row.find('error') is not None,
              'skipped': int(row.find('skipped') is not None), 'count': 1} for row in ET.parse(path).iter('testcase')]
@@ -359,6 +360,8 @@ def report(roots, catalogs, ownership):
     violations = architecture(roots, ownership)
     tests = {repo: test_results(raw_dir / f'{repo}-tests.xml', root=roots[repo]) for repo in roots}
     tests['app'] += test_results(raw_dir / 'javascript-tests.json', True)
+    # The testDir of playwright.config.mjs.
+    tests['app'] += test_results(raw_dir / 'e2e-tests.xml', directory='tests/e2e')
     modules = {}
     for repo, module in module_items(catalogs):
         mid = module['id']

@@ -361,12 +361,16 @@ export function laneSummary(
   return { status, text, detail };
 }
 
-/** A value with its status. Only pass, fail and attention get an icon; missing values are muted text. */
-function statusBadge(status: string, text?: string): string {
+/**
+ * A value with its status. Only pass, fail and attention get an icon; missing values are muted text. The tooltip
+ * names the status and its `detail`, so a table cell, which shows no detail, still says what its icon means.
+ */
+function statusBadge(status: string, text?: string, detail = ''): string {
   const meta = isStatusKey(status) ? STATUS[status] : STATUS.not_measured;
+  const title = meta.tone === 'muted' || detail ? [meta.label, detail].filter(Boolean).join(': ') : '';
   return (
     `<span class="quality-status quality-status--${meta.tone}"` +
-    (meta.tone === 'muted' ? ` title="${escapeHtml(meta.label)}"` : '') +
+    (title ? ` title="${escapeHtml(title)}"` : '') +
     '>' +
     (meta.icon ? `<i class="fas ${meta.icon}" aria-hidden="true"></i>` : '') +
     `<span class="visually-hidden">${escapeHtml(meta.label)}: </span>${escapeHtml(text || meta.label)}</span>`
@@ -1763,7 +1767,7 @@ export function tableHtml(context: QualityContext): string {
           const summary = laneSummary(row, lane);
           const share = lane === 'coverage' ? coverageOf(row.coverage) : null;
           return (
-            `<td>${statusBadge(summary.status, summary.text)}` +
+            `<td>${statusBadge(summary.status, summary.text, summary.detail)}` +
             (share === null
               ? ''
               : `<span class="quality-meter" aria-hidden="true"><span style="width:${share}%"></span></span>`) +

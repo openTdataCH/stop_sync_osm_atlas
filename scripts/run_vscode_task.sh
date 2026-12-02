@@ -13,7 +13,9 @@ cd "$app_root"
 action="${1:?Expected a VS Code task action}"
 
 case "$action" in
-  web-debug) make dev ;;
+  # The app serves static/js/ from this checkout, so the watcher's bundles reach the browser on refresh.
+  # Stopping the task stops the watcher; the containers keep running.
+  web-debug) make dev && npm run watch:ts ;;
   web-gunicorn) FLASK_DEBUG=0 docker compose up --build app ;;
   web-db-upgrade)
     docker compose build migrator app

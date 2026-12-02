@@ -156,6 +156,18 @@ def test_junit_class_failures_belong_to_the_test_module(tmp_path):
     assert row['failed'] is True
 
 
+def test_playwright_junit_names_the_file_inside_its_test_directory(tmp_path):
+    path = tmp_path / 'e2e-tests.xml'
+    # As Playwright writes it: one testsuite per file and browser project, the file in classname.
+    path.write_text('<testsuites><testsuite name="01-smoke.spec.mjs" hostname="chromium-desktop">'
+                    '<testcase name="home loads" classname="01-smoke.spec.mjs"></testcase>'
+                    '<testcase name="map pans" classname="01-smoke.spec.mjs"><failure/></testcase>'
+                    '<testcase name="later" classname="01-smoke.spec.mjs"><skipped/></testcase></testsuite></testsuites>')
+    rows = quality.test_results(path, directory='tests/e2e')
+    assert [row['file'] for row in rows] == ['tests/e2e/01-smoke.spec.mjs'] * 3
+    assert [(row['failed'], row['skipped']) for row in rows] == [(False, 0), (True, 0), (False, 1)]
+
+
 def test_junit_prefers_existing_module_prefix_over_class_name(tmp_path):
     (tmp_path / 'scenarios').mkdir()
     (tmp_path / 'scenarios/contract.py').write_text('')

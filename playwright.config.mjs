@@ -12,7 +12,10 @@ export default defineConfig({
   expect: {
     timeout: 10_000,
   },
-  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  // In CI the JUnit file goes to the quality report, which counts each test file's results for its module.
+  reporter: process.env.CI
+    ? [['list'], ['html', { open: 'never' }], ['junit', { outputFile: 'test-results/e2e-tests.xml' }]]
+    : 'list',
   use: {
     baseURL,
     trace: 'on-first-retry',

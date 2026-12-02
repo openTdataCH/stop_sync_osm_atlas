@@ -1405,6 +1405,10 @@ describe('QualityDashboard', () => {
       expect(document.querySelectorAll('#qualityTable tbody tr')).toHaveLength(2);
       expect(document.querySelectorAll('#qualityTable thead th')).toHaveLength(7);
       expect(document.getElementById('qualityTable')!.textContent).toContain('87.5%');
+      // A table cell shows no detail, so its tooltip says why it needs attention.
+      expect(
+        document.querySelector('#qualityTable [title="Needs attention: 1 new since the reviewed baseline"]'),
+      ).not.toBeNull();
       expect(
         document.querySelector<HTMLElement>('#qualityTable .quality-meter span')!.style.width,
       ).toBe('87.5%');

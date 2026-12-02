@@ -95,6 +95,11 @@ def main() -> int:
     if full and RAW.exists():
         shutil.rmtree(RAW)
     RAW.mkdir(parents=True, exist_ok=True)
+    # The browser suite needs a running site, so CI runs it in its own job and names its JUnit file here.
+    # Without it, the report says the browser test files have no results.
+    e2e_results = os.getenv("E2E_RESULTS")
+    if full and e2e_results and Path(e2e_results).is_file():
+        shutil.copyfile(e2e_results, RAW / "e2e-tests.xml")
     from quality import repository_fingerprint
 
     manifest = {
