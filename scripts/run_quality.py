@@ -45,7 +45,7 @@ def preflight(full: bool, engine: Path, engine_python: str) -> None:
     node_version = tuple(int(part) for part in node.lstrip("v").split("."))
     if node_version[0] != 22 or node_version < (22, 13, 0):
         raise RuntimeError(f"Use Node 22.13+ (found {node}), or run make quality-fast-container / make quality.")
-    if not ((engine / "quality" / "modules.json").is_file() or (engine / "quality" / "modules.yml").is_file()):
+    if not (engine / "quality" / "modules.json").is_file():
         raise RuntimeError(f"Missing quality-enabled engine checkout: {engine}; set ENGINE_DIR.")
     if not (ROOT / "node_modules" / ".bin" / "eslint").exists():
         raise RuntimeError("Run npm ci before native quality checks.")

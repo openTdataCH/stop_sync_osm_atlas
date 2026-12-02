@@ -60,7 +60,7 @@ def test_source_ownership_rejects_missing_or_duplicate_owner(tmp_path, monkeypat
         quality.load_catalogs()
 
 
-def test_catalog_schema_rejects_retired_fields_in_app_but_ignores_them_in_engine(tmp_path, monkeypatch):
+def test_catalog_schema_rejects_retired_fields_in_app_and_engine(tmp_path, monkeypatch):
     app_root, engine_root = tmp_path / 'app', tmp_path / 'engine'
     for root in (app_root, engine_root):
         (root / 'quality').mkdir(parents=True)
@@ -68,22 +68,29 @@ def test_catalog_schema_rejects_retired_fields_in_app_but_ignores_them_in_engine
         (root / 'src/a.py').write_text('x = 1\n')
     (app_root / 'quality/modules.schema.json').write_text((quality.ROOT / 'quality/modules.schema.json').read_text())
     (app_root / 'quality/exclusions.json').write_text('{"source": []}')
-    base_module = {'id': 'app.core', 'title': 'Core', 'responsibility': 'Core logic.', 'paths': {'source': ['src/**'], 'tests': []}}
-    legacy_module = {**base_module, 'id': 'engine.core', 'criticality': 'high', 'owner': 'Team', 'reviewed': '2026-10-01',
-                     'invariants': ['Rule'], 'docs': {'explanation': ['README.md']}, 'entrypoints': ['a:x'],
-                     'contracts': {'produces': ['result-bundle-v1']}}
-    (app_root / 'quality/modules.json').write_text(json.dumps({'schema_version': 1, 'repository': 'app', 'source_roots': ['src'], 'modules': [base_module]}))
-    (engine_root / 'quality/modules.yml').write_text(json.dumps({'schema_version': 1, 'repository': 'engine', 'source_roots': ['src'], 'modules': [legacy_module]}))
+    modules = {
+        'app': {'id': 'app.core', 'title': 'Core', 'responsibility': 'Core logic.', 'paths': {'source': ['src/**'], 'tests': []}},
+        'engine': {'id': 'engine.core', 'title': 'Core', 'responsibility': 'Core logic.', 'paths': {'source': ['src/**'], 'tests': []}},
+    }
+
+    def write(repo, module):
+        root = app_root if repo == 'app' else engine_root
+        (root / 'quality/modules.json').write_text(json.dumps({
+            '$schema': './modules.schema.json', 'schema_version': 1, 'repository': repo,
+            'source_roots': ['src'], 'modules': [module],
+        }))
+
+    for repo, module in modules.items():
+        write(repo, module)
     monkeypatch.setattr(quality, 'ROOT', app_root)
     _, catalogs, _ = quality.load_catalogs(engine_root)
-    assert set(catalogs['engine']['modules'][0]) == {'id', 'title', 'responsibility', 'paths'}
-    for retired in ({'criticality': 'high'}, {'contracts': {'produces': ['web-api-schemas-v1']}}):
-        (app_root / 'quality/modules.json').write_text(json.dumps({
-            'schema_version': 1, 'repository': 'app', 'source_roots': ['src'],
-            'modules': [{**base_module, **retired}],
-        }))
-        with pytest.raises(ValueError, match='Additional properties are not allowed'):
-            quality.load_catalogs(engine_root)
+    assert [catalogs[repo]['modules'][0]['id'] for repo in ('app', 'engine')] == ['app.core', 'engine.core']
+    for repo, module in modules.items():
+        for retired in ({'criticality': 'high'}, {'contracts': {'produces': ['result-bundle-v1']}}):
+            write(repo, {**module, **retired})
+            with pytest.raises(ValueError, match='Additional properties are not allowed'):
+                quality.load_catalogs(engine_root)
+        write(repo, module)
 
 
 def test_check_enforces_declared_module_dependencies_and_ignores_ts_type_urls(tmp_path, monkeypatch):

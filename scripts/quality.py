@@ -20,8 +20,6 @@ sys.path.insert(0, str(ROOT))
 from backend.version import engine_dir  # noqa: E402
 
 CODE_SUFFIXES = {'.py', '.ts', '.js', '.mjs', '.cjs', '.css', '.html', '.sql', '.sh', '.yml', '.yaml', '.json', '.toml'}
-# Retired catalog fields still present in the pinned engine checkout until engine/quality/modules.yml is updated.
-LEGACY_ENGINE_MODULE_FIELDS = {'criticality', 'owner', 'reviewed', 'invariants', 'docs', 'entrypoints', 'contracts'}
 
 
 def read_json(path, default=None):
@@ -96,17 +94,6 @@ def owners_of(path, modules):
     return [mid for mid, length in fixed.items() if length is not None and length == longest]
 
 
-def catalog_path(root, repo='app'):
-    json_path = root / 'quality/modules.json'
-    if json_path.is_file():
-        return json_path
-    if repo == 'engine':
-        yml_path = root / 'quality/modules.yml'
-        if yml_path.is_file():
-            return yml_path
-    return json_path
-
-
 def load_catalogs(engine_root=None):
     roots = {'app': ROOT}
     if engine_root:
@@ -114,19 +101,10 @@ def load_catalogs(engine_root=None):
     exclusions = read_json(ROOT / 'quality/exclusions.json')['source']
     catalogs, ownership = {}, {}
     for repo, root in roots.items():
-        path = catalog_path(root, repo)
+        path = root / 'quality/modules.json'
         catalog = read_json(path)
         if catalog is None:
             raise ValueError(f'Missing {repo} catalog: {path}')
-        if repo == 'engine' and isinstance(catalog.get('modules'), list):
-            catalog = {
-                **catalog,
-                'modules': [
-                    {key: value for key, value in module.items() if key not in LEGACY_ENGINE_MODULE_FIELDS}
-                    if isinstance(module, dict) else module
-                    for module in catalog['modules']
-                ],
-            }
         schema_validate(catalog, ROOT / 'quality/modules.schema.json')
         catalogs[repo] = catalog
         for path in source_files(root, catalog, exclusions):
