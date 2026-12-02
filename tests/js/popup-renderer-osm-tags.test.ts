@@ -67,6 +67,80 @@ describe('OSM popups: disused status, coordinates, escaping, and delegated inter
     expect(html).not.toContain('OSM tags');
   });
 
+  test('the ref:sloid tag is a row of its own, and a pair flags a SLOID that does not name its platform', () => {
+    const single = generatePopupHtml(
+      { ...disused, osm_tags: { ...disused.osm_tags, 'ref:sloid': 'ch:1:sloid:<7>:1' } },
+      'osm',
+    );
+    expect(single).toContain('<td>SLOID:</td><td>ch:1:sloid:&lt;7&gt;:1</td>');
+
+    const pair = (refSloid: string): string =>
+      generatePopupHtml(
+        {
+          id: 1,
+          stop_type: 'matched',
+          is_osm_node: true,
+          osm_node_id: '1001103527',
+          osm_tags: { 'ref:sloid': refSloid },
+          atlas_matches: [{ sloid: 'ch:1:sloid:1:0:1', match_type: 'sloid_identifier' }],
+        },
+        'osm',
+      );
+    const sloidRow = (html: string): string => html.match(/<tr[^>]*><th scope="row">SLOID<\/th>.*?<\/tr>/)?.[0] ?? '';
+
+    expect(sloidRow(pair('ch:1:sloid:1:0:2; ch:1:sloid:1:0:1'))).not.toContain('is-different');
+    expect(sloidRow(pair('ch:1:sloid:1:0:2'))).toContain('is-different');
+    expect(sloidRow(pair('ch:1:sloid:1:0:2'))).toContain('<td>ch:1:sloid:1:0:2</td>');
+  });
+
+  test('the tags table leaves out tags the popup already shows, and counts every tag', () => {
+    const osmTags = {
+      name: 'Bern',
+      network: 'Libero',
+      'ref:sloid': 'ch:1:sloid:1:0:1',
+      shelter: 'yes',
+    };
+    const tagsTable = (html: string): string => html.match(/<table class="popup-osm-tags">.*?<\/table>/)?.[0] ?? '';
+
+    const card = generatePopupHtml(
+      { ...disused, osm_name: 'Bern', osm_network: 'Libero', osm_tags: osmTags },
+      'osm',
+    );
+    expect(card).toContain('OSM tags (4)');
+    expect(tagsTable(card)).toBe('<table class="popup-osm-tags"><tr><td>shelter</td><td>yes</td></tr></table>');
+
+    // A shown value that differs from the tag keeps the tag in the table.
+    const differs = generatePopupHtml({ ...disused, osm_name: 'Bern Bahnhof', osm_tags: osmTags }, 'osm');
+    expect(tagsTable(differs)).toContain('<td>name</td><td>Bern</td>');
+
+    // The pair comparison has no network row, so the table keeps network.
+    const pair = generatePopupHtml(
+      {
+        id: 1,
+        stop_type: 'matched',
+        is_osm_node: true,
+        osm_node_id: '1001103527',
+        osm_name: 'Bern',
+        osm_network: 'Libero',
+        osm_tags: osmTags,
+        atlas_matches: [{ sloid: 'ch:1:sloid:1:0:1', match_type: 'sloid_identifier' }],
+      },
+      'osm',
+    );
+    expect(pair).toContain('Tags (4)');
+    const pairPanel = pair.slice(pair.indexOf('class="popup-details-panel"'));
+    expect(tagsTable(pairPanel.slice(pairPanel.indexOf('aria-label="Tags (4)"')))).toBe(
+      '<table class="popup-osm-tags"><tr><td>network</td><td>Libero</td></tr><tr><td>shelter</td><td>yes</td></tr></table>',
+    );
+
+    const allShown = generatePopupHtml(
+      { ...disused, osm_name: 'Bern', osm_tags: { name: 'Bern' } },
+      'osm',
+    );
+    expect(allShown).toContain('OSM tags (1)');
+    expect(allShown).toContain('Every tag is shown above.');
+  });
+
   test('bindPopupInteractions delegates clicks and keyboard toggles without inline onclick', () => {
     const matchedStop: PopupStopData = {
       id: 1,

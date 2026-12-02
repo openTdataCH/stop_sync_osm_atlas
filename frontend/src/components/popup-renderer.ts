@@ -483,28 +483,63 @@ function buildGtfsBubbleHeader(unmatched: boolean): string {
   return `<h5>${unmatched ? 'Unmatched ' : ''}GTFS Stop</h5>`;
 }
 
+// The ATLAS platform an OSM element names in its ref:sloid tag. Only the
+// single-stop payloads behind a popup carry osm_tags.
+function osmRefSloid(data: { osm_tags?: Record<string, string | number | boolean | null> | null }): string | null {
+  const value = data.osm_tags?.['ref:sloid'];
+  return hasValue(value) ? String(value) : null;
+}
+
+// The tags an OSM card shows as rows of its own, keyed by tag.
+function osmCardShownTags(data: OsmBubbleData): Record<string, unknown> {
+  return {
+    uic_ref: data.osm_uic_ref,
+    'ref:sloid': osmRefSloid(data),
+    name: data.osm_name,
+    uic_name: data.osm_uic_name,
+    local_ref: data.osm_local_ref,
+    network: data.osm_network,
+    operator: data.osm_operator,
+    'operator:wikidata': data.osm_operator_wikidata,
+    'network:wikidata': data.osm_network_wikidata,
+  };
+}
+
+// The tags a pair's comparison shows (see buildCompareRows), keyed by tag.
+function compareShownTags(osm: OsmBubbleData): Record<string, unknown> {
+  return {
+    uic_ref: osm.osm_uic_ref,
+    'ref:sloid': osmRefSloid(osm),
+    name: osm.osm_name,
+    local_ref: osm.osm_local_ref,
+    operator: osm.osm_operator,
+  };
+}
+
+// Every tag of the element, less those the popup already shows with the same
+// value; the count stays the element's total.
 function buildOsmTagsTable(
   tags: Record<string, string | number | boolean | null> | null | undefined,
+  shown: Record<string, unknown> = {},
 ): { count: number; html: string } | null {
   if (!tags || typeof tags !== 'object') return null;
   const keys = Object.keys(tags).sort();
   if (keys.length === 0) return null;
 
+  const textOf = (value: unknown): string => (value == null ? '' : String(value));
   const rows = keys
-    .map((key) => {
-      const value = tags[key];
-      const text = value == null ? '' : String(value);
-      return `<tr><td>${escapeHtml(key)}</td><td>${escapeHtml(text)}</td></tr>`;
-    })
+    .filter((key) => !hasValue(shown[key]) || textOf(shown[key]) !== textOf(tags[key]))
+    .map((key) => `<tr><td>${escapeHtml(key)}</td><td>${escapeHtml(textOf(tags[key]))}</td></tr>`)
     .join('');
 
-  return { count: keys.length, html: `<table class="popup-osm-tags">${rows}</table>` };
+  const html = rows
+    ? `<table class="popup-osm-tags">${rows}</table>`
+    : '<p class="text-muted mb-0">Every tag is shown above.</p>';
+  return { count: keys.length, html };
 }
 
-function buildOsmTagsCollapsible(
-  tags: Record<string, string | number | boolean | null> | null | undefined,
-): CollapsibleResult | null {
-  const table = buildOsmTagsTable(tags);
+function buildOsmTagsCollapsible(data: OsmBubbleData): CollapsibleResult | null {
+  const table = buildOsmTagsTable(data.osm_tags, osmCardShownTags(data));
   return table ? createCollapsible(`OSM tags (${table.count})`, table.html, false) : null;
 }
 
@@ -530,7 +565,7 @@ function buildBubbleCollapsibles(
   }
 
   // Single-stop endpoints send every OSM tag; list payloads do not.
-  const tags = !hideRoutesAndNotes && type === 'osm' ? buildOsmTagsCollapsible(data.osm_tags) : null;
+  const tags = !hideRoutesAndNotes && type === 'osm' ? buildOsmTagsCollapsible(data) : null;
   if (tags) collapsibles.push(tags);
   return collapsibles;
 }
@@ -604,6 +639,7 @@ function buildOsmRows(
     data.isOperatorMismatch && !unmatched
       ? ' <span class="operator-mismatch">(!Operator Mismatch!)</span>'
       : '';
+  const refSloid = osmRefSloid(data);
 
   rows.push([
     'Node ID',
@@ -623,6 +659,7 @@ function buildOsmRows(
       rows.push(['UIC Ref', buildFilterText(data.uic_ref, 'station', options)]);
     }
     if (hasValue(data.osm_uic_ref)) rows.push(['OSM UIC Ref', escapeHtml(data.osm_uic_ref)]);
+    if (refSloid) rows.push(['SLOID', escapeHtml(refSloid)]);
     rows.push(['Name', escapeOrFallback(data.osm_name)]);
     rows.push(['UIC Name', escapeOrFallback(data.osm_uic_name)]);
     rows.push(['Network', escapeOrFallback(data.osm_network)]);
@@ -648,6 +685,7 @@ function buildOsmRows(
         : '';
     rows.push(['OSM UIC Ref', `${escapeHtml(data.osm_uic_ref)}${diffLabel}`]);
   }
+  if (refSloid) rows.push(['SLOID', escapeHtml(refSloid)]);
   rows.push(['Name', escapeOrFallback(data.osm_name)]);
   if (hasValue(data.osm_uic_name)) rows.push(['UIC Name', escapeHtml(data.osm_uic_name)]);
   if (hasValue(data.osm_local_ref)) rows.push(['Local Ref', escapeHtml(data.osm_local_ref)]);
@@ -1167,6 +1205,7 @@ function buildCompareRows(
 ): CompareRow[] {
   const differ = (left: unknown, right: unknown): boolean =>
     hasValue(left) && hasValue(right) && !sameText(left, right);
+  const refSloid = osmRefSloid(osm);
 
   return [
     {
@@ -1179,6 +1218,16 @@ function buildCompareRows(
       atlas: hasValue(atlas.uic_ref) ? buildFilterText(atlas.uic_ref, 'station', options) : null,
       osm: escapeText(osm.osm_uic_ref),
       differs: differ(atlas.uic_ref, osm.osm_uic_ref),
+    },
+    // Shown only when OSM names a SLOID: otherwise the ID row already has it.
+    {
+      label: 'SLOID',
+      atlas: refSloid ? escapeText(atlas.sloid) : null,
+      osm: escapeText(refSloid),
+      differs:
+        hasValue(atlas.sloid) &&
+        refSloid !== null &&
+        !refSloid.split(';').some((value) => value.trim() === atlas.sloid),
     },
     {
       label: 'Name',
@@ -1262,7 +1311,9 @@ function buildPairDetailsHtml(
     });
   }
 
-  const tags = options.hideRoutesAndNotes ? null : buildOsmTagsTable(osm.osm_tags);
+  const tags = options.hideRoutesAndNotes
+    ? null
+    : buildOsmTagsTable(osm.osm_tags, compareShownTags(osm));
   if (tags) {
     details.push({ source: 'osm', label: `Tags (${tags.count})`, html: tags.html });
   }
