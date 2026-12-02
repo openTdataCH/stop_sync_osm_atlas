@@ -1481,6 +1481,42 @@ a.quality-figure:hover .quality-figure__label {
 .quality-status--warn i { color: var(--color-warning-hover); }
 .quality-status--muted { color: var(--color-fg-muted); }
 
+/* A status's reason, shown at once on hover. One line above the value, so a table cell's tooltip stays inside the
+   scrolling table, over the header on the first row. */
+.quality-status[data-tip] {
+  position: relative;
+}
+
+.quality-status[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 5;
+  bottom: calc(100% + 0.3rem);
+  left: 0;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-md);
+  color: var(--color-fg);
+  font-size: var(--text-xs);
+  font-weight: var(--font-normal);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition-fast);
+}
+
+.quality-status[data-tip]:hover::after {
+  opacity: 1;
+}
+
+/* The last columns open to the left, so the tooltip does not widen the table. */
+.quality-table td:nth-last-child(-n + 2) .quality-status[data-tip]::after {
+  right: 0;
+  left: auto;
+}
+
 .quality-criticality {
   display: inline-flex;
   align-items: center;

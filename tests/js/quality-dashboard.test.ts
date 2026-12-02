@@ -1408,8 +1408,10 @@ describe('QualityDashboard', () => {
       expect(document.getElementById('qualityTable')!.textContent).toContain('87.5%');
       // A table cell shows no detail, so its tooltip says why it needs attention.
       expect(
-        document.querySelector('#qualityTable [title="Needs attention: 1 new since the reviewed baseline"]'),
+        document.querySelector('#qualityTable [data-tip="Needs attention: 1 new since the reviewed baseline"]'),
       ).not.toBeNull();
+      // Screen readers get the reason too.
+      expect(document.getElementById('qualityTable')!.textContent).toContain(', 1 new since the reviewed baseline');
       expect(
         document.querySelector<HTMLElement>('#qualityTable .quality-meter span')!.style.width,
       ).toBe('87.5%');

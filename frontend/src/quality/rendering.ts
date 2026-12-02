@@ -363,17 +363,21 @@ export function laneSummary(
 
 /**
  * A value with its status. Only pass, fail and attention get an icon; missing values are muted text. The tooltip
- * names the status and its `detail`, so a table cell, which shows no detail, still says what its icon means.
+ * names the status and its `detail`, so a table cell, which shows no detail, still says what its icon means. It is
+ * drawn by CSS from `data-tip`, at once on hover; a `title` would wait for the browser.
  */
 function statusBadge(status: string, text?: string, detail = ''): string {
   const meta = isStatusKey(status) ? STATUS[status] : STATUS.not_measured;
-  const title = meta.tone === 'muted' || detail ? [meta.label, detail].filter(Boolean).join(': ') : '';
+  const tip = meta.tone === 'muted' || detail ? [meta.label, detail].filter(Boolean).join(': ') : '';
   return (
     `<span class="quality-status quality-status--${meta.tone}"` +
-    (title ? ` title="${escapeHtml(title)}"` : '') +
+    (tip ? ` data-tip="${escapeHtml(tip)}"` : '') +
     '>' +
     (meta.icon ? `<i class="fas ${meta.icon}" aria-hidden="true"></i>` : '') +
-    `<span class="visually-hidden">${escapeHtml(meta.label)}: </span>${escapeHtml(text || meta.label)}</span>`
+    `<span class="visually-hidden">${escapeHtml(meta.label)}: </span>${escapeHtml(text || meta.label)}` +
+    // Screen readers do not read the CSS tooltip.
+    (detail ? `<span class="visually-hidden">, ${escapeHtml(detail)}</span>` : '') +
+    '</span>'
   );
 }
 
