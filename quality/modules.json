@@ -54,15 +54,7 @@
       },
       "dependencies": [
         "app.query-api"
-      ],
-      "contracts": {
-        "consumes": [
-          "result-bundle-v1"
-        ],
-        "database": [
-          "active-snapshot-schema"
-        ]
-      }
+      ]
     },
     {
       "id": "app.pipeline-orchestration",
@@ -85,12 +77,7 @@
       "dependencies": [
         "app.snapshot-publication",
         "app.query-api"
-      ],
-      "contracts": {
-        "consumes": [
-          "engine-progress-v2"
-        ]
-      }
+      ]
     },
     {
       "id": "app.query-api",
@@ -125,12 +112,7 @@
           "tests/test_data_analytics_template.py"
         ]
       },
-      "dependencies": [],
-      "contracts": {
-        "produces": [
-          "web-api-schemas-v1"
-        ]
-      }
+      "dependencies": []
     },
     {
       "id": "app.review-ui",
@@ -165,12 +147,7 @@
       "dependencies": [
         "app.query-api",
         "platform.styles-assets"
-      ],
-      "contracts": {
-        "consumes": [
-          "web-api-schemas-v1"
-        ]
-      }
+      ]
     },
     {
       "id": "app.docs-delivery",
@@ -206,12 +183,7 @@
         "app.query-api",
         "platform.styles-assets",
         "app.review-ui"
-      ],
-      "contracts": {
-        "consumes": [
-          "web-api-schemas-v1"
-        ]
-      }
+      ]
     },
     {
       "id": "platform.schema-deployment",
@@ -257,8 +229,7 @@
         "app.query-api",
         "app.docs-delivery",
         "app.review-ui"
-      ],
-      "contracts": {}
+      ]
     },
     {
       "id": "platform.styles-assets",
@@ -290,8 +261,7 @@
       "dependencies": [
         "app.pipeline-orchestration",
         "app.query-api"
-      ],
-      "contracts": {}
+      ]
     }
   ],
   "contracts": [
@@ -326,23 +296,6 @@
       ],
       "docs": [
         "documentation/3.5 Pipeline progress.md"
-      ]
-    },
-    {
-      "id": "web-api-schemas-v1",
-      "title": "Web JSON API schemas",
-      "producers": [
-        "app.query-api"
-      ],
-      "consumers": [
-        "app.review-ui",
-        "app.docs-delivery"
-      ],
-      "tests": [
-        "tests/test_api_contracts.py"
-      ],
-      "docs": [
-        "documentation/2.10 Public API.md"
       ]
     }
   ]

@@ -70,18 +70,20 @@ def test_catalog_schema_rejects_retired_fields_in_app_but_ignores_them_in_engine
     (app_root / 'quality/exclusions.json').write_text('{"source": []}')
     base_module = {'id': 'app.core', 'title': 'Core', 'responsibility': 'Core logic.', 'paths': {'source': ['src/**'], 'tests': []}}
     legacy_module = {**base_module, 'id': 'engine.core', 'criticality': 'high', 'owner': 'Team', 'reviewed': '2026-10-01',
-                     'invariants': ['Rule'], 'docs': {'explanation': ['README.md']}, 'entrypoints': ['a:x']}
+                     'invariants': ['Rule'], 'docs': {'explanation': ['README.md']}, 'entrypoints': ['a:x'],
+                     'contracts': {'produces': ['result-bundle-v1']}}
     (app_root / 'quality/modules.json').write_text(json.dumps({'schema_version': 1, 'repository': 'app', 'source_roots': ['src'], 'modules': [base_module]}))
     (engine_root / 'quality/modules.yml').write_text(json.dumps({'schema_version': 1, 'repository': 'engine', 'source_roots': ['src'], 'modules': [legacy_module]}))
     monkeypatch.setattr(quality, 'ROOT', app_root)
     _, catalogs, _ = quality.load_catalogs(engine_root)
     assert set(catalogs['engine']['modules'][0]) == {'id', 'title', 'responsibility', 'paths'}
-    (app_root / 'quality/modules.json').write_text(json.dumps({
-        'schema_version': 1, 'repository': 'app', 'source_roots': ['src'],
-        'modules': [{**base_module, 'criticality': 'high'}],
-    }))
-    with pytest.raises(ValueError, match='Additional properties are not allowed'):
-        quality.load_catalogs(engine_root)
+    for retired in ({'criticality': 'high'}, {'contracts': {'produces': ['web-api-schemas-v1']}}):
+        (app_root / 'quality/modules.json').write_text(json.dumps({
+            'schema_version': 1, 'repository': 'app', 'source_roots': ['src'],
+            'modules': [{**base_module, **retired}],
+        }))
+        with pytest.raises(ValueError, match='Additional properties are not allowed'):
+            quality.load_catalogs(engine_root)
 
 
 def test_check_enforces_declared_module_dependencies_and_ignores_ts_type_urls(tmp_path, monkeypatch):

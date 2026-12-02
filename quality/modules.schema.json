@@ -21,8 +21,7 @@
         "id": {"type": "string", "pattern": "^(app|engine|platform)\\.[a-z-]+$"},
         "title": {"type": "string", "minLength": 1}, "responsibility": {"type": "string", "minLength": 1},
         "paths": {"type": "object", "required": ["source", "tests"], "properties": {"source": {"$ref": "#/$defs/strings"}, "tests": {"$ref": "#/$defs/strings"}}, "additionalProperties": false},
-        "dependencies": {"$ref": "#/$defs/strings"},
-        "contracts": {"type": "object", "properties": {"produces": {"$ref": "#/$defs/strings"}, "consumes": {"$ref": "#/$defs/strings"}, "database": {"$ref": "#/$defs/strings"}}, "additionalProperties": false}
+        "dependencies": {"$ref": "#/$defs/strings"}
       }, "additionalProperties": false
     }
   }

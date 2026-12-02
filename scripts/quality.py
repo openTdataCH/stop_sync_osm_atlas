@@ -21,7 +21,7 @@ from backend.version import engine_dir  # noqa: E402
 
 CODE_SUFFIXES = {'.py', '.ts', '.js', '.mjs', '.cjs', '.css', '.html', '.sql', '.sh', '.yml', '.yaml', '.json', '.toml'}
 # Retired catalog fields still present in the pinned engine checkout until engine/quality/modules.yml is updated.
-LEGACY_ENGINE_MODULE_FIELDS = {'criticality', 'owner', 'reviewed', 'invariants', 'docs', 'entrypoints'}
+LEGACY_ENGINE_MODULE_FIELDS = {'criticality', 'owner', 'reviewed', 'invariants', 'docs', 'entrypoints', 'contracts'}
 
 
 def read_json(path, default=None):
