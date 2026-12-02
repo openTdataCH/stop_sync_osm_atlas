@@ -791,6 +791,37 @@ describe('analytics pipeline timeline', () => {
     ).toBe('3/3 finished');
   });
 
+  test('hovering a stage detail card highlights its timeline segment', () => {
+    dispatchStatus({
+      status: 'running',
+      phase: 'stop_matching',
+      stage_plan: [
+        ...stages.map((id, order) => ({ id, parent_id: null, phase: id, label: id, order })),
+        { id: 'stop_matching.distance', parent_id: 'stop_matching', phase: 'stop_matching', label: 'Distance', order: 0 },
+      ],
+      stage_states: { 'stop_matching.distance': { status: 'running' } },
+    });
+
+    const segment = document.querySelector<HTMLElement>('[data-pipeline-stage="stop_matching"]')!;
+    const other = document.querySelector<HTMLElement>('[data-pipeline-stage="bundle"]')!;
+    const detail = document.querySelector<HTMLElement>('[data-progress-phase="stop_matching"]')!;
+    const inner = detail.querySelector<HTMLElement>('[data-progress-stage]')!;
+    const scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
+
+    inner.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    expect(segment.classList.contains('is-highlighted')).toBe(true);
+    expect(other.classList.contains('is-highlighted')).toBe(false);
+    expect(detail.classList.contains('is-highlighted')).toBe(true);
+
+    inner.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+    expect(segment.classList.contains('is-highlighted')).toBe(false);
+    expect(detail.classList.contains('is-highlighted')).toBe(false);
+
+    jest.advanceTimersByTime(500);
+    expect(scrollTo).not.toHaveBeenCalled();
+    scrollTo.mockRestore();
+  });
+
   test('pagehide cancels navigation animation, delayed scrolling, and pipeline timers', () => {
     window.dispatchEvent(new Event('resize'));
     document.querySelector<HTMLAnchorElement>('.stats-section-nav__link[href="#routes"]')!.click();

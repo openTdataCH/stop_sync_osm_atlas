@@ -235,6 +235,7 @@ export function initDataAnalytics(): DataAnalyticsHandle {
   let latestStatus: PipelineStatusResponse | null = null;
   let progressTimer: ReturnType<typeof setInterval> | null = null;
   let hoveredPipelineStage: HTMLElement | null = null;
+  let hoveredPhase: string | null = null;
   let stageRevealTimer: ReturnType<typeof setTimeout> | null = null;
   const cleanups: Array<() => void> = [];
   let destroyed = false;
@@ -263,14 +264,21 @@ export function initDataAnalytics(): DataAnalyticsHandle {
     return stage && stage.closest('#pipelineRunCard') ? stage : null;
   };
 
+  // The phase a pointer or focus target stands for: a timeline segment or a stage detail card.
+  const highlightPhaseFrom = (target: EventTarget | null | undefined): string | null => {
+    const stage = timelineStageFrom(target ?? null);
+    if (stage) return stage.getAttribute('data-pipeline-stage');
+    if (!(target instanceof Element)) return null;
+    const group = target.closest<HTMLElement>('#pipelineStageDetails [data-progress-phase]');
+    return group?.getAttribute('data-progress-phase') ?? null;
+  };
+
   const syncStageHighlight = (focusedTarget?: EventTarget | null): void => {
     const resolvedFocus = focusedTarget === undefined ? document.activeElement : focusedTarget;
-    const hovered = hoveredPipelineStage?.isConnected ? hoveredPipelineStage : null;
-    const stage = hovered || timelineStageFrom(resolvedFocus);
-    const phase = stage?.getAttribute('data-pipeline-stage') ?? null;
+    const phase = hoveredPhase ?? highlightPhaseFrom(resolvedFocus);
 
     document.querySelectorAll<HTMLElement>('#pipelineRunCard [data-pipeline-stage]').forEach((seg) => {
-      seg.classList.toggle('is-highlighted', seg === stage);
+      seg.classList.toggle('is-highlighted', seg.getAttribute('data-pipeline-stage') === phase);
     });
     document.querySelectorAll<HTMLElement>('#pipelineStageDetails [data-progress-phase]').forEach((group) => {
       group.classList.toggle('is-highlighted', group.getAttribute('data-progress-phase') === phase);
@@ -322,12 +330,14 @@ export function initDataAnalytics(): DataAnalyticsHandle {
       const nextStage = timelineStageFrom(event.target);
       if (nextStage !== hoveredPipelineStage) revealStageCard(nextStage);
       hoveredPipelineStage = nextStage;
+      hoveredPhase = highlightPhaseFrom(event.target);
       syncStageHighlight();
     };
     const onMouseOut = (event: MouseEvent): void => {
       const nextStage = timelineStageFrom(event.relatedTarget);
       if (nextStage !== hoveredPipelineStage) revealStageCard(nextStage);
       hoveredPipelineStage = nextStage;
+      hoveredPhase = highlightPhaseFrom(event.relatedTarget);
       syncStageHighlight();
     };
     const onFocusIn = (event: FocusEvent): void => {
