@@ -50,57 +50,33 @@ function codeMap(): CodeMap {
         id: 'app.api',
         repository: 'app',
         title: 'API',
-        criticality: 'high',
         responsibility: 'Serve data.',
-        owner: 'Team',
-        reviewed: '2026-10-01',
-        invariants: ['Validate input.'],
-        entrypoints: [{ entry: 'backend.api:serve', symbol: 'app:backend/api.py:serve@3' }],
         dependencies: [],
         tests: [],
-        docs: {},
       },
       {
         id: 'app.import',
         repository: 'app',
         title: 'Import',
-        criticality: 'critical',
         responsibility: 'Publish data.',
-        owner: 'Team',
-        reviewed: '2026-10-01',
-        invariants: [],
-        entrypoints: [],
         dependencies: ['app.api', 'app.ui'],
         tests: [],
-        docs: {},
       },
       {
         id: 'app.ui',
         repository: 'app',
         title: 'UI',
-        criticality: 'medium',
         responsibility: 'Show data.',
-        owner: 'Team',
-        reviewed: '2026-10-01',
-        invariants: [],
-        entrypoints: [],
         dependencies: [],
         tests: [],
-        docs: {},
       },
       {
         id: 'engine.core',
         repository: 'engine',
         title: 'Core',
-        criticality: 'critical',
         responsibility: 'Match.',
-        owner: 'Team',
-        reviewed: '2026-10-01',
-        invariants: [],
-        entrypoints: [],
         dependencies: [],
         tests: [],
-        docs: {},
       },
     ],
     contracts: [
@@ -245,19 +221,15 @@ function report(): QualityReport {
     ],
     modules: {
       'app.api': {
-        criticality: 'high',
         tests: { status: 'pass', count: 12, skipped: 0, missing_files: [] },
         coverage: { status: 'measured', branches: 87.5, lines: 91 },
         duplication: { status: 'attention', count: 3, new: 1 },
-        docs: { status: 'pass', satisfied: 4, required: 4 },
         architecture: { status: 'pass', violations: [] },
       },
       'app.import': {
-        criticality: 'critical',
         tests: { status: 'fail', count: 1 },
         coverage: { status: 'measured', branches: 12 },
         duplication: { status: 'not_measured' },
-        docs: { status: 'not_measured' },
         architecture: { status: 'not_measured' },
       },
     },
@@ -284,7 +256,6 @@ function largeCodeMap(count: number, size: number): CodeMap {
       id: moduleId,
       repository: 'app',
       title: `M${m}`,
-      criticality: 'medium',
       dependencies: m ? ['app.m0'] : [],
     });
     for (let f = 0; f < 4; f++) {
@@ -477,7 +448,6 @@ describe('QualityDashboard', () => {
       text: '3',
       detail: '1 new since the reviewed baseline',
     });
-    expect(laneSummary(row, 'docs')).toMatchObject({ text: '4/4' });
     expect(laneSummary({}, 'coverage')).toMatchObject({
       status: 'not_measured',
       text: 'Not measured',
@@ -488,7 +458,6 @@ describe('QualityDashboard', () => {
 
   test("colours follow the chosen encoding, and coverage is a file's own", () => {
     const module = codeMap().modules[0]!;
-    expect(nodeColor(module, report(), 'criticality')).toBe('#617db5');
     expect(nodeColor(module, report(), 'coverage')).toBe('#2d529c');
     expect(nodeColor(module, { modules: {} }, 'coverage')).toBe('#e9ecef');
     expect(nodeColor(module, report(), 'repository')).toBe('#174092');
@@ -784,7 +753,6 @@ describe('QualityDashboard', () => {
         ...map.modules[0]!,
         id: `app.${name}`,
         dependencies: names.slice(index + 1).map((other) => `app.${other}`),
-        entrypoints: [],
       }));
       map.files = ['top', 'middle', 'bottom'].map((name) => ({
         id: `app:${name}.py`,
@@ -1039,7 +1007,7 @@ describe('QualityDashboard', () => {
             <section id="qualityMapSection">
               <div class="quality-workspace">
                 <button data-level="modules"></button><button data-level="files"></button><button data-level="symbols"></button>
-                <div id="qualityColorBy"><button data-color-by="module"></button><button data-color-by="criticality"></button><button data-color-by="coverage"></button></div>
+                <div id="qualityColorBy"><button data-color-by="module"></button><button data-color-by="coverage"></button><button data-color-by="repository"></button></div>
                 <button id="qualityPanelToggle" aria-pressed="true"></button>
                 <button id="qualityFullscreen" aria-pressed="false"><i class="fas fa-expand"></i><span class="quality-tool__text">Expand</span></button>
                 <aside id="qualityExplorer">
@@ -1404,7 +1372,7 @@ describe('QualityDashboard', () => {
       expect(spots).toContain('config.url');
       expect(spots).not.toContain('Static reading only.');
       expect(document.querySelectorAll('#qualityTable tbody tr')).toHaveLength(2);
-      expect(document.querySelectorAll('#qualityTable thead th')).toHaveLength(7);
+      expect(document.querySelectorAll('#qualityTable thead th')).toHaveLength(5);
       expect(document.getElementById('qualityTable')!.textContent).toContain('87.5%');
       // A table cell shows no detail, so its tooltip says why it needs attention.
       expect(
@@ -1581,13 +1549,13 @@ describe('QualityDashboard', () => {
       labelsToggle.dispatchEvent(new Event('change'));
       expect(cy.nodes('.dot.unlabelled').length).toBe(4);
 
-      click('[data-color-by="criticality"]');
-      expect(cy.getElementById('app:backend/api.py:serve@3').data('color')).toBe('#617db5');
+      click('[data-color-by="repository"]');
+      expect(cy.getElementById('app:backend/api.py:serve@3').data('color')).toBe('#174092');
       // The colour encoding stays when the level changes.
       click('[data-level="modules"]');
       await nextFrame();
-      expect(cy.getElementById('app.api').data('color')).toBe('#617db5');
-      expect(pressed('[data-color-by="criticality"]')).toBe('true');
+      expect(cy.getElementById('app.api').data('color')).toBe('#174092');
+      expect(pressed('[data-color-by="repository"]')).toBe('true');
     });
 
     test('the module in focus is selected on Modules, lit on Files, drawn alone on Functions, and survives the change of level', async () => {

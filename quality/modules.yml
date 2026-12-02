@@ -38,10 +38,7 @@
     {
       "id": "app.snapshot-publication",
       "title": "Snapshot import and atomic publication",
-      "criticality": "critical",
       "responsibility": "Validate bundles, stage their projection, and atomically publish a complete snapshot while preserving the previous dataset on failure.",
-      "owner": "OSM Atlas maintainers",
-      "reviewed": "2026-09-22",
       "paths": {
         "source": [
           "backend/importing/**"
@@ -54,26 +51,6 @@
           "tests/test_db_connection_options.py"
         ]
       },
-      "docs": {
-        "explanation": [
-          "documentation/1.1 Bundle import and publication.md"
-        ],
-        "reference": [
-          "documentation/1. Database & bundle import.md"
-        ],
-        "operations": [
-          "documentation/1.1 Bundle import and publication.md"
-        ]
-      },
-      "invariants": [
-        "Validate before database writes.",
-        "Publish while holding the publication lock.",
-        "A failed pre-commit import preserves the active snapshot."
-      ],
-      "entrypoints": [
-        "backend.importing.bundle:read_bundle",
-        "backend.importing.publication:publish_snapshot"
-      ],
       "dependencies": [
         "app.query-api"
       ],
@@ -89,10 +66,7 @@
     {
       "id": "app.pipeline-orchestration",
       "title": "Pipeline orchestration and recovery",
-      "criticality": "high",
       "responsibility": "Schedule isolated engine processes and imports, reduce progress events, persist recoverable job state and serve the pipeline status.",
-      "owner": "OSM Atlas maintainers",
-      "reviewed": "2026-11-04",
       "paths": {
         "source": [
           "backend/jobs/**",
@@ -107,25 +81,6 @@
           "tests/test_scheduler_service.py"
         ]
       },
-      "docs": {
-        "explanation": [
-          "documentation/3.3 Background scheduler.md"
-        ],
-        "reference": [
-          "documentation/3.5 Pipeline progress.md"
-        ],
-        "operations": [
-          "documentation/3.3 Background scheduler.md"
-        ]
-      },
-      "invariants": [
-        "Matching runs in the engine process.",
-        "Progress events never substitute for successful process completion.",
-        "Only the lock owner may publish or finish a job."
-      ],
-      "entrypoints": [
-        "backend.jobs.job_runner:run_pipeline"
-      ],
       "dependencies": [
         "app.snapshot-publication",
         "app.query-api"
@@ -139,10 +94,7 @@
     {
       "id": "app.query-api",
       "title": "Queries, APIs and exports",
-      "criticality": "high",
       "responsibility": "Expose validated filters, snapshot queries, serializers, aggregate statistics and report/export services.",
-      "owner": "OSM Atlas maintainers",
-      "reviewed": "2026-12-01",
       "paths": {
         "source": [
           "backend/**",
@@ -172,24 +124,6 @@
           "tests/test_data_analytics_template.py"
         ]
       },
-      "docs": {
-        "explanation": [
-          "documentation/2.2 Filter and search logic.md",
-          "documentation/2.10 Public API.md"
-        ],
-        "reference": [
-          "documentation/3.2 Security and rate limits.md"
-        ]
-      },
-      "invariants": [
-        "Queries use the active published dataset.",
-        "Untrusted filters never become SQL syntax.",
-        "Exports preserve the same filter meaning as APIs.",
-        "JSON API responses validate against quality/api_schemas/*.schema.json."
-      ],
-      "entrypoints": [
-        "backend.services.validators:validate_pagination"
-      ],
       "dependencies": [],
       "contracts": {
         "produces": [
@@ -200,10 +134,7 @@
     {
       "id": "app.review-ui",
       "title": "Review maps and workflows",
-      "criticality": "high",
       "responsibility": "Render stop, problem, route and operator workflows with shared map lifecycle and filter behavior.",
-      "owner": "OSM Atlas maintainers",
-      "reviewed": "2026-12-01",
       "paths": {
         "source": [
           "backend/pages/**",
@@ -230,20 +161,6 @@
           "tests/test_operators_page.py"
         ]
       },
-      "docs": {
-        "explanation": [
-          "documentation/2.1 Map data loading and rendering.md"
-        ],
-        "reference": [
-          "documentation/2.2 Filter and search logic.md"
-        ]
-      },
-      "invariants": [
-        "Stale requests cannot overwrite a newer viewport.",
-        "Map teardown removes listeners and layers.",
-        "Filters retain the API semantics."
-      ],
-      "entrypoints": [],
       "dependencies": [
         "app.query-api",
         "platform.styles-assets"
@@ -257,10 +174,7 @@
     {
       "id": "app.docs-delivery",
       "title": "Documentation delivery and quality evidence",
-      "criticality": "medium",
       "responsibility": "Discover and render the app and engine manuals, diagrams, PDFs, generated quality evidence and the code quality dashboard.",
-      "owner": "OSM Atlas maintainers",
-      "reviewed": "2026-12-01",
       "paths": {
         "source": [
           "documentation/**",
@@ -287,19 +201,6 @@
           "tests/js/docs-portal.test.ts"
         ]
       },
-      "docs": {
-        "explanation": [
-          "documentation/2.8 Documentation portal.md"
-        ],
-        "reference": [
-          "documentation/4.3 Code quality.md"
-        ]
-      },
-      "invariants": [
-        "Missing evidence is never presented as a successful measurement.",
-        "Engine and app documentation retain their ownership."
-      ],
-      "entrypoints": [],
       "dependencies": [
         "app.query-api",
         "platform.styles-assets",
@@ -314,10 +215,7 @@
     {
       "id": "platform.schema-deployment",
       "title": "Schema, deployment and quality gates",
-      "criticality": "critical",
       "responsibility": "Own migrations, application wiring, deployment configuration and the checks protecting the producer/consumer boundary.",
-      "owner": "OSM Atlas maintainers",
-      "reviewed": "2026-12-01",
       "paths": {
         "source": [
           "migrations/**",
@@ -352,24 +250,6 @@
           "tests/test_quality_runner.py"
         ]
       },
-      "docs": {
-        "explanation": [
-          "documentation/3. Application architecture & deployment.md"
-        ],
-        "reference": [
-          "documentation/3.1 Dependencies and builds.md"
-        ],
-        "operations": [
-          "documentation/3.3 Background scheduler.md",
-          "documentation/4.4 Running the quality checks.md"
-        ]
-      },
-      "invariants": [
-        "The app consumes versioned bundles without importing the engine.",
-        "Migrations preserve data and publication safety.",
-        "Quality checks fail visibly when required evidence is absent."
-      ],
-      "entrypoints": [],
       "dependencies": [
         "app.snapshot-publication",
         "app.pipeline-orchestration",
@@ -382,10 +262,7 @@
     {
       "id": "platform.styles-assets",
       "title": "Design system and local assets",
-      "criticality": "medium",
       "responsibility": "Own CSS tokens, shared layouts, vendor provenance and asset lint rules.",
-      "owner": "OSM Atlas maintainers",
-      "reviewed": "2026-12-01",
       "paths": {
         "source": [
           "static/css/**",
@@ -409,19 +286,6 @@
           "tests/js/theme.test.ts"
         ]
       },
-      "docs": {
-        "explanation": [
-          "documentation/2.7 Colours and styles.md"
-        ],
-        "reference": [
-          "documentation/3.4 Frontend asset management.md"
-        ]
-      },
-      "invariants": [
-        "No left accent or colored left border.",
-        "Production templates load local pinned vendor assets."
-      ],
-      "entrypoints": [],
       "dependencies": [
         "app.pipeline-orchestration"
       ],

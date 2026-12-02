@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import ast
 from collections import Counter
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 import fnmatch
 import hashlib
 import json
@@ -20,6 +20,8 @@ sys.path.insert(0, str(ROOT))
 from backend.version import engine_dir  # noqa: E402
 
 CODE_SUFFIXES = {'.py', '.ts', '.js', '.mjs', '.cjs', '.css', '.html', '.sql', '.sh', '.yml', '.yaml', '.json', '.toml'}
+# Retired catalog fields still present in the pinned engine checkout until engine/quality/modules.yml is updated.
+LEGACY_ENGINE_MODULE_FIELDS = {'criticality', 'owner', 'reviewed', 'invariants', 'docs', 'entrypoints'}
 
 
 def read_json(path, default=None):
@@ -104,6 +106,15 @@ def load_catalogs(engine_root=None):
         catalog = read_json(root / 'quality/modules.yml')
         if catalog is None:
             raise ValueError(f'Missing {repo} catalog: {root}/quality/modules.yml')
+        if repo == 'engine' and isinstance(catalog.get('modules'), list):
+            catalog = {
+                **catalog,
+                'modules': [
+                    {key: value for key, value in module.items() if key not in LEGACY_ENGINE_MODULE_FIELDS}
+                    if isinstance(module, dict) else module
+                    for module in catalog['modules']
+                ],
+            }
         schema_validate(catalog, ROOT / 'quality/modules.schema.json')
         catalogs[repo] = catalog
         for path in source_files(root, catalog, exclusions):
@@ -148,30 +159,6 @@ def import_context(path):
     return name + '.__init__' if path.endswith('/__init__.py') else name
 
 
-def entrypoint_exists(root, name, symbol, seen=None):
-    seen = set() if seen is None else seen
-    if (name, symbol) in seen:
-        return False
-    seen.add((name, symbol))
-    stem = name.replace('.', '/')
-    paths = [base / suffix for base in (root, root / 'src') for suffix in (stem + '.py', stem + '/__init__.py')]
-    path = next((path for path in paths if path.is_file()), None)
-    if path is None:
-        return False
-    tree = ast.parse(path.read_text())
-    if any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name == symbol.split('.')[0] for node in tree.body):
-        return True
-    for node in tree.body:
-        if isinstance(node, ast.ImportFrom):
-            for alias in node.names:
-                if (alias.asname or alias.name) == symbol:
-                    context = name + '.__init__' if path.name == '__init__.py' else name
-                    imported = next(import_names(ast.Module(body=[node], type_ignores=[]), context))[0]
-                    if entrypoint_exists(root, imported, alias.name, seen):
-                        return True
-    return False
-
-
 def architecture(roots, ownership):
     violations = []
     for (repo, path), owner in ownership.items():
@@ -199,27 +186,12 @@ def check(roots, catalogs, ownership):
         raise ValueError('Duplicate module ID')
     for repo, module in items:
         root = roots[repo]
-        if module['criticality'] in {'critical', 'high'} and (not module['invariants'] or not module['docs'].get('explanation')):
-            raise ValueError(f"{module['id']}: risk requires invariants and explanation")
-        if module['criticality'] == 'critical' and not module['docs'].get('reference'):
-            raise ValueError(f"{module['id']}: critical module needs reference documentation")
-        date.fromisoformat(module['reviewed'])
-        for kind, paths in module['docs'].items():
-            for path in paths:
-                if not (root / path).is_file():
-                    raise ValueError(f"{module['id']}: missing {kind} documentation {path}")
         for pattern in module['paths']['tests']:
             if not list(root.glob(pattern)):
                 raise ValueError(f"{module['id']}: test pattern matches nothing: {pattern}")
         for dependency in module.get('dependencies', []):
             if dependency not in ids:
                 raise ValueError(f"{module['id']}: unknown dependency {dependency}")
-        for entry in module['entrypoints']:
-            if ':' not in entry:
-                continue
-            name, symbol = entry.split(':', 1)
-            if not entrypoint_exists(root, name, symbol):
-                raise ValueError(f"{module['id']}: missing entrypoint {entry}")
     for repo, catalog in catalogs.items():
         for contract in catalog.get('contracts', []):
             endpoints = contract['producers'] + contract['consumers']
@@ -381,20 +353,12 @@ def report(roots, catalogs, ownership):
         expected_tests = {path.relative_to(roots[repo]).as_posix() for pattern in module['paths']['tests'] for path in roots[repo].glob(pattern)}
         missing_tests = sorted(expected_tests - {relative_report_path(row['file'], roots[repo]) for row in cases})
         test_status = 'not_measured' if not cases else 'fail' if any(row['failed'] for row in cases) else 'attention' if any(row['skipped'] for row in cases) or missing_tests else 'pass'
-        slots = ['owner', 'reviewed', 'invariants', 'explanation']
-        if module['criticality'] == 'critical':
-            slots += ['reference', 'decision']
-        if module['docs'].get('operations'):
-            slots += ['operations']
-        satisfied = sum(bool(module.get(slot) or module['docs'].get(slot)) for slot in slots)
         clones = [finding for finding in debt.get('findings', []) if mid in finding['modules']]
         new = [finding for finding in clones if finding['id'] not in accepted]
         modules[mid] = dict(
-            criticality=module['criticality'],
             tests={'status': test_status, 'count': sum(row['count'] for row in cases), 'skipped': sum(row['skipped'] for row in cases), 'missing_files': missing_tests},
             coverage=cov,
             duplication={'status': 'not_measured' if not debt else 'attention' if new else 'pass', 'count': len(clones), 'new': len(new)},
-            docs={'status': 'pass' if satisfied == len(slots) else 'attention', 'satisfied': satisfied, 'required': len(slots), 'slots': slots},
             architecture={'status': 'fail' if any(row['module'] == mid for row in violations) else 'pass', 'violations': [row for row in violations if row['module'] == mid]})
     artifact = dict(
         schema_version=1, revision=revisions, generated_at=datetime.now(timezone.utc).isoformat(),
@@ -676,7 +640,7 @@ def build_map(roots, catalogs, ownership):
         # A template that exists but is no code file, as llms.txt, has no node to link to.
     # A Python function is unused when the production code never spells its name again. A TypeScript function or
     # method is unused when the TypeScript type checker finds no production call or value reference to that exact
-    # declaration. Routes, catalog entry points and names a framework calls are used without being spelled.
+    # declaration. Routes and names a framework calls are used without being spelled.
     used_unseen = called_unseen | {route['symbol'] for route in routes}
     template_names = set(re.findall(r'[A-Za-z_$][\w$]*', '\n'.join(templates)))
     for node in nodes:
@@ -707,13 +671,11 @@ def code_map(graph, catalogs):
     nodes = {node['id']: node for node in graph['nodes']}
     def file_of(node_id):
         return node_id if nodes[node_id]['kind'] == 'file' else node_id.rsplit(':', 1)[0]
-    links, used_by, reexports, route_users, symbol_links = {}, {}, {}, {}, {}
+    links, used_by, route_users, symbol_links = {}, {}, {}, {}
     for item in graph['edges']:
         source, target = nodes.get(item['source']), nodes.get(item['target'])
         if not source or not target:
             continue
-        if item['kind'] == 'uses' and source['kind'] == 'file':
-            reexports.setdefault(source['id'], []).append(target['id'])
         key = (file_of(source['id']), file_of(target['id']), item['kind'])
         if key[0] != key[1]:
             links[key] = links.get(key, 0) + 1
@@ -732,22 +694,13 @@ def code_map(graph, catalogs):
             symbols.setdefault(file_of(node['id']), []).append(node)
     modules, interface = [], {}
     for repo, module in module_items(catalogs):
-        declared = []
-        for entry in module['entrypoints']:
-            name, _, symbol = entry.partition(':')
-            files = [fid for fid in symbols.keys() | reexports.keys() if fid.startswith(f'{repo}:') and python_module(fid.split(':', 1)[1]) == name]
-            match = next((node['id'] for fid in files for node in symbols.get(fid, []) if node['name'] == symbol.split('.')[0]), None)
-            match = match or next((sid for fid in files for sid in reexports.get(fid, []) if nodes[sid]['name'] == symbol.split('.')[0]), None)
-            declared.append(dict(entry=entry, symbol=match))
-        modules.append(dict(id=module['id'], repository=repo, title=module['title'], criticality=module['criticality'],
-                            responsibility=module['responsibility'], owner=module['owner'], reviewed=module['reviewed'],
-                            invariants=module['invariants'], entrypoints=declared, dependencies=module.get('dependencies', []),
-                            tests=module['paths']['tests'], docs=module['docs']))
+        modules.append(dict(id=module['id'], repository=repo, title=module['title'],
+                            responsibility=module['responsibility'], dependencies=module.get('dependencies', []),
+                            tests=module['paths']['tests']))
         interface[module['id']] = []
     for sid, users in sorted(used_by.items()):
         node = nodes[sid]
         interface[node['module']].append(dict(id=sid, name=node['name'], file=file_of(sid), line=node['line'], used_by=sorted(users)))
-    entry_points = {entry['symbol'] for module in modules for entry in module['entrypoints']}
     known = {node['id'] for node in graph['nodes']}
     clones = [dict(files=finding['files'], lines=finding.get('lines'), locations=[{key: place[key] for key in ('file', 'start', 'end')} for place in finding['locations']])
               for finding in read_json(ROOT / 'quality/raw/debt.json', {}).get('findings', []) if finding['kind'] == 'clone' and set(finding['files']) <= known]
@@ -761,7 +714,7 @@ def code_map(graph, catalogs):
     return dict(schema_version=1, generated_at=graph['generated_at'], limitations=graph['limitations'], modules=modules, contracts=contracts,
                 files=sorted(files, key=lambda row: row['id']), interface=interface, routes=routes,
                 symbols=sorted((dict(id=node['id'], name=node['name'], file=file_of(node['id']), line=node['line'],
-                                     **({'unused': True} if node['unused'] and node['id'] not in entry_points else {}))
+                                     **({'unused': True} if node['unused'] else {}))
                                 for node in graph['nodes'] if node['kind'] == 'symbol'), key=lambda row: (row['file'], row['line'], row['name'])),
                 clones=clones,
                 symbol_links=[dict(source=source, target=target, kind=kind, count=count) for (source, target, kind), count in sorted(symbol_links.items())],

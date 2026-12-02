@@ -19,21 +19,21 @@ test.describe('Quality dashboard, Data analytics/export, Operators, and Docs', (
     await expect(modulesBtn).toHaveAttribute('aria-pressed', 'true');
 
     // Switch Colour by
-    const criticalityBtn = page.locator('#qualityColorBy .quality-segmented__option[data-color-by="criticality"]');
-    await criticalityBtn.click();
-    await expect(criticalityBtn).toHaveAttribute('aria-pressed', 'true');
+    const repositoryBtn = page.locator('#qualityColorBy .quality-segmented__option[data-color-by="repository"]');
+    await repositoryBtn.click();
+    await expect(repositoryBtn).toHaveAttribute('aria-pressed', 'true');
 
     if (testInfo.project.name.includes('mobile')) {
-      // Mobile regression guard (Bug #1): segmented control fits inside card and scrolls horizontally
+      // Mobile regression guard (Bug #1): segmented control fits inside card without overflowing horizontally
       const mobileFit = await page.evaluate(() => {
         const seg = document.getElementById('qualityColorBy');
         const ws = document.querySelector('.quality-workspace');
         if (!seg || !ws) return false;
         const segRight = seg.getBoundingClientRect().right;
         const wsRight = ws.getBoundingClientRect().right;
-        return segRight <= wsRight + 1 && seg.scrollWidth > seg.clientWidth;
+        return segRight <= wsRight + 1;
       });
-      expect(mobileFit, '#qualityColorBy should fit inside .quality-workspace and scroll horizontally on mobile').toBe(true);
+      expect(mobileFit, '#qualityColorBy should fit inside .quality-workspace on mobile').toBe(true);
     } else {
       // Desktop search box shows suggestions
       const searchInput = page.locator('#qualitySearch');

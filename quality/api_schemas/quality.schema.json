@@ -56,9 +56,8 @@
     },
     "QualityModuleReport": {
       "type": "object",
-      "required": ["criticality", "tests", "coverage", "duplication", "docs", "architecture"],
+      "required": ["tests", "coverage", "duplication", "architecture"],
       "properties": {
-        "criticality": { "type": "string" },
         "tests": {
           "type": "object",
           "required": ["status"],
@@ -87,16 +86,6 @@
             "status": { "type": "string" },
             "count": { "type": "integer" },
             "new": { "type": "integer" }
-          }
-        },
-        "docs": {
-          "type": "object",
-          "required": ["status"],
-          "properties": {
-            "status": { "type": "string" },
-            "satisfied": { "type": "integer" },
-            "required": { "type": "integer" },
-            "slots": { "type": "array", "items": { "type": "string" } }
           }
         },
         "architecture": {
@@ -149,33 +138,14 @@
     },
     "CodeMapModule": {
       "type": "object",
-      "required": ["id", "repository", "title", "criticality"],
+      "required": ["id", "repository", "title"],
       "properties": {
         "id": { "type": "string" },
         "repository": { "type": "string" },
         "title": { "type": "string" },
-        "criticality": { "type": "string" },
         "responsibility": { "type": "string" },
-        "owner": { "type": "string" },
-        "reviewed": { "type": "string" },
-        "invariants": { "type": "array", "items": { "type": "string" } },
-        "entrypoints": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": ["entry"],
-            "properties": {
-              "entry": { "type": "string" },
-              "symbol": { "type": ["string", "null"] }
-            }
-          }
-        },
         "dependencies": { "type": "array", "items": { "type": "string" } },
-        "tests": { "type": "array", "items": { "type": "string" } },
-        "docs": {
-          "type": "object",
-          "additionalProperties": { "type": "array", "items": { "type": "string" } }
-        }
+        "tests": { "type": "array", "items": { "type": "string" } }
       }
     },
     "CodeMapFile": {

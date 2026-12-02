@@ -107,12 +107,7 @@ function isMapLevel(value: string | undefined): value is MapLevel {
 }
 
 function isColorBy(value: string | undefined): value is ColorBy {
-  return (
-    value === 'module' ||
-    value === 'criticality' ||
-    value === 'coverage' ||
-    value === 'repository'
-  );
+  return value === 'module' || value === 'coverage' || value === 'repository';
 }
 
 function isCyCore(
@@ -789,7 +784,7 @@ export function init(root: HTMLElement): QualityDashboardHandle {
       const lines = context.moduleLines?.[module.id] ?? 0;
       return (
         `<strong>${escapeHtml(shortName(module.id))}</strong><span>${escapeHtml(module.title)}` +
-        `<br>${escapeHtml(module.criticality)} criticality · branch coverage ${escapeHtml(coverage.text.toLowerCase())} · ${plural(lines, 'line')}` +
+        `<br>Branch coverage ${escapeHtml(coverage.text.toLowerCase())} · ${plural(lines, 'line')}` +
         `<br>Double-click for its ${state.level === 'modules' ? 'files' : 'functions'}</span>`
       );
     }

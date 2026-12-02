@@ -60,7 +60,6 @@
               <span class="quality-toolbar__label" id="qualityColorByLabel">Colour by</span>
               <div class="quality-segmented" role="group" aria-labelledby="qualityColorByLabel" id="qualityColorBy">
                 <button type="button" class="quality-segmented__option is-active" data-color-by="module" aria-pressed="true">Module</button>
-                <button type="button" class="quality-segmented__option" data-color-by="criticality" aria-pressed="false">Criticality</button>
                 <button type="button" class="quality-segmented__option" data-color-by="coverage" aria-pressed="false">Branch coverage</button>
                 <button type="button" class="quality-segmented__option" data-color-by="repository" aria-pressed="false">Repository</button>
               </div>
@@ -146,9 +145,9 @@
         <h2 class="quality-section-title" id="qualityTableTitle">CI results by module</h2>
         <div class="quality-block">
           <p class="quality-lead">
-            Criticality is declared in the catalog from the impact of a failure, not measured. Duplicated blocks are code
-            clones of at least 10 lines; the status says whether any is new since the reviewed baseline. There is no
-            combined quality score. For the coverage of each file, colour the map by branch coverage on <strong>Files</strong>.
+            Duplicated blocks are code clones of at least 10 lines; the status says whether any is new since the
+            reviewed baseline. There is no combined quality score. For the coverage of each file, colour the map by
+            branch coverage on <strong>Files</strong>.
           </p>
           <div class="quality-table-wrap">
             <table class="quality-table" id="qualityTable"></table>

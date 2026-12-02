@@ -60,6 +60,30 @@ def test_source_ownership_rejects_missing_or_duplicate_owner(tmp_path, monkeypat
         quality.load_catalogs()
 
 
+def test_catalog_schema_rejects_retired_fields_in_app_but_ignores_them_in_engine(tmp_path, monkeypatch):
+    app_root, engine_root = tmp_path / 'app', tmp_path / 'engine'
+    for root in (app_root, engine_root):
+        (root / 'quality').mkdir(parents=True)
+        (root / 'src').mkdir()
+        (root / 'src/a.py').write_text('x = 1\n')
+    (app_root / 'quality/modules.schema.json').write_text((quality.ROOT / 'quality/modules.schema.json').read_text())
+    (app_root / 'quality/exclusions.json').write_text('{"source": []}')
+    base_module = {'id': 'app.core', 'title': 'Core', 'responsibility': 'Core logic.', 'paths': {'source': ['src/**'], 'tests': []}}
+    legacy_module = {**base_module, 'id': 'engine.core', 'criticality': 'high', 'owner': 'Team', 'reviewed': '2026-10-01',
+                     'invariants': ['Rule'], 'docs': {'explanation': ['README.md']}, 'entrypoints': ['a:x']}
+    (app_root / 'quality/modules.yml').write_text(json.dumps({'schema_version': 1, 'repository': 'app', 'source_roots': ['src'], 'modules': [base_module]}))
+    (engine_root / 'quality/modules.yml').write_text(json.dumps({'schema_version': 1, 'repository': 'engine', 'source_roots': ['src'], 'modules': [legacy_module]}))
+    monkeypatch.setattr(quality, 'ROOT', app_root)
+    _, catalogs, _ = quality.load_catalogs(engine_root)
+    assert set(catalogs['engine']['modules'][0]) == {'id', 'title', 'responsibility', 'paths'}
+    (app_root / 'quality/modules.yml').write_text(json.dumps({
+        'schema_version': 1, 'repository': 'app', 'source_roots': ['src'],
+        'modules': [{**base_module, 'criticality': 'high'}],
+    }))
+    with pytest.raises(ValueError, match='Additional properties are not allowed'):
+        quality.load_catalogs(engine_root)
+
+
 def test_the_pattern_with_the_longest_fixed_start_owns_a_file():
     modules = [{'id': name, 'paths': {'source': globs}} for name, globs in [
         ('api', ['backend/**']), ('docs', ['backend/services/docs_*.py', 'backend/blueprints/docs.py']), ('jobs', ['backend/jobs/**'])]]
@@ -117,7 +141,7 @@ def test_report_never_treats_missing_file_as_covered(tmp_path, monkeypatch):
     raw.mkdir(parents=True)
     (tmp_path / 'quality/report.schema.json').write_text((quality.ROOT / 'quality/report.schema.json').read_text())
     (tmp_path / 'a.py').write_text('pass\n')
-    module = dict(id='app.test', criticality='high', owner='test', reviewed='2026-09-22', invariants=['Invariant'], docs={'explanation':['README.md']}, paths={'tests':[]})
+    module = dict(id='app.test', paths={'tests': []})
     coverage = {'meta': {'branch_coverage': True}, 'files': {'backend/a.py': {'summary': {'num_statements': 1, 'covered_lines': 1, 'num_branches': 2, 'covered_branches': 1}, 'executed_lines': [1], 'missing_lines': []}}}
     (raw / 'app-python-coverage.json').write_text(json.dumps(coverage))
     monkeypatch.setattr(quality, 'ROOT', tmp_path)
@@ -133,7 +157,7 @@ def test_report_never_treats_missing_file_as_covered(tmp_path, monkeypatch):
     assert result['completeness'] == 'partial'
     # Each measured file keeps its own coverage, for the map.
     assert result['files'] == {'app:backend/a.py': {'lines': 100.0, 'branches': 50.0}}
-    assert set(result['modules']['app.test']) == {'criticality', 'tests', 'coverage', 'duplication', 'docs', 'architecture'}
+    assert set(result['modules']['app.test']) == {'tests', 'coverage', 'duplication', 'architecture'}
     # Evidence measured on other source is refused, not shown with a warning.
     monkeypatch.setattr(quality, 'repository_fingerprint', lambda *args: 'edited since')
     with pytest.raises(ValueError, match='no evidence of the current source'):
@@ -210,10 +234,9 @@ def test_map_resolves_calls_through_imports_and_reports_each_module_interface(tm
         (tmp_path / name).write_text(text)
     store_files = {'backend/services/__init__.py', 'backend/services/store.py', 'frontend/src/shared.ts'}
     ownership = {('app', name): 'app.store' if name in store_files else 'app.api' for name in sources}
-    def module(mid, entrypoints=()):
-        return dict(id=mid, title=mid, criticality='high', responsibility='r', owner='o', reviewed='2026-11-02', invariants=[],
-                    entrypoints=list(entrypoints), dependencies=[], paths={'source': [], 'tests': []}, docs={})
-    catalogs = {'app': {'modules': [module('app.api'), module('app.store', ['backend.services:save'])], 'contracts': []}}
+    def module(mid):
+        return dict(id=mid, title=mid, responsibility='r', dependencies=[], paths={'source': [], 'tests': []})
+    catalogs = {'app': {'modules': [module('app.api'), module('app.store')], 'contracts': []}}
     code_map = quality.build_map({'app': tmp_path}, catalogs, ownership)
     links = {(item['source'], item['target'], item['kind']): item['count'] for item in code_map['links']}
     edges = {(item['source'], item['target'], item['kind']) for item in code_map['symbol_links']}
@@ -237,7 +260,6 @@ def test_map_resolves_calls_through_imports_and_reports_each_module_interface(tm
 
     interface_names = {row['name'] for row in code_map['interface']['app.store']}
     assert {'save', 'formatValue', 'Formatter', 'Formatter.format'} <= interface_names
-    assert code_map['modules'][1]['entrypoints'] == [{'entry': 'backend.services:save', 'symbol': save}]
     assert {'source': api, 'target': 'app:backend/services/store.py', 'kind': 'calls', 'count': 2} in code_map['links']
 
 
@@ -263,8 +285,7 @@ def test_map_links_requests_templates_and_ts_entries_and_reports_blind_spots(tmp
         (tmp_path / name).write_text(text)
     ownership = {('app', name): 'app.api' if name == 'backend/api.py' else 'app.web' for name in sources}
     def module(mid):
-        return dict(id=mid, title=mid, criticality='high', responsibility='r', owner='o', reviewed='2026-11-04', invariants=[],
-                    entrypoints=[], dependencies=[], paths={'source': [], 'tests': []}, docs={})
+        return dict(id=mid, title=mid, responsibility='r', dependencies=[], paths={'source': [], 'tests': []})
     catalogs = {'app': {'modules': [module('app.api'), module('app.web')], 'contracts': []}}
     code_map = quality.build_map({'app': tmp_path}, catalogs, ownership)
     edges = {(item['source'], item['target'], item['kind']) for item in code_map['symbol_links'] + code_map['links']}
@@ -308,7 +329,7 @@ def test_map_links_requests_templates_and_ts_entries_and_reports_blind_spots(tmp
 def test_map_marks_functions_no_production_code_names_and_draws_the_recorded_clones(tmp_path, monkeypatch):
     monkeypatch.setattr(quality, 'ROOT', tmp_path)
     sources = {
-        'backend/tools.py': "import functools\n\n\ndef used():\n    return 1\n\n\ndef orphan():\n    return used()\n\n\ndef entry():\n    return 2\n\n\n"
+        'backend/tools.py': "import functools\n\n\ndef used():\n    return 1\n\n\ndef orphan():\n    return used()\n\n\n"
                             "@functools.cache\ndef registered():\n    return 3\n\n\ndef by_name():\n    return 4\n\n\ndef in_template():\n    return 5\n\n\n"
                             "class Row:\n    def __repr__(self):\n        return getattr(self, 'by_name')\n",
         'migrations/step.py': 'def upgrade():\n    pass\n',
@@ -330,8 +351,7 @@ def test_map_marks_functions_no_production_code_names_and_draws_the_recorded_clo
     (tmp_path / 'quality/raw/debt.json').write_text(json.dumps({'findings': [
         {'id': 'one', 'kind': 'clone', 'files': ['app:frontend/src/page.ts', 'app:frontend/src/copy.ts'], 'lines': 12, 'fragment': 'text', 'locations': places},
         {'id': 'two', 'kind': 'clone', 'files': ['app:frontend/src/page.ts', 'app:tests/gone.ts'], 'lines': 12, 'fragment': 'text', 'locations': places}]}))
-    module = dict(id='app.web', title='web', criticality='high', responsibility='r', owner='o', reviewed='2026-11-11', invariants=[],
-                  entrypoints=['backend.tools:entry'], dependencies=[], paths={'source': [], 'tests': []}, docs={})
+    module = dict(id='app.web', title='web', responsibility='r', dependencies=[], paths={'source': [], 'tests': []})
     code_map = quality.build_map({'app': tmp_path}, {'app': {'modules': [module], 'contracts': []}}, {('app', name): 'app.web' for name in sources})
     # Semantic TypeScript usage distinguishes `page.ts:active` (referenced by PageHandle) from `copy.ts:active` (unused).
     unused = sorted((row['file'], row['name']) for row in code_map['symbols'] if row.get('unused'))
@@ -344,7 +364,6 @@ def test_map_marks_functions_no_production_code_names_and_draws_the_recorded_clo
     ]
     assert all('unused' not in row for row in code_map['symbols'] if (row['file'], row['name']) in {
         ('app:backend/tools.py', 'used'),
-        ('app:backend/tools.py', 'entry'),
         ('app:frontend/src/page.ts', 'active'),
     })
     # A clone joins two files of the map; its lines come from the last duplication run.

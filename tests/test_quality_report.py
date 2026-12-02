@@ -17,8 +17,8 @@ def _example_report():
     return {'schema_version': 1, 'generated_at': '2026-11-11T10:00:00+00:00', 'completeness': 'complete',
             'revision': {'app': SHA, 'engine': 'b' * 40}, 'checks': [{'name': 'python-lint', 'status': 'pass'}], 'files': {}, 'tools': {},
             'modules': {'app.test': {
-                'criticality': 'high', 'tests': {'status': 'pass'}, 'coverage': {'status': 'measured', 'branches': 99},
-                'duplication': {'status': 'pass'}, 'docs': {'status': 'pass', 'satisfied': 4, 'required': 4}, 'architecture': {'status': 'pass'}}}}
+                'tests': {'status': 'pass'}, 'coverage': {'status': 'measured', 'branches': 99},
+                'duplication': {'status': 'pass'}, 'architecture': {'status': 'pass'}}}}
 
 
 def _evidence(report=True, code_map=CODE_MAP):

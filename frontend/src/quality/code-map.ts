@@ -67,7 +67,7 @@ const LABEL_MAX_PX = 13;
 export const NAMED_FONT = 9;
 
 export type MapLevel = 'modules' | 'files' | 'symbols';
-export type ColorBy = 'module' | 'criticality' | 'coverage' | 'repository';
+export type ColorBy = 'module' | 'coverage' | 'repository';
 
 export interface Point {
   x: number;

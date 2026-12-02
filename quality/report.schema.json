@@ -7,9 +7,8 @@
     "generated_at": {"type": "string"}, "completeness": {"enum": ["complete", "partial"]},
     "tools": {"type": "object"}, "checks": {"type": "array"},
     "files": {"type": "object", "additionalProperties": {"type": "object", "required": ["lines", "branches"], "additionalProperties": {"type": ["number", "null"]}}},
-    "modules": {"type": "object", "additionalProperties": {"type": "object", "required": ["criticality", "tests", "coverage", "duplication", "docs", "architecture"], "properties": {
-      "criticality": {"enum": ["critical", "high", "medium", "low"]},
-      "tests": {"$ref": "#/$defs/measurement"}, "coverage": {"$ref": "#/$defs/measurement"}, "duplication": {"$ref": "#/$defs/measurement"}, "docs": {"$ref": "#/$defs/measurement"}, "architecture": {"$ref": "#/$defs/measurement"}
+    "modules": {"type": "object", "additionalProperties": {"type": "object", "required": ["tests", "coverage", "duplication", "architecture"], "properties": {
+      "tests": {"$ref": "#/$defs/measurement"}, "coverage": {"$ref": "#/$defs/measurement"}, "duplication": {"$ref": "#/$defs/measurement"}, "architecture": {"$ref": "#/$defs/measurement"}
     }, "additionalProperties": false}}
   }, "additionalProperties": false,
   "$defs": {"measurement": {"type": "object", "required": ["status"], "properties": {"status": {"enum": ["pass", "fail", "attention", "measured", "not_measured", "not_applicable", "invalid"]}}, "additionalProperties": true}}

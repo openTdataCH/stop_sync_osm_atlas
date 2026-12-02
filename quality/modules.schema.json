@@ -15,16 +15,13 @@
   "$defs": {
     "strings": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
     "module": {
-      "type": "object", "required": ["id", "title", "criticality", "responsibility", "owner", "reviewed", "paths", "invariants", "docs", "entrypoints"],
+      "type": "object", "required": ["id", "title", "responsibility", "paths"],
       "properties": {
         "id": {"type": "string", "pattern": "^(app|engine|platform)\\.[a-z-]+$"},
         "title": {"type": "string", "minLength": 1}, "responsibility": {"type": "string", "minLength": 1},
-        "criticality": {"enum": ["critical", "high", "medium", "low"]},
-        "owner": {"type": "string", "minLength": 1}, "reviewed": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
         "paths": {"type": "object", "required": ["source", "tests"], "properties": {"source": {"$ref": "#/$defs/strings"}, "tests": {"$ref": "#/$defs/strings"}}, "additionalProperties": false},
-        "invariants": {"$ref": "#/$defs/strings"}, "entrypoints": {"$ref": "#/$defs/strings"}, "dependencies": {"$ref": "#/$defs/strings"},
-        "contracts": {"type": "object", "properties": {"produces": {"$ref": "#/$defs/strings"}, "consumes": {"$ref": "#/$defs/strings"}, "database": {"$ref": "#/$defs/strings"}}, "additionalProperties": false},
-        "docs": {"type": "object", "properties": {"explanation": {"$ref": "#/$defs/strings"}, "reference": {"$ref": "#/$defs/strings"}, "operations": {"$ref": "#/$defs/strings"}, "decision": {"$ref": "#/$defs/strings"}, "howto": {"$ref": "#/$defs/strings"}}, "additionalProperties": false}
+        "dependencies": {"$ref": "#/$defs/strings"},
+        "contracts": {"type": "object", "properties": {"produces": {"$ref": "#/$defs/strings"}, "consumes": {"$ref": "#/$defs/strings"}, "database": {"$ref": "#/$defs/strings"}}, "additionalProperties": false}
       }, "additionalProperties": false
     }
   }

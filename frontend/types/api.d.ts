@@ -138,7 +138,6 @@ export interface QualityCheckResult {
 }
 
 export interface QualityModuleReport {
-  criticality: string;
   tests: {
     status: string;
     count?: number;
@@ -156,12 +155,6 @@ export interface QualityModuleReport {
     status: string;
     count?: number;
     new?: number;
-  };
-  docs: {
-    status: string;
-    satisfied?: number;
-    required?: number;
-    slots?: string[];
   };
   architecture: {
     status: string;
@@ -197,18 +190,9 @@ export interface CodeMapModule {
   id: string;
   repository: string;
   title: string;
-  criticality: string;
   responsibility?: string;
-  owner?: string;
-  reviewed?: string;
-  invariants?: string[];
-  entrypoints?: ({
-    entry: string;
-    symbol?: string | null;
-  })[];
   dependencies?: string[];
   tests?: string[];
-  docs?: Record<string, string[]>;
 }
 
 export interface CodeMapFile {

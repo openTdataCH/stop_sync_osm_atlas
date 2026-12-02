@@ -34,7 +34,7 @@ Use the terms of the two glossaries, British spelling, one line per paragraph, a
 
 ## Before requesting review
 
-1. Find the module your change affects in the module catalog, `quality/modules.yml`, and keep its invariants. A new file belongs to the module that owns its directory; name it in the catalog only when that owner is wrong, and associate the relevant tests and documentation with its module ([A4.4](4.4%20Running%20the%20quality%20checks.md#maintain-the-module-catalog)). The [code quality dashboard](/quality) shows a module's invariants, tests and documentation when it is selected.
+1. Find the module your change affects in the module catalog, `quality/modules.yml`. A new file belongs to the module that owns its directory; name it in the catalog only when that owner is wrong, and associate the relevant tests with its module ([A4.4](4.4%20Running%20the%20quality%20checks.md#maintain-the-module-catalog)).
 2. Fill in the change contract of the pull request template, `.github/pull_request_template.md`: the behaviour change and affected modules, acceptance and failure examples, preserved invariants, verification, the documentation decision and the recovery impact.
 3. Add a regression test that captures the observed failure rather than restating the implementation. Browser tests load the real production scripts through `tests/js/load-browser-script.js` and clean up their timers, listeners and maps ([A4.2](4.2%20JavaScript%20tests.md)).
 4. Update the pages that users and maintainers need. When a behaviour change needs no documentation update, say why in the pull request.

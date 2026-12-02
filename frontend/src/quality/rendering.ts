@@ -133,7 +133,7 @@ export type QualityEdgeElement = {
 
 export type QualityElementDefinition = QualityNodeElement | QualityEdgeElement;
 
-export type LaneName = 'tests' | 'coverage' | 'duplication' | 'docs' | 'architecture';
+export type LaneName = 'tests' | 'coverage' | 'duplication' | 'architecture';
 
 export type StatusKey =
   | 'pass'
@@ -168,33 +168,6 @@ function tint(color: string, share: number): string {
     Math.round(parseInt(color.slice(offset, offset + 2), 16) * share + 255 * (1 - share));
   return `#${[1, 3, 5].map((offset) => channel(offset).toString(16).padStart(2, '0')).join('')}`;
 }
-
-interface CriticalityMeta {
-  color: string;
-  meaning: string;
-}
-
-const CRITICALITY: Record<string, CriticalityMeta> = {
-  critical: {
-    color: NAVY,
-    meaning:
-      'A defect can publish wrong, incomplete or lost data, or block recovery or deployment.',
-  },
-  high: {
-    color: tint(NAVY, 0.68),
-    meaning:
-      'A defect shows wrong results or stops data from refreshing, while the published data stays recoverable.',
-  },
-  medium: {
-    color: tint(NAVY, 0.42),
-    meaning:
-      'A defect degrades presentation, documentation or tooling; data and results stay correct.',
-  },
-  low: {
-    color: tint(NAVY, 0.2),
-    meaning: 'A defect is cosmetic or only affects developer convenience.',
-  },
-};
 
 interface RepositoryMeta {
   label: string;
@@ -270,7 +243,6 @@ const LANES: ReadonlyArray<readonly [LaneName, string]> = [
   ['tests', 'Tests'],
   ['coverage', 'Branch coverage'],
   ['duplication', 'Duplicated blocks'],
-  ['docs', 'Docs'],
   ['architecture', 'Architecture'],
 ];
 const ARC = 0.42;
@@ -289,7 +261,7 @@ function coverageColor(measurement: CoverageMeasurement | null | undefined): str
  * module its own colour; coverage is the file's own when the report has it.
  */
 export function nodeColor(
-  module: Pick<CodeMapModule, 'id' | 'repository' | 'criticality'> | null | undefined,
+  module: Pick<CodeMapModule, 'id' | 'repository'> | null | undefined,
   report: Pick<Partial<QualityReport>, 'modules' | 'files'> | null | undefined,
   colorBy: ColorBy,
   colors?: Record<string, string> | null,
@@ -303,7 +275,6 @@ export function nodeColor(
       : report?.modules?.[module.id]?.coverage;
     return coverageColor(measurement);
   }
-  if (colorBy === 'criticality') return CRITICALITY[module.criticality]?.color ?? NOT_MEASURED_COLOR;
   return colors?.[module.id] ?? NOT_MEASURED_COLOR;
 }
 
@@ -346,12 +317,6 @@ export function laneSummary(
         ? `${item.new} new since the reviewed baseline`
         : 'none new since the reviewed baseline';
     }
-  } else if (lane === 'docs') {
-    const item = row?.docs;
-    if (item && typeof item.required === 'number') {
-      text = `${item.satisfied ?? 0}/${item.required}`;
-      detail = 'required catalog documentation slots filled';
-    }
   } else if (lane === 'architecture') {
     const item = row?.architecture;
     if (item && Array.isArray(item.violations) && item.violations.length) {
@@ -378,15 +343,6 @@ function statusBadge(status: string, text?: string, detail = ''): string {
     // Screen readers do not read the CSS tooltip.
     (detail ? `<span class="visually-hidden">, ${escapeHtml(detail)}</span>` : '') +
     '</span>'
-  );
-}
-
-function criticalityBadge(criticality: string): string {
-  const meta = CRITICALITY[criticality];
-  return (
-    `<span class="quality-criticality" title="${escapeHtml(meta ? meta.meaning : '')}">` +
-    `<span class="quality-swatch" style="background:${meta ? meta.color : NOT_MEASURED_COLOR}" aria-hidden="true"></span>` +
-    `${escapeHtml(criticality)}</span>`
   );
 }
 
@@ -977,9 +933,7 @@ export function legendHtml(
   const key = (kind: string, label: string): string =>
     `<li><span class="quality-key quality-key--${kind}" aria-hidden="true"></span>${label}</li>`;
   const rule = '<li class="quality-legend__rule" aria-hidden="true"></li>';
-  if (state.colorBy === 'criticality') {
-    Object.keys(CRITICALITY).forEach((level) => items.push(`<li>${criticalityBadge(level)}</li>`));
-  } else if (state.colorBy === 'coverage') {
+  if (state.colorBy === 'coverage') {
     items.push(
       `<li><span class="quality-ramp" style="background:linear-gradient(90deg,${COVERAGE_RAMP.join(',')})" aria-hidden="true"></span>Branch coverage 0–100%</li>`,
     );
@@ -1158,13 +1112,6 @@ export function moduleHtml(context: QualityContext, moduleId: string): string {
   const codeMap = context.data.code_map;
   const row = context.report.modules?.[moduleId];
   const interfaceRows = codeMap.interface?.[moduleId] ?? [];
-  const moduleEntrypoints = module.entrypoints ?? [];
-  const declared = new Set(
-    moduleEntrypoints
-      .map((entry) => entry.symbol)
-      .filter((symbol): symbol is string => Boolean(symbol)),
-  );
-  const usedIds = new Set(interfaceRows.map((symbol) => symbol.id));
   const outgoing = context.moduleLinks.filter((link) => link.source === moduleId);
   const incoming = context.moduleLinks.filter((link) => link.target === moduleId);
   const mine = (fileId: string): boolean => context.owners[fileId] === moduleId;
@@ -1183,29 +1130,13 @@ export function moduleHtml(context: QualityContext, moduleId: string): string {
     (link.count ? plural(link.count, 'reference') : 'no code reference') +
       (link.declared ? '' : ' · <strong class="quality-warn-text">not declared</strong>'),
   ];
-  const entrypoints: ListItem[] = moduleEntrypoints.map((entry) => [
-    `<code>${escapeHtml(entry.entry)}</code>`,
-    '',
-    !entry.symbol
-      ? 'Not found in the code'
-      : usedIds.has(entry.symbol)
-        ? 'Used from other modules'
-        : "Not referenced by another module's code",
-  ]);
   const used = interfaceRows.map(
     (symbol) =>
       `<code>${escapeHtml(symbol.name)}</code>` +
-      (declared.has(symbol.id) ? ' <span class="quality-tag">declared entry point</span>' : '') +
       (/^_[^_]/.test(symbol.name)
         ? ' <span class="quality-tag quality-tag--warn">private name</span>'
         : '') +
       `<small>${sourceLink(context.data, symbol.file, symbol.line)} · used by ${symbol.used_by.map(shortName).map(escapeHtml).join(', ')}</small>`,
-  );
-  const moduleDocs = module.docs ?? {};
-  const docs = Object.keys(moduleDocs).map((kind) =>
-    (moduleDocs[kind] ?? [])
-      .map((path) => `${escapeHtml(kind)}: ${sourceLink(context.data, `${module.repository}:${path}`)}`)
-      .join('<br>'),
   );
   const level = (id: MapLevel, icon: string, label: string): string =>
     context.state.level === id
@@ -1217,9 +1148,8 @@ export function moduleHtml(context: QualityContext, moduleId: string): string {
       `${escapeHtml(REPOSITORIES[module.repository]?.label ?? module.repository)} module`,
     ) +
     `<h2 class="quality-panel__title">${escapeHtml(module.title)}</h2>` +
-    `<div class="quality-panel__meta"><code>${escapeHtml(module.id)}</code>${criticalityBadge(module.criticality)}</div>` +
+    `<div class="quality-panel__meta"><code>${escapeHtml(module.id)}</code></div>` +
     `<p>${escapeHtml(module.responsibility ?? '')}</p>` +
-    `<p class="quality-muted">${escapeHtml(CRITICALITY[module.criticality]?.meaning ?? '')}</p>` +
     `<p class="quality-actions">${level('files', 'fa-file-code', 'Its files')}${level('symbols', 'fa-code', 'Its functions')}</p>` +
     (row ? `<h3 class="quality-panel__subtitle">CI results</h3><dl class="quality-kv">${lanes}</dl>` : '') +
     '<h3 class="quality-panel__subtitle">To clean up</h3><dl class="quality-kv">' +
@@ -1252,18 +1182,11 @@ export function moduleHtml(context: QualityContext, moduleId: string): string {
       incoming.map((link) => dependencyItem(link, link.source)),
       'No other module.',
     ) +
-    '<h3 class="quality-panel__subtitle">Declared entry points</h3>' +
-    list(entrypoints, 'None declared.') +
     `<h3 class="quality-panel__subtitle">Used from other modules (${interfaceRows.length})</h3>` +
     list(
       used,
       "No function or class is referenced from another module's code. Use may go through the database or a URL built at runtime, which the map does not see.",
-    ) +
-    '<h3 class="quality-panel__subtitle">Invariants</h3>' +
-    list((module.invariants ?? []).map(escapeHtml), 'None recorded.') +
-    '<h3 class="quality-panel__subtitle">Documentation</h3>' +
-    list(docs, 'None declared.') +
-    `<p class="quality-panel__note">Owner: ${escapeHtml(module.owner ?? '')}. Catalog entry reviewed ${escapeHtml(module.reviewed ?? '')}.</p>`
+    )
   );
 }
 
@@ -1755,7 +1678,7 @@ export function tableHtml(context: QualityContext): string {
   const report = context.report;
   const reportModules = report.modules ?? {};
   const head =
-    '<thead><tr><th scope="col">Module</th><th scope="col">Criticality</th>' +
+    '<thead><tr><th scope="col">Module</th>' +
     LANES.map(([, label]) => `<th scope="col">${label}</th>`).join('') +
     '</tr></thead>';
   return (
@@ -1784,7 +1707,7 @@ export function tableHtml(context: QualityContext): string {
             ? moduleButton(moduleId) +
               `<span class="quality-table__repo">${escapeHtml(REPOSITORIES[module.repository]?.label ?? module.repository)}</span>`
             : escapeHtml(moduleId)) +
-          `</th><td>${criticalityBadge(row.criticality)}</td>${cells}</tr>`
+          `</th>${cells}</tr>`
         );
       })
       .join('') +
