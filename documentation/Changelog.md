@@ -9,10 +9,12 @@ Changes to the [result bundle contract](../engine/documentation/Result%20bundle%
 
 ## Version 0.8.0
 
-- **TypeScript frontend and ES module bundles** — Migrated all browser code and 44 Jest suites from `static/js/` to strict TypeScript in `frontend/src/`, bundled with esbuild and served as ES modules. Added a single-source API schema contract (`quality/api_schemas/`) verified by Flask contract tests, upgraded the Code Map scanner to the TypeScript TypeChecker, and added release bundling in CI and `scripts/install_server.sh`.
-- **Playwright E2E and importer property tests** — Added a Playwright end-to-end smoke and layout-invariant test suite (`tests/e2e/`) running in CI and counted on `/quality`, plus Hypothesis property tests covering all eight bundle importer classification cases. See [A4.2](4.2%20JavaScript%20tests.md).
-- **Quality dashboard fallback** — `/quality` displays the last downloaded quality results while CI has not yet published results for the running commit. See [A4.3](4.3%20Code%20quality.md).
-- **UI and accessibility updates** — Pipeline stage detail cards on `/data` highlight their matching timeline segment on hover and include ARIA labels; improved `/quality` status badge tooltips and added the ATLAS icon to header summary stats. See [A3.5](3.5%20Pipeline%20progress.md).
+- **TypeScript frontend and ES module bundles** — Migrated browser code and 44 Jest suites to strict TypeScript (`frontend/src/`), bundled with esbuild and shipped as release tarballs so deployment needs no Node.js.
+- **Single-source API schemas** — Generated frontend types from `quality/api_schemas/`, verified against Flask responses in CI.
+- **OSM popups show `ref:sloid`** — Stop popups and pair comparisons display `ref:sloid` (flagging mismatches) and hide already-shown fields from the tags table.
+- **Playwright E2E and importer property tests** — Added browser E2E smoke/layout tests (`tests/e2e/`) and Hypothesis tests covering all eight importer classification cases. See [A4.2](4.2%20JavaScript%20tests.md).
+- **Quality checks and dashboard** — Upgraded Code Map to the TypeScript TypeChecker, enforced module dependencies via `quality/modules.json`, and kept the last downloaded `/quality` results visible until CI finishes. See [A4.3](4.3%20Code%20quality.md).
+- **UI, accessibility and shared CSS** — Added timeline hover highlights and ARIA labels on `/data`, improved `/quality` badge tooltips, added the ATLAS icon to header stats, and consolidated repeated styles into shared CSS components. See [A2.7](2.7%20Colours%20and%20styles.md) and [A3.5](3.5%20Pipeline%20progress.md).
 - **Switched to [Engine 0.3.0](../engine/documentation/Changelog.md#version-030)**
 
 ## Version 0.7.0
