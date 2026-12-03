@@ -19,12 +19,16 @@ test.describe('Smoke boot & layout invariants across all routes', () => {
     });
   }
 
-  test('navbar colour theme switcher updates data-bs-theme', async ({ page, baseURL }, testInfo) => {
-    // Only test navbar dropdown on desktop where navbar items are expanded.
-    test.skip(testInfo.project.name.includes('mobile'), 'Desktop navbar menu check');
-
+  test('navbar colour theme switcher updates data-bs-theme', async ({ page, baseURL }) => {
     const guards = await attachRuntimeGuards(page, baseURL);
     await page.goto('/operators', { waitUntil: 'load' });
+
+    // On narrow screens the navbar is collapsed: open it as a phone user would.
+    const menuToggle = page.locator('.navbar-toggler');
+    if (await menuToggle.isVisible()) {
+      await menuToggle.click();
+      await expect(page.locator('#navbarMain')).toHaveClass(/\bshow\b/);
+    }
 
     const html = page.locator('html');
     await page.locator('#themeMenuButton').click();

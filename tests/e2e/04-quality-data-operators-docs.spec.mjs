@@ -84,14 +84,20 @@ test.describe('Quality dashboard, Data analytics/export, Operators, and Docs', (
     guards.assertNoRuntimeErrors('/operators tooltip');
   });
 
-  test('/docs sidebar filter narrows navigation entries cleanly', async ({ page, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name.includes('mobile'), 'Desktop sidebar filter check');
-
+  test('/docs sidebar filter narrows navigation entries cleanly', async ({ page, baseURL }) => {
     const guards = await attachRuntimeGuards(page, baseURL);
     await page.goto('/docs', { waitUntil: 'load' });
 
+    // On narrow screens the sidebar is an off-screen drawer: open it first.
+    const drawerToggle = page.locator('#mobileSidebarToggle');
+    if (await drawerToggle.isVisible()) {
+      await drawerToggle.click();
+      await expect(page.locator('#docsSidebar')).toHaveClass(/\bmobile-expanded\b/);
+    }
+
     const filterInput = page.locator('#docsSidebarFilter');
     await expect(filterInput).toBeVisible();
+    await expect(filterInput).toBeInViewport();
     await filterInput.fill('quality');
     await expect(page.locator('#docsFilterEmpty')).toBeHidden();
 
