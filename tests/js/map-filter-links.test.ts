@@ -75,7 +75,7 @@ describe('map filter links', () => {
   test('search filters are written as link text and read back', () => {
     const cases: ReadonlyArray<readonly [SearchFilterKind, string, string, string]> = [
       ['station', '8503000', '', 'uic:8503000'],
-      ['atlas', 'ch:1:sloid:3000:501:33', '', 'source:ch:1:sloid:3000:501:33'],
+      ['atlas', 'ch:1:sloid:3000:501:33', '', 'ch:1:sloid:3000:501:33'],
       ['osm', '123', '', 'node/123'],
       ['osm', 'way_45', '', 'way/45'],
       ['route', '91-10-A-j26-1', '0', 'route:91-10-A-j26-1 dir:0'],
@@ -88,6 +88,11 @@ describe('map filter links', () => {
         kind === 'route' ? { kind, value, direction } : { kind, value },
       );
     }
+    // Links made before December 2026 wrote source:<SLOID>.
+    expect(parseSearchFilterText('source:ch:1:sloid:3000:501:33')).toEqual({
+      kind: 'atlas',
+      value: 'ch:1:sloid:3000:501:33',
+    });
     expect(parseSearchFilterText('bogus:1')).toBeNull();
     expect(parseSearchFilterText('route:a b')).toBeNull();
   });

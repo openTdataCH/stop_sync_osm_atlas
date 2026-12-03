@@ -196,7 +196,6 @@
           "backend/app.py",
           "backend/blueprints/seo.py",
           ".github/**",
-          "config/**",
           "quality/**",
           "scripts/**",
           ".vscode/**",

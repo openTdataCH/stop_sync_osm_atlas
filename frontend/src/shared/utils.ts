@@ -1,7 +1,6 @@
 /**
  * Shared utility functions used across the application.
  */
-import type { ReviewConfig } from '../../types/vendor';
 import { formatDuration } from './date';
 import { element } from './dom';
 
@@ -17,57 +16,15 @@ export function escapeHtml(text: unknown): string {
   return (text == null ? '' : String(text)).replace(/[&<>"']/g, (ch) => HTML_ESCAPE_MAP[ch] ?? ch);
 }
 
-export function getReviewConfig(): ReviewConfig {
-  return window.ReviewConfig ?? {};
-}
-
-// Presentation labels stay separate from the app's compatibility field names.
-export function sourceLabel(): string {
-  return String(getReviewConfig().source_label || 'ATLAS');
-}
-
-export function sourceIdLabel(): string {
-  return String(getReviewConfig().source_id_label || 'SLOID');
-}
-
-// The timetable side of a route comparison: routes and variants come from GTFS, not from the stop registry.
-export function routeSourceLabel(): string {
-  return String(getReviewConfig().route_source_label || 'GTFS');
-}
-
-export function sourceLabelHtml(): string {
-  return escapeHtml(sourceLabel());
-}
-
-export function sourceIdLabelHtml(): string {
-  return escapeHtml(sourceIdLabel());
-}
-
 // 49452 -> "49,452": counts shown to people, grouped by thousands.
 export function formatCount(value: number | string | null | undefined): string {
   return Number(value || 0).toLocaleString('en-US');
 }
 
-export function hasCapability(name: string): boolean {
-  return getReviewConfig().capabilities?.[name] !== false;
-}
-
-export interface SourceUrlInput {
-  id?: string | number | null;
-  sloid?: string | null;
-  uic_ref?: string | null;
-}
-
-export function sourceUrl(data: SourceUrlInput): string | null {
-  const template = getReviewConfig().source_url_template;
-  if (!template) return null;
-  let complete = true;
-  const url = template.replace(/\{(id|sloid|uic_ref)\}/g, (_, key: 'id' | 'sloid' | 'uic_ref') => {
-    const value = key === 'id' ? (data.sloid ?? data.id) : data[key];
-    if (value == null || value === '') complete = false;
-    return encodeURIComponent(value == null ? '' : String(value));
-  });
-  return complete && /^https?:\/\//i.test(url) ? url : null;
+// The ATLAS page of a stop's service point, found by its UIC number.
+export function atlasUrl(data: { uic_ref?: string | null }): string | null {
+  if (!data.uic_ref) return null;
+  return `https://atlas.app.sbb.ch/service-point-directory/service-points/${encodeURIComponent(data.uic_ref)}/traffic-point-elements`;
 }
 
 export type MessageType = 'success' | 'error' | 'warning' | 'info';

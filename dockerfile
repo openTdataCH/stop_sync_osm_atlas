@@ -39,7 +39,6 @@ COPY --chown=app:app backend ./backend
 COPY --chown=app:app templates ./templates
 COPY --chown=app:app static ./static
 COPY --chown=app:app migrations ./migrations
-COPY --chown=app:app config ./config
 COPY --chown=app:app documentation ./documentation
 COPY --from=engine --chown=app:app /documentation ./engine/documentation
 COPY --from=engine --chown=app:app /pyproject.toml ./engine/pyproject.toml

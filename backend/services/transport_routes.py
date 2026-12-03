@@ -1,9 +1,16 @@
+import re
+
 from flask import current_app as app
 
 from backend.extensions import db
 from backend.models import Itinerary, ItineraryMatch, LineFamily, LineFamilyMatch, StopCall
 
-from backend.services.source_config import normalize_route_search_id
+
+def normalize_route_search_id(route_id):
+    """A route ID with its timetable year replaced, as stored: 11-T-j25-1 becomes 11-T-jXX-1."""
+    if not route_id:
+        return None
+    return re.sub(r'-j\d+', '-jXX', str(route_id))
 
 
 def _clean_text(value):

@@ -60,10 +60,6 @@ async function flushPromises(): Promise<void> {
 describe('Permalinks', () => {
   beforeEach(() => {
     jest.useFakeTimers();
-    window.ReviewConfig = {
-      map_min_zoom: 8,
-      map_bounds: LIMITS.maxBounds,
-    };
   });
 
   afterEach(() => {

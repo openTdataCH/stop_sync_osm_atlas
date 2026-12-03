@@ -207,7 +207,10 @@ describe('Routes preview maps', () => {
     panel.open = true;
     panel.dispatchEvent(new Event('toggle'));
 
-    expect(createCoreSpy.mock.calls[0]![0].mapOptions?.maxBounds).toBeNull();
+    expect(createCoreSpy.mock.calls[0]![0].mapOptions?.maxBounds).toEqual([
+      [45.5, 5.5],
+      [48, 11],
+    ]);
     const renderedMarkers = layers.markers.markers as FakeMarker[];
     expect(renderedMarkers.map((marker) => marker.position)).toEqual([
       [47, 8],

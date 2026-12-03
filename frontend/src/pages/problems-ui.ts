@@ -8,10 +8,6 @@ import { toPublicOsmParam } from '../shared/osm';
 import {
   escapeHtml,
   formatCount,
-  routeSourceLabel,
-  sourceIdLabel,
-  sourceIdLabelHtml,
-  sourceLabelHtml,
 } from '../shared/utils';
 import { loadContextData, clearContextData, renderProblem } from './problems-map';
 import {
@@ -176,7 +172,7 @@ export function generateAttributeComparisonHtml(problem: StopData): string {
     intent = 'Attribute mismatch, Operator';
   }
 
-  const atlasRows: Array<[string, string]> = [[sourceIdLabel(), problem.sloid || '-']];
+  const atlasRows: Array<[string, string]> = [['SLOID', problem.sloid || '-']];
   const osmRows: Array<[string, string]> = [['Node ID', problem.osm_node_id || '-']];
 
   if (mismatches.length > 0) {
@@ -199,7 +195,7 @@ export function generateAttributeComparisonHtml(problem: StopData): string {
     `</div>` +
     `<div class="attribute-mini-popups">` +
     `<div class="atlas-match attribute-mini-popup">` +
-    `<h5>${sourceLabelHtml()}</h5>` +
+    '<h5>ATLAS</h5>' +
     `<table class="popup-table mb-0">${atlasRowsHtml}</table>` +
     `</div>` +
     `<div class="osm-match attribute-mini-popup">` +
@@ -219,20 +215,19 @@ function generateDistanceDetailsHtml(problem: StopData): string {
   const distanceText = distance !== null ? String(distance) : 'unknown';
   return (
     `<div class="problem-section-item"><div class="alert alert-info mb-0">` +
-    `<small><i class="fas fa-info-circle"></i> The matched ${sourceLabelHtml()} and OSM points are ${distanceText} m apart.</small>` +
+    `<small><i class="fas fa-info-circle"></i> The matched ATLAS and OSM points are ${distanceText} m apart.</small>` +
     `</div></div>`
   );
 }
 
 function generateDisusedDetailsHtml(problem: StopData): string {
-  const source = sourceLabelHtml();
   const lifecycle = escapeHtml(problem.osm_lifecycle || 'disused');
   const isConflict = Number(problem.priority) === 1;
   const reason = isConflict
-    ? `${source} still lists a stop with the same UIC reference, and that stop has no OSM partner.`
+    ? 'ATLAS still lists a stop with the same UIC reference, and that stop has no OSM partner.'
     : 'Apps still treat it as a stop: it keeps an unprefixed stop tag (such as <code>public_transport=platform</code>), or a route relation still lists it.';
   const action = isConflict
-    ? `Check on the ground. If the stop is in service, remove the lifecycle prefix in OSM; if it is gone, the ${source} entry is outdated.`
+    ? `Check on the ground. If the stop is in service, remove the lifecycle prefix in OSM; if it is gone, the ATLAS entry is outdated.`
     : 'Prefix or remove the remaining stop tags, and remove the element from route relations that no longer serve it. All its tags are listed in the OSM popup.';
   return (
     `<div class="problem-section-item"><div class="alert ${isConflict ? 'alert-danger' : 'alert-warning'} mb-0">` +
@@ -242,15 +237,13 @@ function generateDisusedDetailsHtml(problem: StopData): string {
 }
 
 function generateIdentifierDetailsHtml(problem: StopData): string {
-  const idLabel = sourceIdLabelHtml();
-  const source = sourceLabelHtml();
   const tags = problem.osm_tags ?? {};
   const rows = IDENTIFIER_KEYS.filter((key) => Boolean(tags[key])).map(
     (key) => `<tr><td><code>${key}</code></td><td><code>${escapeHtml(tags[key])}</code></td></tr>`,
   );
   if (problem.sloid) {
     rows.push(
-      `<tr><td>Matched ${source} ${idLabel}</td><td><code>${escapeHtml(problem.sloid)}</code></td></tr>`,
+      `<tr><td>Matched ATLAS SLOID</td><td><code>${escapeHtml(problem.sloid)}</code></td></tr>`,
     );
   }
 
@@ -260,21 +253,21 @@ function generateIdentifierDetailsHtml(problem: StopData): string {
       ? [
           'alert-danger',
           'exclamation-circle',
-          `Its ${idLabel} names a ${source} platform more than 150 m away, so matching ignored it.`,
+          'Its SLOID names an ATLAS platform more than 150 m away, so matching ignored it.',
           'It was probably copied from another stop: check which platform this element is, and correct the tag.',
         ]
       : pr === 2
         ? [
             'alert-warning',
             'exclamation-triangle',
-            `Its ${idLabel} names no ${source} platform.`,
-            `It may be outdated or mistyped: look the platform up in ${source} and correct the tag.`,
+            'Its SLOID names no ATLAS platform.',
+            'It may be outdated or mistyped: look the platform up in ATLAS and correct the tag.',
           ]
         : [
             'alert-info',
             'info-circle',
-            `A value is not a ${idLabel}, which has the form <code>ch:1:sloid:…</code>.`,
-            `It may hold another number, such as a UIC code: replace it with the platform's ${idLabel}, or remove it.`,
+            'A value is not a SLOID, which has the form <code>ch:1:sloid:…</code>.',
+            "It may hold another number, such as a UIC code: replace it with the platform's SLOID, or remove it.",
           ];
 
   return (
@@ -288,7 +281,7 @@ function generateUnmatchedDetailsHtml(problem: StopData): string {
     problem.stop_type === 'atlas_unmatched' || (Boolean(problem.sloid) && !problem.osm_node_id);
   return (
     `<div class="problem-section-item"><div class="alert alert-info mb-0">` +
-    `<small><i class="fas fa-info-circle"></i> This ${isAtlas ? sourceLabelHtml() : 'OSM'} entry has no counterpart under current matching rules.</small>` +
+    `<small><i class="fas fa-info-circle"></i> This ${isAtlas ? 'ATLAS' : 'OSM'} entry has no counterpart under current matching rules.</small>` +
     `</div></div>`
   );
 }
@@ -370,7 +363,7 @@ function generateRouteContradictionDetailsHtml(problem: StopData): string {
         ? 'the gtfs_shared_route match'
         : 'the current matched pair';
 
-  const atlasRowsHtml = buildRouteRowsHtml(sourceIdLabel(), problem.sloid, atlasRoutes);
+  const atlasRowsHtml = buildRouteRowsHtml('SLOID', problem.sloid, atlasRoutes);
   const osmRowsHtml = buildRouteRowsHtml('Node ID', problem.osm_node_id, osmRoutes);
 
   return `
@@ -380,7 +373,7 @@ function generateRouteContradictionDetailsHtml(problem: StopData): string {
       </div>
       <div class="attribute-mini-popups">
         <div class="atlas-match attribute-mini-popup">
-          <h5>${escapeHtml(routeSourceLabel())} Routes</h5>
+          <h5>GTFS Routes</h5>
           <table class="popup-table mb-0">${atlasRowsHtml}</table>
         </div>
         <div class="osm-match attribute-mini-popup">
@@ -402,7 +395,7 @@ function formatDuplicateCoords(
 }
 
 function buildDuplicateRowHtml(member: StopData, isOsm: boolean): string {
-  const badge = `<span class="badge-pill-outline ${isOsm ? 'badge-pill-outline--osm' : 'badge-pill-outline--atlas'}">${isOsm ? 'OSM' : sourceLabelHtml()}</span>`;
+  const badge = `<span class="badge-pill-outline ${isOsm ? 'badge-pill-outline--osm' : 'badge-pill-outline--atlas'}">${isOsm ? 'OSM' : 'ATLAS'}</span>`;
   const ident = isOsm ? member.osm_node_id || '-' : member.sloid || '-';
   const name = isOsm
     ? member.osm_name || member.osm_uic_name || '-'

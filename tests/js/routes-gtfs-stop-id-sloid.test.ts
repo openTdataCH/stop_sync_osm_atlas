@@ -352,16 +352,6 @@ describe('Routes GTFS stop_id/SLOID map adapter', () => {
       </script>
     `;
 
-    window.ReviewConfig = {
-      map_center: [46.8, 8.2],
-      map_zoom: 8,
-      map_min_zoom: 8,
-      map_bounds: [
-        [45.5, 5.5],
-        [48, 11],
-      ],
-    };
-
     const bounds: MockBounds = {
       getSouth: () => 46,
       getWest: () => 7,

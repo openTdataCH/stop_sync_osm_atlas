@@ -15,6 +15,8 @@ Changes to the [result bundle contract](../engine/documentation/Result%20bundle%
 - **Playwright E2E and importer property tests** — Added browser E2E smoke/layout tests (`tests/e2e/`) and Hypothesis tests covering all eight importer classification cases. See [A4.2](4.2%20JavaScript%20tests.md).
 - **Quality checks and dashboard** — Upgraded Code Map to the TypeScript TypeChecker, enforced module dependencies via `quality/modules.json`, and kept the last downloaded `/quality` results visible until CI finishes. See [A4.3](4.3%20Code%20quality.md).
 - **UI, accessibility and shared CSS** — Added timeline hover highlights and ARIA labels on `/data`, improved `/quality` badge tooltips, added the ATLAS icon to header stats, and consolidated repeated styles into shared CSS components. See [A2.7](2.7%20Colours%20and%20styles.md) and [A3.5](3.5%20Pipeline%20progress.md).
+- **Swiss-only review application** — Removed the review configuration (`REVIEW_CONFIG`, `config/*.json`): the website always shows ATLAS, SLOID and GTFS, with every view and a map of Switzerland. The engine stays source-neutral. The example-bundle demo is gone; the UI needs one run of the Swiss pipeline. See [A3](3.%20Application%20architecture%20%26%20deployment.md#swiss-application-source-neutral-engine).
+- **Short SLOID search** — The map search accepts a platform SLOID without `ch:1:sloid:`, such as `72373:0:3`, and no longer accepts `source:`. Map links write a SLOID filter as `search=ch:1:sloid:…`; older `source:` links still open. See [A2.2](2.2%20Filter%20and%20search%20logic.md#accepted-formats).
 - **Switched to [Engine 0.3.0](../engine/documentation/Changelog.md#version-030)**
 
 ## Version 0.7.0

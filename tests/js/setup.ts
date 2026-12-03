@@ -82,7 +82,6 @@ const leafletMock = {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  delete window.ReviewConfig;
   delete window.initialPipelineStatus;
   delete window.latestPipelineStatus;
 });

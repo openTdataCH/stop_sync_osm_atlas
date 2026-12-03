@@ -60,16 +60,6 @@ function createLayerGroup(): MockLayerGroup {
   return group;
 }
 
-const SWISS_CONFIG = {
-  map_center: [47.3769, 8.5417] as [number, number],
-  map_zoom: 14,
-  map_min_zoom: 8,
-  map_bounds: [
-    [45.5, 5.5],
-    [48, 11],
-  ] as [[number, number], [number, number]],
-};
-
 describe('Index map adapter', () => {
   const originalFetch = window.fetch;
   const originalL = (globalThis as unknown as { L: unknown }).L;
@@ -212,7 +202,6 @@ describe('Index map adapter', () => {
   }
 
   beforeEach(() => {
-    window.ReviewConfig = { ...SWISS_CONFIG };
     document.body.innerHTML = '<div id="map"></div><div id="zoomBannerInfo" class="d-none"></div>';
     setupSpies();
     IndexMapPage.init();
@@ -240,8 +229,8 @@ describe('Index map adapter', () => {
       expect.objectContaining({
         container: 'map',
         view: {
-          center: [47.3769, 8.5417],
-          zoom: 14,
+          center: [46.8, 8.2],
+          zoom: 8,
         },
         mapOptions: expect.objectContaining({
           minZoom: 8,

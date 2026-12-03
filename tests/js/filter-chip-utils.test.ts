@@ -58,11 +58,10 @@ describe('FilterChipUtils', () => {
   });
 
   test('builds problem chips with shared problem type labels and wires removal callbacks', () => {
-    window.ReviewConfig = { source_id_label: 'StopID' };
     const groups = generateProblemChipGroups(['distance', 'identifier'], [1, 2]);
     expect(groups).toHaveLength(2);
     expect(groups[0]).toContain('Distance');
-    expect(groups[0]).toContain('OSM StopID');
+    expect(groups[0]).toContain('OSM SLOID');
     expect(groups[1]).toContain('Priority P1');
 
     const container = document.createElement('div');

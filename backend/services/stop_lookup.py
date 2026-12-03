@@ -134,7 +134,7 @@ def lookup_payload(query):
     rows, truncated = find_stops(query)
     return {
         'query': query,
-        'source_label': current_app.config['REVIEW_CONFIG']['source_label'],
+        'source_label': 'ATLAS',
         'snapshot': snapshot_info(),
         'count': len(rows),
         'truncated': truncated,
@@ -161,11 +161,10 @@ def linked_stop(args):
     if not rows:
         return None
 
-    source_label = current_app.config['REVIEW_CONFIG']['source_label']
     stops = [serialize_stop(row) for row in rows]
     # The link names one side; the rows' other sides are its matches.
     side, other_side = ('osm', 'source') if 'sloid' not in query else ('source', 'osm')
-    labels = {'source': source_label, 'osm': 'OSM'}
+    labels = {'source': 'ATLAS', 'osm': 'OSM'}
 
     def identifier(stop_side, element):
         return element['id'] if stop_side == 'osm' else element['sloid']

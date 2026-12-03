@@ -4,7 +4,7 @@
  * their buttons.
  */
 import type { RouteSummary } from '../../types/api';
-import { sourceIdLabelHtml, sourceLabelHtml } from '../shared/utils';
+
 import {
   buildAtlasRows,
   buildBubbleFooterHtml,
@@ -194,8 +194,8 @@ function buildGtfsRows(
   if (options.includeSummaryCounts && 'matched_sloid_count' in data) {
     const mappingMethodRow = buildMappingMethodRow(data.matched_sloids);
     if (mappingMethodRow) rows.push(mappingMethodRow);
-    rows.push([`Matched ${sourceIdLabelHtml()}s`, String(data.matched_sloid_count || 0)]);
-    rows.push([`${sourceLabelHtml()} Candidates`, String(data.candidate_atlas_count || 0)]);
+    rows.push(['Matched SLOIDs', String(data.matched_sloid_count || 0)]);
+    rows.push(['ATLAS Candidates', String(data.candidate_atlas_count || 0)]);
   }
 
   if (options.includeMatchMetadata && 'match_method' in data) {

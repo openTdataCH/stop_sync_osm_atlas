@@ -5,10 +5,7 @@
 import { buildOsmBrowseUrl, buildOsmEditorUrl } from '../shared/osm';
 import {
   escapeHtml,
-  hasCapability,
-  routeSourceLabel,
-  sourceLabelHtml,
-  sourceUrl,
+  atlasUrl,
 } from '../shared/utils';
 import {
   buildAtlasDataFromStop,
@@ -128,10 +125,10 @@ export function buildMatchPairs(stop: PopupStopData): MatchPair[] {
 }
 
 function compareSourceHeadHtml(type: 'atlas' | 'osm', data: AtlasBubbleData & OsmBubbleData): string {
-  const label = type === 'atlas' ? sourceLabelHtml() : 'OSM';
+  const label = type === 'atlas' ? 'ATLAS' : 'OSM';
   const url =
     type === 'atlas'
-      ? sourceUrl(data)
+      ? atlasUrl(data)
       : hasValue(data.osm_node_id)
         ? buildOsmBrowseUrl(data.osm_node_id)
         : null;
@@ -245,11 +242,11 @@ function buildPairDetailsHtml(
 ): string {
   const details: Array<{ source: 'atlas' | 'osm'; label: string; html: string | null }> = [];
 
-  if (!options.hideRoutesAndNotes && hasCapability('routes')) {
+  if (!options.hideRoutesAndNotes) {
     const routeOptions = { enableRouteLink: options.enableRouteLinks === true };
     details.push({
       source: 'atlas',
-      label: `${routeSourceLabel()} routes`,
+      label: 'GTFS routes',
       html: normalizeRoutes(atlas.routes_gtfs).length
         ? formatAtlasRouteList(atlas.routes_gtfs, routeOptions)
         : null,
@@ -302,7 +299,7 @@ function buildCompareViewHtml(
   const { atlas, osm } = pair;
   const cell = (value: string | null): string =>
     hasValue(value) && value ? value : '<span class="popup-compare-missing">–</span>';
-  const diffTitle = `${sourceLabelHtml()} and OSM differ`;
+  const diffTitle = 'ATLAS and OSM differ';
 
   const fieldRows = buildCompareRows(atlas, osm, options)
     .map((row) => {

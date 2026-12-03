@@ -49,10 +49,6 @@ Run `deactivate` before setting up a separate application environment.
 
 To upgrade the engine, put the new SHA in `engine.ref` and commit it. The meaning of package versions, Git tags, SHA pins and schema versions is documented in [Dependencies and builds](documentation/3.1%20Dependencies%20and%20builds.md#engine-release-identity-and-deployment-pin).
 
-## Run the review app with example results
-
-With Docker Desktop and Compose v2, a small synthetic bundle runs the website without a matching run or an engine installation: follow [Try it with the example bundle](documentation/1.1%20Bundle%20import%20and%20publication.md#try-it-with-the-example-bundle). Its commands set `REVIEW_CONFIG` to a presentation without Swiss specifics; matching policies live in the engine, not in that configuration.
-
 ## Run the Swiss deployment pipeline
 
 ```bash
@@ -93,7 +89,7 @@ The full command builds the Python 3.13 and Node 22 tooling, keeps the app and e
 
 ## Contributing and documentation
 
-Start with the [contributor guide](documentation/Contributing.md). A matching-rule contribution can use a tiny offline fixture; a UI contribution can use the example bundle. No national download is required to begin.
+Start with the [contributor guide](documentation/Contributing.md). A matching-rule contribution can use a tiny offline fixture, with no national download; a UI contribution needs one run of the [Swiss deployment pipeline](#run-the-swiss-deployment-pipeline).
 
 - [Documentation overview](documentation/0.%20User%20guide.md)
 - [Glossary](documentation/0.4%20Glossary.md)

@@ -75,14 +75,10 @@ import {
   buildErrorMessage,
   escapeHtml,
   formatCount,
-  hasCapability,
   isAbortError,
   isMobileViewport,
   notify,
   showTemporaryMessage,
-  sourceIdLabel,
-  sourceLabel,
-  sourceLabelHtml,
   type QueryParams,
 } from '../shared/utils';
 import {
@@ -703,7 +699,7 @@ function prepareZoomBanner(policy: ViewportPolicy): void {
   if (!policy.hasAnyActiveFilter) {
     setZoomBannerText(
       policy.isLowZoom
-        ? `Showing only unmatched ${sourceLabel()} stops. Zoom in to see all.`
+        ? 'Showing only unmatched ATLAS stops. Zoom in to see all.'
         : 'Showing some stops here. Zoom in to see all.',
     );
   }
@@ -1073,7 +1069,7 @@ export function fetchAndCenterSpecificStop(
   switch (identifierType) {
     case 'atlas':
       backendIdentifierType = 'sloid';
-      typeName = `${sourceLabel()} ${sourceIdLabel()}`;
+      typeName = 'ATLAS SLOID';
       break;
     case 'osm':
       backendIdentifierType = 'osm_node_id';
@@ -1211,7 +1207,6 @@ export function openRouteVariantsFromUrl(): Promise<boolean> {
   const gtfs = (params.get('gtfs_variant') ?? '').trim();
   const osm = (params.get('osm_variant') ?? '').trim();
   if (!gtfs && !osm) return Promise.resolve(false);
-  if (!hasCapability('routes')) return Promise.resolve(false);
 
   const filters = getFiltersController();
   const fitView = !parseMapHash(window.location.hash) && !parseStopPermalink(window.location.search);
@@ -1295,7 +1290,7 @@ export function updateHeaderSummary(): void {
           summaryHtml += `<div class="header-summary__stat"><img class="header-summary__stat-icon" src="/static/osm.svg" alt="OSM icon">${formatCount(totalOSM)} OSM stops, <span class="header-summary__rate header-summary__rate--success">${osmPercentage}% matched</span></div>`;
         }
         if (totalATLAS > 0) {
-          summaryHtml += `<div class="header-summary__stat"><img class="header-summary__stat-icon" src="/static/atlas.svg" alt="ATLAS icon">${formatCount(totalATLAS)} ${sourceLabelHtml()} stops, <span class="header-summary__rate header-summary__rate--primary">${atlasPercentage}% matched</span></div>`;
+          summaryHtml += `<div class="header-summary__stat"><img class="header-summary__stat-icon" src="/static/atlas.svg" alt="ATLAS icon">${formatCount(totalATLAS)} ATLAS stops, <span class="header-summary__rate header-summary__rate--primary">${atlasPercentage}% matched</span></div>`;
         }
 
         if (!summaryHtml) {
@@ -1360,7 +1355,7 @@ export function initMap(options: InitMapOptions = {}): void {
   });
 
   map = indexMapCore.map;
-  legendControl = addMapLegend(map, { sourceLabel: sourceLabel() });
+  legendControl = addMapLegend(map);
   popupController = createIndexPopupController();
   markerRegistry = createIndexMarkerRegistry(markersLayer);
   viewportLoader = createIndexViewportLoader(map);

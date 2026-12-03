@@ -1,6 +1,6 @@
-# {{ review_config.title }}
+# OSM & ATLAS Synchronization
 
-> Compares the public transport stops in OpenStreetMap (OSM) with {{ review_config.source_label }}, the reference stop list, and lists the differences as problems to fix. Read-only and public; no account is needed.
+> Compares the public transport stops in OpenStreetMap (OSM) with ATLAS, the reference stop list, and lists the differences as problems to fix. Read-only and public; no account is needed.
 
 The data is one published snapshot, refreshed by a scheduled pipeline. The map and list pages draw their content with JavaScript, so a client that does not run it sees no stop data there. Use the lookup below instead.
 
@@ -9,7 +9,7 @@ The data is one published snapshot, refreshed by a scheduled pipeline. The map a
 `GET /api/lookup` returns every match of a stop as JSON, with distances, match types, problems and OSM tags. Give one of:
 
 - `osm=node/<id>` or `osm=way/<id>`: an OSM element, written as on openstreetmap.org
-- `sloid=<id>`: a {{ review_config.source_label }} stop, by its {{ review_config.source_id_label }}
+- `sloid=<id>`: an ATLAS stop, by its SLOID
 - `uic_ref=<station number>`: every stop of a station, on both sides
 
 A stop can be matched to several stops of the other source; the response lists them all, closest first. An unknown stop returns `"count": 0`. Limit: 60 requests per minute.

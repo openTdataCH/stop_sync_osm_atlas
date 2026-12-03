@@ -1,8 +1,8 @@
 {% extends "layouts/map.html" %}
 
 {% from "components/_components.html" import stats_overlay, top_filters_overlay, doc_link with context %}
-{% block title %}Public Transport Data Problems | {{ review_config.title }}{% endblock %}
-{% block meta_description %}Explore missing, duplicate, distant, and contradictory public transport stop data between OpenStreetMap and {{ review_config.source_label }}.{% endblock %}
+{% block title %}Public Transport Data Problems | OSM &amp; ATLAS Synchronization{% endblock %}
+{% block meta_description %}Explore missing, duplicate, distant, and contradictory public transport stop data between OpenStreetMap and ATLAS.{% endblock %}
 
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/problems.css') }}">
@@ -105,7 +105,7 @@
                   <div class="form-check">
                     <input type="checkbox" class="filter-problem-type form-check-input" id="filterProblemTypeIdentifier" value="identifier">
                     <label class="form-check-label" for="filterProblemTypeIdentifier">
-                      OSM {{ review_config.source_id_label }}
+                      OSM SLOID
                       <span class="badge filter-count-badge ms-2" id="typeCountIdentifier">0</span>
                     </label>
                   </div>
@@ -113,16 +113,16 @@
               </div>
             </div>
 
-            <!-- {{ review_config.source_label }} Operator -->
+            <!-- ATLAS Operator -->
             <div class="dropdown filter-item mx-1">
               <button class="btn bg-body text-body btn-sm dropdown-toggle rounded-pill px-3 shadow-sm fw-bold"
                 type="button" id="atlasDropdownProblems" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" data-bs-auto-close="outside">
-                {{ review_config.source_label }} Operator
+                ATLAS Operator
               </button>
               <div class="dropdown-menu shadow-lg border-0 p-3" aria-labelledby="atlasDropdownProblems"
                 style="width: 320px; max-height: 60vh; overflow-y: auto;">
                 <div class="form-group mb-0">
-                  <label for="atlasOperatorFilterProblems" class="fw-bold small text-uppercase text-muted">{{ review_config.source_label }} Operator</label>
+                  <label for="atlasOperatorFilterProblems" class="fw-bold small text-uppercase text-muted">ATLAS Operator</label>
                   <div id="atlasOperatorFilterProblems"></div>
                 </div>
               </div>

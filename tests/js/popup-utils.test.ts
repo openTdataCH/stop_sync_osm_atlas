@@ -7,6 +7,7 @@ import {
   PopupUtils,
   toggleCollapsible,
 } from '../../frontend/src/components/popup-utils';
+import { generateSingleAtlasBubbleHtml } from '../../frontend/src/components/popup-renderer';
 
 describe('PopupUtils route formatting and controls', () => {
   afterEach(() => {
@@ -126,5 +127,15 @@ describe('PopupUtils route formatting and controls', () => {
     expect(normalizeRoutes('[{"route_id":"1"}]')).toEqual([{ route_id: '1' }]);
     expect(normalizeRoutes('not-json')).toEqual([]);
     expect(PopupUtils.toggleCollapsible).toBe(toggleCollapsible);
+  });
+});
+
+describe('ATLAS stop popup', () => {
+  test('links to the service point in ATLAS by its UIC number, when it has one', () => {
+    const stop = { sloid: 'ch:1:sloid:3000:501:33', atlas_lat: 47.4, atlas_lon: 8.5 };
+    expect(generateSingleAtlasBubbleHtml({ ...stop, uic_ref: '8503000' }, true)).toContain(
+      'https://atlas.app.sbb.ch/service-point-directory/service-points/8503000/traffic-point-elements',
+    );
+    expect(generateSingleAtlasBubbleHtml(stop, true)).not.toContain('atlas.app.sbb.ch');
   });
 });

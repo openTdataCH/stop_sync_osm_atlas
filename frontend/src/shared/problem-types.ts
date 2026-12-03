@@ -4,7 +4,6 @@
  * Kept in sync with `backend/services/problem_filters.py::VISIBLE_PROBLEM_TYPES`,
  * `templates/pages/problems.html`, and `/docs/stop_problems`.
  */
-import { sourceIdLabel } from './utils';
 
 export type ProblemTypeKey =
   | 'attributes'
@@ -116,7 +115,7 @@ export function getProblemTypeLabel(type: string): string {
     case 'disused':
       return 'Disused OSM';
     case 'identifier':
-      return `OSM ${sourceIdLabel()}`;
+      return 'OSM SLOID';
     default:
       return String(type || '')
         .replace(/_/g, ' ')

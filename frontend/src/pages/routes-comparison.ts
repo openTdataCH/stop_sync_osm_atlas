@@ -60,7 +60,6 @@ interface CounterpartLink {
 }
 
 interface RenderScoreOptions {
-  sourceLabel: string;
   saved?: boolean;
   relationId?: string | number | null;
   candidateLabel?: string;
@@ -344,7 +343,6 @@ function foldMatchedRuns(
 function renderRows(
   list: HTMLElement,
   rows: readonly ComparisonRow[] | null | undefined,
-  sourceLabel: string,
   single: boolean,
 ): void {
   list.replaceChildren();
@@ -352,7 +350,7 @@ function renderRows(
   const items = (rows ?? []).map((row) => {
     const kind = rowKind(row);
     const node = element('li', `comparison-row comparison-row--${kind}`);
-    node.appendChild(renderStop(row.gtfs, 'gtfs', single ? '' : `Not in ${sourceLabel}`));
+    node.appendChild(renderStop(row.gtfs, 'gtfs', single ? '' : 'Not in GTFS'));
     node.appendChild(renderLink(row));
     node.appendChild(renderStop(row.osm, 'osm', single ? '' : 'Not in OSM'));
     if (kind === 'platform') {
@@ -400,7 +398,7 @@ function renderScore(
     element(
       'span',
       '',
-      `${gtfsStopCount - matchedStopCount} only in ${options.sourceLabel}` +
+      `${gtfsStopCount - matchedStopCount} only in GTFS` +
         ` · ${osmStopCount - matchedStopCount} only in OSM` +
         (platforms ? ` · ${platforms} at another platform` : ''),
     ),
@@ -498,7 +496,6 @@ function fetchComparisonOptions(
 
 function createSavedController(section: HTMLElement): ComparisonController {
   const panel = section.closest<HTMLDetailsElement>('details');
-  const sourceLabel = section.dataset.sourceLabel || 'GTFS';
   const list = section.querySelector<HTMLElement>('[data-comparison-results]');
   const summary = section.querySelector<HTMLElement>('[data-comparison-summary]');
   const empty = section.querySelector<HTMLElement>('[data-comparison-empty]');
@@ -526,12 +523,11 @@ function createSavedController(section: HTMLElement): ComparisonController {
       return;
     }
     renderScore(summary, comparison, {
-      sourceLabel,
       saved: true,
       relationId: variant?.osm_relation_id,
     });
     const rows = comparison.rows ?? [];
-    renderRows(list, rows, sourceLabel, false);
+    renderRows(list, rows, false);
     if (rows.length === 0) {
       empty.hidden = false;
       empty.textContent = 'No stop sequence is available for these variants.';
@@ -556,12 +552,11 @@ function createExploreController(section: HTMLElement): ComparisonController {
     section.querySelector<T>(`[data-comparison-${name}]`);
 
   const panel = section.closest<HTMLDetailsElement>('details');
-  const sourceLabel = section.dataset.sourceLabel || 'GTFS';
   const fixedSource: ComparisonSource = section.dataset.fixedSource === 'osm' ? 'osm' : 'gtfs';
   const fixedId = section.dataset.fixedItineraryId ?? '';
   const candidateSource: ComparisonSource = fixedSource === 'gtfs' ? 'osm' : 'gtfs';
-  const candidateLabel = candidateSource === 'gtfs' ? sourceLabel : 'OSM';
-  const fixedLabel = fixedSource === 'gtfs' ? sourceLabel : 'OSM';
+  const candidateLabel = candidateSource === 'gtfs' ? 'GTFS' : 'OSM';
+  const fixedLabel = fixedSource === 'gtfs' ? 'GTFS' : 'OSM';
 
   const picker = find('picker');
   const trigger = find<HTMLButtonElement>('trigger');
@@ -770,7 +765,7 @@ function createExploreController(section: HTMLElement): ComparisonController {
 
   function showFixedStops(): void {
     if (!variant?.stop_comparison) return;
-    renderRows(results!, variant.stop_comparison.rows, sourceLabel, true);
+    renderRows(results!, variant.stop_comparison.rows, true);
   }
 
   function clearComparison(): void {
@@ -797,7 +792,6 @@ function createExploreController(section: HTMLElement): ComparisonController {
     }
     status!.replaceChildren();
     renderScore(summary!, data, {
-      sourceLabel,
       candidateLabel,
       fixedLabel,
       candidateMatched: Boolean(candidate?.is_matched),
@@ -808,7 +802,7 @@ function createExploreController(section: HTMLElement): ComparisonController {
       relationId: data.osm ? data.osm.source_itinerary_id : null,
     });
     const comparisonRows = data.rows ?? [];
-    renderRows(results!, comparisonRows, sourceLabel, false);
+    renderRows(results!, comparisonRows, false);
     comparisonShown = true;
     empty!.hidden = comparisonRows.length > 0;
     if (!empty!.hidden) {

@@ -8,10 +8,7 @@ import type { AtlasMatchRow, OsmMatchRow, StopData } from '../../types/api';
 import { buildOsmBrowseUrl, buildOsmEditorUrl } from '../shared/osm';
 import {
   escapeHtml,
-  hasCapability,
-  sourceIdLabelHtml,
-  sourceLabelHtml,
-  sourceUrl,
+  atlasUrl,
 } from '../shared/utils';
 import {
   createCollapsible,
@@ -304,11 +301,10 @@ export function buildBubbleHeader(
   let linkHtml = '';
 
   if (type === 'atlas') {
-    const label = sourceLabelHtml();
-    headerText += `${label} Stop`;
-    const resolvedUrl = sourceUrl(data);
+    headerText += 'ATLAS Stop';
+    const resolvedUrl = atlasUrl(data);
     if (resolvedUrl) {
-      linkHtml = ` <a href="${escapeHtml(resolvedUrl)}" target="_blank" rel="noopener noreferrer">(view on ${label})</a>`;
+      linkHtml = ` <a href="${escapeHtml(resolvedUrl)}" target="_blank" rel="noopener noreferrer">(view on ATLAS)</a>`;
     }
   } else {
     headerText += 'OSM Node';
@@ -383,7 +379,7 @@ function buildBubbleCollapsibles(
   options: PopupRenderOptions = {},
 ): CollapsibleResult[] {
   const collapsibles: CollapsibleResult[] = [];
-  if (!hideRoutesAndNotes && hasCapability('routes')) {
+  if (!hideRoutesAndNotes) {
     const enableRouteLink = options.enableRouteLinks === true;
     const routes = type === 'atlas' ? data.routes_gtfs : data.routes_osm;
     const formattedRoutes =
@@ -436,7 +432,7 @@ export function buildAtlasRows(
       : '';
 
   rows.push([
-    sourceIdLabelHtml(),
+    'SLOID',
     unmatched ? escapeOrFallback(data.sloid) : buildFilterText(data.sloid, 'atlas', options),
   ]);
   if (hasValue(data.uic_ref)) {

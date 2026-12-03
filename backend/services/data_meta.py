@@ -29,7 +29,6 @@ def record_bundle_metadata(manifest: Dict[str, Any]) -> Dict[str, Any]:
         acquisition = {}
     return update_data_meta(
         active_run_id=manifest['run_id'],
-        source_capabilities=metadata.get('capabilities', []),
         acquisition={key: acquisition[key] for key in ('sources', 'last_overpass_query_at', 'osm_data_at', 'acquired_at')
                      if key in acquisition},
         last_overpass_query_at=acquisition.get('last_overpass_query_at'),

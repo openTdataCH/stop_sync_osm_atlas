@@ -3,7 +3,6 @@ from flask import Blueprint, make_response, render_template, request
 
 from backend.pages.pagination import ListPagination, bounded_int, page_range, per_page_choice
 from backend.services import route_listing
-from backend.services.source_config import route_source_label
 from backend.services.url_query import canonical_query_redirect
 
 
@@ -22,7 +21,7 @@ def _match_filter_labels() -> dict[str, str]:
         route_listing.ROUTE_MATCH_ALL: 'All',
         route_listing.ROUTE_MATCHED: 'Matched',
         route_listing.ROUTE_UNMATCHED: 'Unmatched',
-        route_listing.ROUTE_UNMATCHED_GTFS: f'Unmatched {route_source_label()}',
+        route_listing.ROUTE_UNMATCHED_GTFS: 'Unmatched GTFS',
         route_listing.ROUTE_UNMATCHED_OSM: 'Unmatched OSM',
     }
 
@@ -53,7 +52,7 @@ def _serialize_filter(values: list[str]) -> str:
 
 
 def _search_placeholder() -> str:
-    return f'Search {route_source_label()} or OSM route IDs'
+    return 'Search GTFS or OSM route IDs'
 
 
 def _route_listing_endpoint(active_view: str) -> str:

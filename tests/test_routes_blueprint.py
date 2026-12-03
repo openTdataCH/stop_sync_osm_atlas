@@ -95,12 +95,7 @@ def test_route_variants_place_matches_before_earlier_unmatched_directions(monkey
     assert row['osm_variant_count'] == 2
 
 
-@pytest.mark.parametrize("source_label,source_id_label", [("ATLAS", "SLOID"), ("City GTFS", "Stop ID")])
-def test_routes_template_uses_route_master_link_and_itinerary_relation(app, source_label, source_id_label):
-    app.config["REVIEW_CONFIG"].update({
-        "source_label": source_label, "source_id_label": source_id_label,
-        "capabilities": {"routes": True, "gtfs_identity": source_label == "ATLAS"},
-    })
+def test_routes_template_uses_route_master_link_and_itinerary_relation(app):
     route_rows = [
         {
             'display_mode': 'matched',
@@ -204,13 +199,9 @@ def test_routes_template_uses_route_master_link_and_itinerary_relation(app, sour
     assert 'data-mode="saved" data-variant-data="variantData1_1"' in rendered
     assert 'id="variantData1_1"' in rendered
     assert '"osm_relation_id": "777"' in rendered
-    # Routes and variants come from the timetable, whatever the stop registry is called.
-    assert 'data-source-label="GTFS"' in rendered
     assert 'GTFS variants: 1 | OSM variants: 1 | Matched: 1' in rendered
-    assert f'{source_label} Operator' in rendered
+    assert 'ATLAS Operator' in rendered
     assert 'also matched to' not in rendered
-    if source_label != "ATLAS":
-        assert 'href="/routes/gtfs-stop-id-sloid"' not in rendered
     assert 'Variants are experimental' in rendered
     assert 'are not yet a canonical OSM mapping target.' in rendered
     assert 'OSM to_name:' in rendered

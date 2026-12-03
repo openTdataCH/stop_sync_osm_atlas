@@ -19,7 +19,6 @@ from backend.models import (
     StopCall,
 )
 from backend.services.route_comparison import attach_stop_matches, compare_stop_calls, load_best_overlaps
-from backend.services.source_config import route_source_label
 
 
 ROUTE_MATCH_ALL = 'all'
@@ -347,7 +346,7 @@ def _route_item_from_summary(row, atlas_operator_map):
     if row.display_mode == 'matched':
         match_label = 'Matched'
     elif row.display_mode == 'gtfs_only':
-        match_label = f'Unmatched {route_source_label()}'
+        match_label = 'Unmatched GTFS'
     else:
         match_label = 'Non-GTFS OSM' if is_non_gtfs else 'Unmatched OSM'
 
@@ -762,7 +761,7 @@ def _build_direction_group(gtfs_itinerary, osm_itinerary, gtfs_calls, osm_calls,
         match_label = 'Matched variant'
         match_status = 'matched'
     elif gtfs_itinerary is not None:
-        match_label = f'Unmatched {route_source_label()} variant'
+        match_label = 'Unmatched GTFS variant'
         match_status = 'unmatched-gtfs'
     else:
         match_label = 'Unmatched OSM variant'

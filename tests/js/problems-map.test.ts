@@ -102,11 +102,6 @@ describe('ProblemsMap context loading', () => {
     const holder = globalThis as unknown as { L?: typeof Leaflet };
     previousLeaflet = holder.L;
 
-    window.ReviewConfig = {
-      map_center: [47.3769, 8.5417],
-      map_zoom: 12,
-    };
-
     requests = [];
     renderedChildLayers = [];
     contextLayer = {
@@ -397,7 +392,7 @@ describe('ProblemsMap context loading', () => {
     expect(createMapCoreSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         container: 'problemMap',
-        view: { center: [47.3769, 8.5417], zoom: 12 },
+        view: { center: [46.8, 8.2], zoom: 8 },
         mapOptions: expect.objectContaining({
           closePopupOnClick: false,
           zoomControl: false,

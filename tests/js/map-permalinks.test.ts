@@ -17,16 +17,6 @@ import * as Utils from '../../frontend/src/shared/utils';
 
 const POPUP_OPTIONS = { permalinks: true };
 
-const SWISS_CONFIG = {
-  map_center: [47.3769, 8.5417] as [number, number],
-  map_zoom: 14,
-  map_min_zoom: 8,
-  map_bounds: [
-    [45.5, 5.5],
-    [48, 11],
-  ] as [[number, number], [number, number]],
-};
-
 interface MockLayerGroup {
   addLayer: jest.Mock;
   removeLayer: jest.Mock;
@@ -149,7 +139,6 @@ describe('Index map permalinks', () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
-    window.ReviewConfig = { ...SWISS_CONFIG };
     document.body.innerHTML = '<div id="map"></div>';
     (globalThis as unknown as { L: unknown }).L = { layerGroup: jest.fn(createLayerGroup) };
 
@@ -259,7 +248,7 @@ describe('Index map permalinks', () => {
     IndexMapPage.destroy();
 
     openPage('/#map=16/52.5/13.4');
-    expect(mapCoreOptions.view).toEqual({ center: [47.3769, 8.5417], zoom: 14 });
+    expect(mapCoreOptions.view).toEqual({ center: [46.8, 8.2], zoom: 8 });
   });
 
   test('parses stop parameters into /api/stop_by_id identifiers and back', () => {

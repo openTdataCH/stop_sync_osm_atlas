@@ -2,7 +2,7 @@
   <div class="container-fluid">
     <!-- Brand -->
     <div class="navbar-brand d-flex text-nowrap mt-1">
-      <a class="navbar-brand-logo" href="{{ url_for('pages.index') }}" title="{{ review_config.title }}">
+      <a class="navbar-brand-logo" href="{{ url_for('pages.index') }}" title="OSM &amp; ATLAS Synchronization">
         <span class="brand-lockup" role="img" aria-label="OSM &amp; ATLAS">
           <img src="{{ url_for('static', filename='header/osm-logo.svg') }}" alt="" width="256" height="256"
             class="brand-lockup__osm-logo">
@@ -15,9 +15,9 @@
         </span>
       </a>
       <div class="navbar-brand-meta d-flex flex-column mt-1">
-        <a href="{{ url_for('pages.index') }}" title="{{ review_config.title }}"
+        <a href="{{ url_for('pages.index') }}" title="OSM &amp; ATLAS Synchronization"
           class="navbar-brand-title text-decoration-none">
-          <span class="fw-bold navbar-brand-text">{{ review_config.title }}</span>
+          <span class="fw-bold navbar-brand-text">OSM &amp; ATLAS Synchronization</span>
         </a>
         <a href="{{ url_for('docs.docs_page', page='changelog') }}" target="_blank" rel="noopener noreferrer"
           class="navbar-version navbar-version--brand">Version {{ app_version }}</a>
@@ -43,12 +43,10 @@
             href="{{ url_for('pages.problems') }}">Problems</a>
         </li>
 
-        {% if review_config.capabilities.routes %}
         <li class="nav-item">
           <a class="nav-link {%- if request.endpoint and request.endpoint.startswith('routes.') %} active{%- endif %}"
             href="{{ url_for('routes.routes_page') }}">Routes</a>
         </li>
-        {% endif %}
         <li class="nav-item">
           <a class="nav-link {%- if request.endpoint == 'operators.operators_page' %} active{%- endif %}"
             href="{{ url_for('operators.operators_page') }}">Operators</a>

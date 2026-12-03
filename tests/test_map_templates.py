@@ -36,29 +36,12 @@ def test_index_map_omits_inline_onclick_on_random_stop_button(client):
     assert "focusOnRandomFilteredStop" not in html
 
 
-@pytest.mark.parametrize("path", ["/", "/problems"])
-def test_primary_maps_show_configured_source_labels_and_hide_unsupported_nav(app, client, path):
-    app.config["REVIEW_CONFIG"] = {
-        **app.config["REVIEW_CONFIG"], "title": "City Review", "source_label": "City GTFS",
-        "source_id_label": "Stop ID", "flag": "🚌",
-        "capabilities": {"routes": False, "gtfs_identity": False},
-    }
-    html = client.get(path).get_data(as_text=True)
-    assert "City GTFS Operator" in html or "City GTFS\n" in html
-    assert 'href="/routes"' not in html
-    assert "ATLAS Operator" not in html
-    if path == "/":
-        assert '<kbd>source:…</kbd> City GTFS Stop ID' in html
-        assert '<kbd>ch:1:sloid:' not in html
-        assert '<kbd>route:…</kbd>' not in html
+def test_index_search_hint_lists_each_format_once(client):
+    html = client.get("/").get_data(as_text=True)
+    hint = html[html.index('id="smartSearchHint"'):html.index('id="smartSearchError"')]
 
-
-def test_disabled_routes_template_shows_message_without_loading_controllers(app):
-    from flask import render_template
-
-    app.config["REVIEW_CONFIG"]["capabilities"] = {"routes": False, "gtfs_identity": False}
-    with app.test_request_context("/routes"):
-        html = render_template("pages/routes.html", active_view="routes")
-    assert "Route review is unavailable for this dataset." in html
-    assert "js/pages/routes.js" not in html
-    assert "routeMap" not in html
+    assert "<kbd>ch:1:sloid:3000:501:33</kbd> or <kbd>3000:501:33</kbd> SLOID" in hint
+    assert hint.count("SLOID") == 1
+    assert "source:" not in hint
+    assert "<kbd>route:…</kbd>" in hint
+    assert 'href="/routes"' in html

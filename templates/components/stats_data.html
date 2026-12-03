@@ -533,7 +533,7 @@ SECTION 4 — PROBLEMS
     ('contradicts_route_matching', 'Route contradiction — the match disagrees with route matching'),
     ('duplicates', 'Duplicates — collisions on the OSM or ATLAS side'),
     ('disused', 'Disused — OSM stop out of service but still referenced'),
-    ('identifier', 'OSM ' ~ (review_config.source_id_label if review_config is defined else 'SLOID') ~ ' — names a far, unknown or malformed platform'),
+    ('identifier', 'OSM SLOID — names a far, unknown or malformed platform'),
   ], 'No problems at this priority') }}
 </section>
 {% else %}
@@ -835,17 +835,15 @@ SECTION 7 — OSM STOPS
 
 {% set ids = os.identifiers if os.identifiers is defined and os.identifiers else {} %}
 {% if ids and ids.elements %}
-{% set id_label = review_config.source_id_label if review_config is defined else 'SLOID' %}
-{% set source_label = review_config.source_label if review_config is defined else 'ATLAS' %}
 <section class="c-block" data-source="osm" aria-labelledby="osmIdentifiersTitle">
-  <h3 class="c-block__title" id="osmIdentifiersTitle">{{ id_label }} in OSM</h3>
-  <p class="c-lead">An OSM element can name its {{ source_label }} platform with <code>ref:sloid</code> or <code>railway:ref:sloid</code>. The element is then linked to that platform before any other rule runs. A platform way is read only for this tag.</p>
+  <h3 class="c-block__title" id="osmIdentifiersTitle">SLOID in OSM</h3>
+  <p class="c-lead">An OSM element can name its ATLAS platform with <code>ref:sloid</code> or <code>railway:ref:sloid</code>. The element is then linked to that platform before any other rule runs. A platform way is read only for this tag.</p>
   <div class="c-figures">
-    {{ figure('Elements with a ' ~ id_label, num(ids.elements), num(ids.ways) ~ ' of them platform ways') }}
-    {{ figure('Linked by their ' ~ id_label, num(ids.linked_elements), 'to ' ~ num(ids.linked_platforms) ~ ' platforms, ' ~ share(ids.linked_platforms, stats.summary.atlas_platforms) ~ ' of all') }}
-    {{ figure('Matched elements without a ' ~ id_label, num(ids.matched_without), 'their platform is known, so the tag can be added') }}
+    {{ figure('Elements with a SLOID', num(ids.elements), num(ids.ways) ~ ' of them platform ways') }}
+    {{ figure('Linked by their SLOID', num(ids.linked_elements), 'to ' ~ num(ids.linked_platforms) ~ ' platforms, ' ~ share(ids.linked_platforms, stats.summary.atlas_platforms) ~ ' of all') }}
+    {{ figure('Matched elements without a SLOID', num(ids.matched_without), 'their platform is known, so the tag can be added') }}
   </div>
-  <p class="c-note">A {{ id_label }} that names a platform more than 150 m away or an unknown platform, or a value that is not a {{ id_label }}, is not used for matching and is listed under the problem type <a href="/problems?problem_type=identifier">OSM {{ id_label }}</a>.</p>
+  <p class="c-note">A SLOID that names a platform more than 150 m away or an unknown platform, or a value that is not a SLOID, is not used for matching and is listed under the problem type <a href="/problems?problem_type=identifier">OSM SLOID</a>.</p>
 </section>
 {% endif %}
 {% else %}

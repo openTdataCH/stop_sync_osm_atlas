@@ -1,6 +1,6 @@
 # Contributing
 
-Work on the smallest part your change needs: the matching engine can be improved without starting the website, and the website with an existing result bundle. No national download is needed to begin. The [glossary](0.4%20Glossary.md) and the [developer glossary](Developer%20glossary.md) define the terms used below.
+Work on the smallest part your change needs: the matching engine can be improved without starting the website and without any national download. The website shows the Swiss ATLAS data, so it needs one run of the Swiss pipeline. The [glossary](0.4%20Glossary.md) and the [developer glossary](Developer%20glossary.md) define the terms used below.
 
 | Contribution | Start here | Verify |
 |---|---|---|
@@ -16,7 +16,7 @@ In the engine, format parsing belongs in adapters, matching policy in profiles a
 
 ## Run only the UI
 
-A small synthetic bundle runs the website without the engine: follow [Try it with the example bundle](1.1%20Bundle%20import%20and%20publication.md#try-it-with-the-example-bundle). For day-to-day work, `make dev` starts the website with automatic reloading.
+The website needs a published dataset: start one run of the Swiss pipeline, as in [Run the Swiss deployment pipeline](../README.md#run-the-swiss-deployment-pipeline). For day-to-day work, `make dev` starts the website with automatic reloading.
 
 ## Add a map feature
 

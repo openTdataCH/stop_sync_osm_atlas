@@ -65,7 +65,6 @@ import {
   HttpError,
   isAbortError,
   isMobileViewport,
-  sourceLabel,
   type QueryParamPrimitive,
   type QueryParams,
 } from '../shared/utils';
@@ -905,12 +904,7 @@ export function initRoutesGtfsStopIdSloidMap(): RoutesGtfsMapController | null {
     if (!summaryElement) return;
     summaryElement.replaceChildren(
       buildSummaryStat(summary.total_gtfs_stops, 'GTFS', summary.gtfs_coverage_percent, 'success'),
-      buildSummaryStat(
-        summary.total_atlas_stops,
-        sourceLabel(),
-        summary.atlas_coverage_percent,
-        'primary',
-      ),
+      buildSummaryStat(summary.total_atlas_stops, 'ATLAS', summary.atlas_coverage_percent, 'primary'),
     );
   }
 

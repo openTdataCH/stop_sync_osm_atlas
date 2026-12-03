@@ -5,17 +5,15 @@
 #}
 {% macro variant_comparison(direction, key) %}
 {% set saved = direction.is_matched %}
-{% set source_label = review_config.route_source_label %}
 {% set fixed_source = 'gtfs' if direction.has_gtfs_variant else 'osm' %}
 {% set candidate_source = 'osm' if fixed_source == 'gtfs' else 'gtfs' %}
-{% set fixed_label = source_label if fixed_source == 'gtfs' else 'OSM' %}
-{% set candidate_label = 'OSM' if fixed_source == 'gtfs' else source_label %}
+{% set fixed_label = 'GTFS' if fixed_source == 'gtfs' else 'OSM' %}
+{% set candidate_label = 'OSM' if fixed_source == 'gtfs' else 'GTFS' %}
 {% set fixed_id = direction.gtfs_itinerary_id if fixed_source == 'gtfs' else direction.osm_itinerary_id %}
 {% set best = direction.best_overlap %}
 <section class="variant-comparison variant-comparison--{{ 'saved' if saved else 'explore' }} variant-comparison--fixed-{{ fixed_source }}"
          aria-label="{{ 'Saved match' if saved else 'Compare ' ~ fixed_label ~ ' variant' }} {{ direction.direction_label or fixed_id }}"
          data-mode="{{ 'saved' if saved else 'explore' }}" data-variant-data="variantData{{ key }}"
-         data-source-label="{{ source_label }}"
          {%- if not saved %}
          data-fixed-source="{{ fixed_source }}" data-fixed-itinerary-id="{{ fixed_id }}"
          data-options-url="{{ url_for('routes_api.routes_comparison_options_api') }}"
@@ -72,7 +70,7 @@
   <p class="comparison-empty" data-comparison-empty hidden></p>
   <div class="comparison-table">
     <div class="comparison-columns" aria-hidden="true">
-      <span class="comparison-columns__side comparison-columns__side--gtfs">{{ source_label }}</span>
+      <span class="comparison-columns__side comparison-columns__side--gtfs">GTFS</span>
       <span></span>
       <span class="comparison-columns__side comparison-columns__side--osm">OpenStreetMap</span>
     </div>

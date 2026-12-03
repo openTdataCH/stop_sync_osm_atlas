@@ -323,7 +323,6 @@ describe('popup content', () => {
       routes_osm: [],
       osm_tags: { highway: 'bus_stop' },
     };
-    window.ReviewConfig = { capabilities: { routes: true } };
     const container = renderMatches(stop, 'atlas');
     document.body.appendChild(container);
     try {

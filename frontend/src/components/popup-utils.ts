@@ -5,7 +5,7 @@
  * and escapes all untrusted text and attribute values.
  */
 import type { RouteSummary } from '../../types/api';
-import { escapeHtml, hasCapability } from '../shared/utils';
+import { escapeHtml } from '../shared/utils';
 
 export const NO_ROUTES_HTML = '<i>No route information available</i>';
 
@@ -115,8 +115,7 @@ export function formatRouteList(
       const canLink =
         Boolean(filterRouteId) &&
         routeIdText !== 'unknown' &&
-        options.enableRouteLink !== false &&
-        hasCapability('routes');
+        options.enableRouteLink !== false;
 
       const routeIdLink = canLink
         ? `<a href="#" class="popup-route-filter-link" data-popup-action="filter-route" data-route-id="${escapeHtml(filterRouteId)}" data-route-directions="${escapeHtml(directionsCsv)}">${safeRouteIdText}</a>`

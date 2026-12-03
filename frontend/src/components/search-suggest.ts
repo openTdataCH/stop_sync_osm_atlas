@@ -7,7 +7,7 @@
 import type { SearchSuggestEntry } from '../../types/api';
 import { fetchApi } from '../shared/api';
 import { element } from '../shared/dom';
-import { isAbortError, sourceLabel } from '../shared/utils';
+import { isAbortError } from '../shared/utils';
 
 const DEBOUNCE_MS = 150;
 const MIN_LENGTH = 2;
@@ -49,7 +49,7 @@ export function describeSuggestion(
     return item.stop_type === 'osm_disused' ? 'OSM · disused' : 'OSM · no match';
   }
   const count = item.stops ?? 0;
-  return `${sourceLabel()} · ${count}${count === 1 ? ' platform' : ' platforms'}`;
+  return `ATLAS · ${count}${count === 1 ? ' platform' : ' platforms'}`;
 }
 
 function renderItem(

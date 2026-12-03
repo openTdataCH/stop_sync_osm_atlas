@@ -2,8 +2,8 @@
 
 {% from "components/_components.html" import stats_overlay with context %}
 {% from "components/routes-comparison.html" import variant_comparison with context %}
-{% block title %}{% if active_view == 'non_gtfs_routes' %}Non-GTFS Routes{% elif active_view == 'gtfs_stop_id_sloid' %}GTFS stop_id and SLOID{% else %}Public Transport Routes{% endif %} | {{ review_config.title }}{% endblock %}
-{% block meta_description %}{% if active_view == 'non_gtfs_routes' %}Inspect OpenStreetMap public transport routes that are absent from the {{ review_config.route_source_label }} route dataset.{% elif active_view == 'gtfs_stop_id_sloid' %}Compare GTFS stop identifiers with Swiss ATLAS service location identifiers and inspect their map coverage.{% else %}Compare matched and unmatched public transport routes from OpenStreetMap and {{ review_config.route_source_label }}.{% endif %}{% endblock %}
+{% block title %}{% if active_view == 'non_gtfs_routes' %}Non-GTFS Routes{% elif active_view == 'gtfs_stop_id_sloid' %}GTFS stop_id and SLOID{% else %}Public Transport Routes{% endif %} | OSM &amp; ATLAS Synchronization{% endblock %}
+{% block meta_description %}{% if active_view == 'non_gtfs_routes' %}Inspect OpenStreetMap public transport routes that are absent from the GTFS route dataset.{% elif active_view == 'gtfs_stop_id_sloid' %}Compare GTFS stop identifiers with Swiss ATLAS service location identifiers and inspect their map coverage.{% else %}Compare matched and unmatched public transport routes from OpenStreetMap and GTFS.{% endif %}{% endblock %}
 
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/routes.css') }}">
@@ -14,11 +14,11 @@
 
 {% macro render_route_meta(route, side, solo=False) %}
 {% set is_gtfs = side == 'gtfs' %}
-{% set title = review_config.route_source_label if is_gtfs else 'OSM' %}
+{% set title = 'GTFS' if is_gtfs else 'OSM' %}
 {% set base_class = 'route-meta route-meta--gtfs' if is_gtfs else 'route-meta route-meta--osm' %}
 {% set base_class = base_class + (' route-meta--matched' if route.is_matched else ' route-meta--unmatched') %}
 {% if solo %}{% set base_class = base_class + ' route-meta--solo' %}{% endif %}
-{% set display_name = (route.gtfs_route_short_name or route.gtfs_route_name or (review_config.route_source_label ~ ' route')) if is_gtfs else (route.osm_route_name or 'OSM route') %}
+{% set display_name = (route.gtfs_route_short_name or route.gtfs_route_name or 'GTFS route') if is_gtfs else (route.osm_route_name or 'OSM route') %}
 {% set secondary_name = route.gtfs_route_long_name if is_gtfs else route.osm_ref %}
 {% set route_id_text = ('ID: ' ~ (route.gtfs_route_id or '-')) if is_gtfs else (route.osm_route_id_label ~ ': ' ~ ((route.osm_gtfs_route_id or route.osm_route_display_id) or '-')) %}
 {% set operator_text = route.atlas_operators_summary if is_gtfs else route.osm_operator %}
@@ -48,7 +48,7 @@
         {% if route.gtfs_route_type %}<dt>Route type</dt><dd>{{ route.gtfs_route_type }}</dd>{% endif %}
         {% if route.gtfs_family_origin %}<dt>Family origin</dt><dd>{{ route.gtfs_family_origin }}</dd>{% endif %}
         {% if route.gtfs_normalized_route_id %}<dt>Normalized route ID</dt><dd>{{ route.gtfs_normalized_route_id }}</dd>{% endif %}
-        {% if route.gtfs_line_id %}<dt>{{ review_config.route_source_label }} line ID</dt><dd>{{ route.gtfs_line_id }}</dd>{% endif %}
+        {% if route.gtfs_line_id %}<dt>GTFS line ID</dt><dd>{{ route.gtfs_line_id }}</dd>{% endif %}
         {% if route.gtfs_network %}<dt>Network</dt><dd>{{ route.gtfs_network }}</dd>{% endif %}
         {% if route.gtfs_operator_wikidata %}<dt>Operator Wikidata</dt><dd>{{ route.gtfs_operator_wikidata }}</dd>{% endif %}
         {% if route.gtfs_network_wikidata %}<dt>Network Wikidata</dt><dd>{{ route.gtfs_network_wikidata }}</dd>{% endif %}
@@ -79,9 +79,9 @@
       <a class="route-meta__link" href="https://www.openstreetmap.org/relation/{{ route.osm_route_id }}" target="_blank" rel="noopener noreferrer"><i class="fas fa-external-link-alt"></i> View relation {{ route.osm_route_id }} on OSM</a>
       {% endif %}
       {% if route.is_non_gtfs %}
-      <div class="route-meta__note">Not part of the {{ review_config.route_source_label }} route dataset. Excluded from route matching.</div>
+      <div class="route-meta__note">Not part of the GTFS route dataset. Excluded from route matching.</div>
       {% elif route.display_mode == 'osm_only' %}
-      <div class="route-meta__note">No matched {{ review_config.route_source_label }} route.</div>
+      <div class="route-meta__note">No matched GTFS route.</div>
       {% endif %}
     {% endif %}
   </div>
@@ -89,13 +89,10 @@
 {% endmacro %}
 
 {% block content %}
-{% if not review_config.capabilities.routes %}
-<div class="container py-4"><p>Route review is unavailable for this dataset.</p></div>
-{% else %}
 <div class="c-page routes-page{{ ' routes-page--gtfs-map' if active_view == 'gtfs_stop_id_sloid' }}">
   <div class="c-page__container routes-container">
     <div class="routes-page-tabs c-page-tabs--sticky c-page-tabs--fade">
-    <nav class="c-page-tabs" aria-label="Routes pages" style="--page-tabs-count: {{ 3 if review_config.capabilities.gtfs_identity else 2 }}">
+    <nav class="c-page-tabs" aria-label="Routes pages" style="--page-tabs-count: 3">
       <a href="{{ url_for('routes.routes_page') }}"
          class="c-page-tabs__tab{{ ' is-active' if active_view == 'routes' }}"
          {% if active_view == 'routes' %}aria-current="page"{% endif %}>
@@ -106,19 +103,17 @@
          {% if active_view == 'non_gtfs_routes' %}aria-current="page"{% endif %}>
         Non-GTFS routes
       </a>
-      {% if review_config.capabilities.gtfs_identity %}
       <a href="{{ url_for('routes.routes_gtfs_stop_id_sloid_page') }}"
          class="c-page-tabs__tab{{ ' is-active' if active_view == 'gtfs_stop_id_sloid' }}"
          {% if active_view == 'gtfs_stop_id_sloid' %}aria-current="page"{% endif %}>
         SLOID <span aria-hidden="true">↔</span> GTFS stop_id
       </a>
-      {% endif %}
     </nav>
     </div>
     {% if active_view != 'gtfs_stop_id_sloid' %}
     <header class="routes-header">
       {% if active_view == 'non_gtfs_routes' %}
-      <p>These are OSM public transport routes that do not appear in the {{ review_config.route_source_label }} route dataset but we still display them. We do not attempt to match these routes.</p>
+      <p>These are OSM public transport routes that do not appear in the GTFS route dataset but we still display them. We do not attempt to match these routes.</p>
       {% else %}
       <div class="routes-heading-row">
         <div><h1>Explore route matches</h1><p>Expand an unmatched variant to compare stop sequences. Each variant keeps its own comparison.</p></div>
@@ -158,18 +153,18 @@
             </div>
             <div id="routesSearchHint" class="smart-search-hint d-none">
               <div class="smart-search-hint__title">Route search</div>
-              <div class="smart-search-hint__item">Use a {{ review_config.route_source_label }} route ID, line number or name, or an OSM route master or relation ID.</div>
+              <div class="smart-search-hint__item">Use a GTFS route ID, line number or name, or an OSM route master or relation ID.</div>
             </div>
           </div>
 
           <!-- ATLAS dropdown -->
           <div class="dropdown routes-toolbar__inline-item">
             <button class="btn bg-body text-body btn-sm dropdown-toggle rounded-pill px-3 shadow-sm fw-bold" type="button" id="routesAtlasDropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" data-bs-auto-close="outside">
-              {{ review_config.source_label }} Operator
+              ATLAS Operator
             </button>
             <div class="dropdown-menu shadow-lg border-0 p-3" aria-labelledby="routesAtlasDropdown" style="width: 280px; max-height: 60vh; overflow-y: auto;">
               <div class="form-group mb-0">
-                <label for="atlasOperatorFilterRoutes" class="fw-bold small text-uppercase text-muted">{{ review_config.source_label }} Operator</label>
+                <label for="atlasOperatorFilterRoutes" class="fw-bold small text-uppercase text-muted">ATLAS Operator</label>
                 <div id="atlasOperatorFilterRoutes"></div>
               </div>
             </div>
@@ -212,7 +207,7 @@
                 <div class="ps-3 mt-2">
                   <div class="form-check">
                     <input type="checkbox" class="form-check-input routes-status-checkbox" id="unmatchedGtfsOnly" data-value="unmatched_gtfs" {% if matched_filter == 'unmatched_gtfs' %}checked{% endif %}>
-                    <label class="form-check-label" for="unmatchedGtfsOnly">Unmatched {{ review_config.route_source_label }}</label>
+                    <label class="form-check-label" for="unmatchedGtfsOnly">Unmatched GTFS</label>
                   </div>
                   <div class="form-check">
                     <input type="checkbox" class="form-check-input routes-status-checkbox" id="unmatchedOsmOnly" data-value="unmatched_osm" {% if matched_filter == 'unmatched_osm' %}checked{% endif %}>
@@ -284,8 +279,8 @@
 
         {# A line can have several matches; each is a card of its own, so this one names the others. #}
         {% for lines, own, other, reason in [
-          (route.also_matched_gtfs_routes, 'OSM line', review_config.route_source_label ~ ' route', 'The timetable splits this line into several routes.'),
-          (route.also_matched_osm_lines, review_config.route_source_label ~ ' route', 'OSM line', 'OSM may hold this line twice, or in two parts.'),
+          (route.also_matched_gtfs_routes, 'OSM line', 'GTFS route', 'The timetable splits this line into several routes.'),
+          (route.also_matched_osm_lines, 'GTFS route', 'OSM line', 'OSM may hold this line twice, or in two parts.'),
         ] %}
         {% if lines %}
         <p class="route-card__also-matched">
@@ -300,7 +295,7 @@
         {% endfor %}
 
         {% if route.variant_count is defined and route.variant_count > 0 %}
-        <p class="route-card__summary">{{ review_config.route_source_label }} variants: {{ route.gtfs_variant_count }} | OSM variants: {{ route.osm_variant_count }} | Matched: {{ route.matched_variant_count }}</p>
+        <p class="route-card__summary">GTFS variants: {{ route.gtfs_variant_count }} | OSM variants: {{ route.osm_variant_count }} | Matched: {{ route.matched_variant_count }}</p>
         {% endif %}
 
         {% if route.direction_groups %}
@@ -347,7 +342,7 @@
               {% elif active_view == 'routes' and not direction.is_matched and (direction.gtfs_itinerary_id or direction.osm_itinerary_id) %}
               {# Precomputed at import: itinerary_best_overlaps (see the Routes pages documentation). #}
               {% set best = direction.best_overlap %}
-              {% set other_label = 'OSM' if direction.has_gtfs_variant else review_config.route_source_label %}
+              {% set other_label = 'OSM' if direction.has_gtfs_variant else 'GTFS' %}
               {% if best and best.candidate_label %}
               <span class="route-card__overlap route-card__overlap--suggested" title="Best {{ other_label }} variant: {{ best.candidate_label }} ({{ best.matched_stop_count }} stop{{ '' if best.matched_stop_count == 1 else 's' }} shared in order)">Highest overlap: {{ best.percentage|round(1) }}%</span>
               {% elif best %}
@@ -377,7 +372,7 @@
                   {% if direction.has_gtfs_variant %}
                   <div class="stops-column">
                     <div class="stops-column-header">
-                      <h4>{{ review_config.route_source_label }} Stops</h4>
+                      <h4>GTFS Stops</h4>
                     </div>
                     {% if direction.gtfs_uic_groups %}
                     <ol class="stops-list">
@@ -389,14 +384,14 @@
                         </div>
                         <ul class="stops-list stops-list--nested">
                           {% for member in group.members %}
-                          <li><div class="stop-id stop-id--secondary">{{ review_config.source_id_label }}{{ 's' if member.stop_ids|length > 1 else '' }}: {{ member.stop_ids|join(', ') if member.stop_ids else (member.stop_id or '-') }}</div></li>
+                          <li><div class="stop-id stop-id--secondary">SLOID{{ 's' if member.stop_ids|length > 1 else '' }}: {{ member.stop_ids|join(', ') if member.stop_ids else (member.stop_id or '-') }}</div></li>
                           {% endfor %}
                         </ul>
                       </li>
                       {% endfor %}
                     </ol>
                     {% else %}
-                    <p class="stops-empty">No {{ review_config.route_source_label }} stops in this direction.</p>
+                    <p class="stops-empty">No GTFS stops in this direction.</p>
                     {% endif %}
                   </div>
                   {% endif %}
@@ -458,8 +453,8 @@
                 <details class="variant-map__legend">
                   <summary>Legend</summary>
                   <ul>
-                    <li><span class="variant-map__key variant-map__key--matched" aria-hidden="true"></span> Matched stop ({{ review_config.source_label }} blue, OSM green)</li>
-                    <li><span class="variant-map__key variant-map__key--unmatched" aria-hidden="true"></span> Unmatched stop ({{ review_config.source_label }} red, OSM grey)</li>
+                    <li><span class="variant-map__key variant-map__key--matched" aria-hidden="true"></span> Matched stop (ATLAS blue, OSM green)</li>
+                    <li><span class="variant-map__key variant-map__key--unmatched" aria-hidden="true"></span> Unmatched stop (ATLAS red, OSM grey)</li>
                     <li><span class="variant-map__key variant-map__key--line" aria-hidden="true"></span> Same stop in both variants</li>
                     <li><span class="variant-map__key variant-map__key--match" aria-hidden="true"></span> Stop match (faded stop: in neither variant)</li>
                     <li><span class="variant-map__key variant-map__key--platform" aria-hidden="true"></span> Same station, other platform</li>
@@ -524,7 +519,7 @@
       <a class="btn btn-outline-primary" href="{{ url_for('routes.non_gtfs_routes_page') }}">Reload non GTFS routes</a>
       {% else %}
       <h2>No routes found</h2>
-      <p>Try broadening filters or clearing {{ review_config.source_label }} Operator selections.</p>
+      <p>Try broadening filters or clearing ATLAS Operator selections.</p>
       <a class="btn btn-outline-primary" href="{{ url_for('routes.routes_page') }}">Clear all filters</a>
       {% endif %}
     </section>
@@ -635,11 +630,9 @@
     {% endif %}
   </div>
 </div>
-{% endif %}
 {% endblock %}
 
 {% block scripts %}
-{% if review_config.capabilities.routes %}
 {% include 'components/_map_scripts.html' %}
 {% if active_view in ['routes', 'non_gtfs_routes'] %}
 <script type="application/json" id="routesPageConfig">
@@ -664,6 +657,5 @@
 }
 </script>
 <script type="module" src="{{ url_for('static', filename='js/pages/routes-gtfs.js', v=app_version) }}"></script>
-{% endif %}
 {% endif %}
 {% endblock %}

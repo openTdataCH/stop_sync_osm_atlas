@@ -5,14 +5,13 @@
  * See documentation/2.1 Map data loading and rendering.md#legend.
  */
 import { AppConstants } from '../shared/constants';
-import { escapeHtml, isMobileViewport } from '../shared/utils';
+import { isMobileViewport } from '../shared/utils';
 import { getLeaflet } from './map-shared';
 
 const STORAGE_KEY = 'mapLegendOpen';
 const BASE_BODY_ID = 'mapLegendBody';
 
 export interface MapLegendOptions {
-  sourceLabel?: string;
   position?: L.ControlPosition;
 }
 
@@ -68,24 +67,23 @@ function row(swatch: string, label: string, note?: string): string {
   );
 }
 
-export function legendContentHtml(sourceLabel: string): string {
-  const source = escapeHtml(sourceLabel);
+export function legendContentHtml(): string {
   const matchZoom = AppConstants.MAP.ZOOM_LINE_THRESHOLD;
   const groupZoom = AppConstants.MAP.ZOOM_OSM_GROUP_LINE_THRESHOLD;
   const labelZoom = AppConstants.MAP.LABEL_ICON_MIN_ZOOM;
 
   return (
     '<ul class="map-legend__list">' +
-    row(markerSwatch('atlas-matched'), `Matched ${source} stop`) +
+    row(markerSwatch('atlas-matched'), 'Matched ATLAS stop') +
     row(markerSwatch('osm-matched'), 'Matched OSM stop') +
-    row(markerSwatch('atlas-unmatched'), `${source} stop without OSM match`) +
-    row(markerSwatch('osm-unmatched'), `OSM stop without ${source} match`) +
+    row(markerSwatch('atlas-unmatched'), 'ATLAS stop without OSM match') +
+    row(markerSwatch('osm-unmatched'), 'OSM stop without ATLAS match') +
     row(markerSwatch('disused', 'U'), 'OSM stop marked disused') +
     '</ul><ul class="map-legend__list">' +
     row(lineSwatch('match'), 'Match', `zoom ${matchZoom}+`) +
     row(lineSwatch('group'), 'Parts of one OSM stop', `zoom ${groupZoom}+`) +
     '</ul>' +
-    `<p class="map-legend__letters">From zoom ${labelZoom} letters mark: <b>D</b> ${source} duplicate, ` +
+    `<p class="map-legend__letters">From zoom ${labelZoom} letters mark: <b>D</b> ATLAS duplicate, ` +
     '<b>P</b> OSM platform, <b>S</b> OSM station, <b>U</b> disused.</p>'
   );
 }
@@ -105,7 +103,7 @@ export function addMapLegend(map: L.Map, options: MapLegendOptions = {}): L.Cont
     container.innerHTML =
       `<button type="button" class="map-legend__toggle" aria-expanded="false" aria-controls="${bodyId}">` +
       '<i class="fas fa-list-ul" aria-hidden="true"></i> Legend</button>' +
-      `<div class="map-legend__body" id="${bodyId}">${legendContentHtml(options.sourceLabel || 'ATLAS')}</div>`;
+      `<div class="map-legend__body" id="${bodyId}">${legendContentHtml()}</div>`;
     leaflet.DomEvent.disableClickPropagation(container);
     leaflet.DomEvent.disableScrollPropagation(container);
 

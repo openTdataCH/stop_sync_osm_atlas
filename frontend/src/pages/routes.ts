@@ -66,7 +66,6 @@ import {
 import {
   isAbortError,
   showTemporaryMessage,
-  sourceLabel,
   type QueryParams,
 } from '../shared/utils';
 import type { RouteVariantPayload, VariantStopComparison } from './routes-comparison';
@@ -258,13 +257,12 @@ export function updateActiveFiltersUI(configInput?: RoutesPageConfig): void {
 
   const atlasOperators = config.selectedAtlasOperators ?? [];
   if (atlasOperators.length > 0) {
-    const source = sourceLabel();
     const atlasOperatorChips = atlasOperators.map((op) =>
       buildRemovableChip({
-        label: `${source} Operator: ${op}`,
+        label: `ATLAS Operator: ${op}`,
         badgeClass: 'filter-chip-operator',
         data: { type: 'operator', value: op },
-        removeLabel: `Remove ${source} operator ${op}`,
+        removeLabel: `Remove ATLAS operator ${op}`,
       }),
     );
     filterGroups.push(buildOrGroupHtml(atlasOperatorChips));

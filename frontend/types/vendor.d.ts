@@ -2,27 +2,6 @@ import type cytoscape from 'cytoscape';
 import type mermaid from 'mermaid';
 import type { PipelineStatusResponse } from './api';
 
-export interface ReviewConfigCapabilities {
-  routes?: boolean;
-  gtfs_identity?: boolean;
-  [key: string]: boolean | undefined;
-}
-
-export interface ReviewConfig {
-  title?: string;
-  source_label?: string;
-  route_source_label?: string;
-  source_id_label?: string;
-  flag?: string;
-  map_center?: [number, number];
-  map_zoom?: number;
-  map_bounds?: [[number, number], [number, number]] | null;
-  map_min_zoom?: number;
-  capabilities?: ReviewConfigCapabilities;
-  source_url_template?: string | null;
-  route_search_normalization?: string | null;
-}
-
 export interface BootstrapTooltipInstance {
   dispose(): void;
   hide?(): void;
@@ -89,7 +68,6 @@ export interface ThemeApi {
 
 declare global {
   interface Window {
-    ReviewConfig?: ReviewConfig;
     initialPipelineStatus?: PipelineStatusResponse | Record<string, never>;
     latestPipelineStatus?: PipelineStatusResponse;
     bootstrap?: BootstrapGlobal;

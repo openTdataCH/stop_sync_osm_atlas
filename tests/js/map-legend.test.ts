@@ -50,22 +50,22 @@ describe('map legend', () => {
     window.matchMedia = previousMatchMedia;
   });
 
-  test('names the source, interpolates zoom constants, and explains colours, rings, lines and letters', () => {
-    const html = legendContentHtml('City & Transit');
+  test('names ATLAS, interpolates zoom constants, and explains colours, rings, lines and letters', () => {
+    const html = legendContentHtml();
 
-    expect(html).toContain('Matched City &amp; Transit stop');
-    expect(html).toContain('OSM stop without City &amp; Transit match');
+    expect(html).toContain('Matched ATLAS stop');
+    expect(html).toContain('OSM stop without ATLAS match');
     expect(html).toContain('map-legend__marker--disused');
     expect(html).toContain('Parts of one OSM stop');
     expect(html).toContain(`zoom ${AppConstants.MAP.ZOOM_LINE_THRESHOLD}+`);
     expect(html).toContain(`zoom ${AppConstants.MAP.ZOOM_OSM_GROUP_LINE_THRESHOLD}+`);
     expect(html).toContain(`From zoom ${AppConstants.MAP.LABEL_ICON_MIN_ZOOM} letters mark:`);
-    expect(html).toContain('<b>D</b> City &amp; Transit duplicate');
+    expect(html).toContain('<b>D</b> ATLAS duplicate');
   });
 
   test('opens on a first visit to a wide screen and remembers when it is closed', () => {
     const mockMap = {} as L.Map;
-    MapLegend.add(mockMap, { sourceLabel: 'ATLAS' });
+    MapLegend.add(mockMap);
     expect(controlMock).toHaveBeenCalledWith({ position: 'bottomleft' });
     expect(added!.classList.contains('is-open')).toBe(true);
 
@@ -74,7 +74,7 @@ describe('map legend', () => {
     expect(added!.classList.contains('is-open')).toBe(false);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
 
-    addMapLegend(mockMap, { sourceLabel: 'ATLAS' });
+    addMapLegend(mockMap);
     expect(added!.classList.contains('is-open')).toBe(false);
   });
 
@@ -87,11 +87,11 @@ describe('map legend', () => {
 
   test('assigns unique body IDs when multiple legends exist in the DOM', () => {
     const mockMap = {} as L.Map;
-    addMapLegend(mockMap, { sourceLabel: 'ATLAS' });
+    addMapLegend(mockMap);
     const firstBody = added!.querySelector('.map-legend__body');
     const firstToggle = added!.querySelector('.map-legend__toggle');
 
-    addMapLegend(mockMap, { sourceLabel: 'ATLAS' });
+    addMapLegend(mockMap);
     const secondBody = added!.querySelector('.map-legend__body');
     const secondToggle = added!.querySelector('.map-legend__toggle');
 

@@ -32,7 +32,7 @@ The matching policy for one dataset, a `MatchingProfile` object in the engine. I
 - whether OSM elements are grouped into [stop units](0.4%20Glossary.md#osm-stop-unit), and with which distances,
 - the distance limits of matching, the isolation radius and the thresholds that set [problem](0.4%20Glossary.md#problem) priorities.
 
-The engine ships `profiles.SWITZERLAND` for ATLAS and uses the generic default profile for GTFS feeds. A profile is Python code inside the engine; it is unrelated to the review application's [review configuration](#review-configuration). See [E2 Matching process](../engine/documentation/2.%20Matching%20process.md#dataset-profiles).
+The engine ships `profiles.SWITZERLAND` for ATLAS and uses the generic default profile for GTFS feeds. A profile is Python code inside the engine; the review application has no setting that changes matching. See [E2 Matching process](../engine/documentation/2.%20Matching%20process.md#dataset-profiles).
 
 ### Reference rule
 
@@ -70,7 +70,7 @@ The engine's output and the contract between the two projects: one directory wit
 
 ### Capability
 
-A feature that a bundle supports, listed in its manifest: `stops`, `problems`, `routes` and `gtfs_identity`. The review application hides views that the active bundle does not support.
+A feature that a bundle supports, listed in its manifest: `stops`, `problems`, `routes` and `gtfs_identity`. A Swiss run has all four, and the review application shows every view.
 
 ## Application and deployment
 
@@ -85,7 +85,3 @@ The atomic switch that makes an imported bundle the visible [snapshot](0.4%20Glo
 ### Run
 
 One pipeline execution, identified by the bundle's `run_id`. Its mode is `full`, `match-import` or `import`; see [A3.3 Background scheduler](3.3%20Background%20scheduler.md).
-
-### Review configuration
-
-The JSON file named by `REVIEW_CONFIG`, such as `config/switzerland.json`: the website title, labels, map area and enabled views. It changes presentation only, never matching.

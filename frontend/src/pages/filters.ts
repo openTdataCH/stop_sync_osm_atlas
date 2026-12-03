@@ -28,11 +28,7 @@ import { toPublicOsmParam, toStoredOsmId } from '../shared/osm';
 import { buildSearch, encodeParams, parseCsvParam, replaceUrl } from '../shared/permalinks';
 import {
   escapeHtml,
-  hasCapability,
   notify,
-  routeSourceLabel,
-  sourceIdLabel,
-  sourceLabel,
 } from '../shared/utils';
 
 const ACTIVATE_TOP_N_HTML = '<i class="fas fa-filter"></i> Activate Top N';
@@ -91,7 +87,7 @@ export interface MatchMethodFilterDefinition {
 // Keep value/selector inline formatting for tests/test_match_type_names.py.
 export const MATCH_METHOD_FILTERS = {
   methods: [
-    { value: 'identifier', selector: '#filterIdentifier', label: () => sourceIdLabel() },
+    { value: 'identifier', selector: '#filterIdentifier', label: () => 'SLOID' },
     { value: 'two_sided_stop', selector: '#filterTwoSidedStop', label: 'UIC two-sided stop' },
     { value: 'reference', selector: '#filterReference', label: 'UIC reference' },
     { value: 'name', selector: '#filterName', label: 'Name' },
@@ -395,13 +391,9 @@ export function createInitialFiltersState(): FiltersState {
   };
 }
 
-export function smartSearchValidationMessage(): string {
-  return (
-    `Allowed formats: source:… (${sourceLabel()} ${sourceIdLabel()}), node/123456789 (OSM node)` +
-    (hasCapability('gtfs_identity') ? ', UIC (8503000), SLOID (ch:1:sloid:…)' : '') +
-    (hasCapability('routes') ? ', route:… (optional dir:0 or dir:1)' : '')
-  );
-}
+const SMART_SEARCH_FORMATS =
+  'Allowed formats: UIC (8503000), SLOID (ch:1:sloid:3000:501:33 or 3000:501:33), ' +
+  'node/123456789 (OSM node), route:… (optional dir:0 or dir:1)';
 
 export function formatOsmGroupTypeLabel(groupType: string): string {
   return OSM_GROUP_LABELS[groupType] ?? groupType;
@@ -520,13 +512,15 @@ export function parseSmartSearchInput(rawValue: string): ParsedSmartSearch {
     return { error: 'Enter a search value.' };
   }
 
-  const sourceMatch = value.match(/^source:(.+)$/i);
-  if (sourceMatch?.[1]?.trim()) {
-    return { kind: 'atlas', value: sourceMatch[1].trim() };
-  }
-
   if (/^ch:\d+:sloid:[^\s]+$/i.test(value)) {
     return { kind: 'atlas', value };
+  }
+
+  // A platform SLOID without its prefix: 3000:501:33 is ch:1:sloid:3000:501:33. The
+  // number is the UIC number without 85, so it has at most five digits, and a GTFS
+  // stop_id such as 8503000:0:1 is not read as one. The area can be empty: 75014::80.
+  if (/^\d{1,5}:\d*:[^\s:]+$/.test(value)) {
+    return { kind: 'atlas', value: `ch:1:sloid:${value}` };
   }
 
   if (/^85\d{5}(?::\d+)?$/.test(value)) {
@@ -544,12 +538,9 @@ export function parseSmartSearchInput(rawValue: string): ParsedSmartSearch {
     /^(?:route:([^\s]+)|([a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)+))(?:\s+dir:(0|1))?$/i,
   );
   if (routeMatch) {
-    if (!hasCapability('routes')) {
-      return { error: 'Route review is unavailable for this dataset.' };
-    }
     const routeId = (routeMatch[1] ?? routeMatch[2] ?? '').trim();
     if (!routeId) {
-      return { error: smartSearchValidationMessage() };
+      return { error: SMART_SEARCH_FORMATS };
     }
 
     return {
@@ -561,7 +552,7 @@ export function parseSmartSearchInput(rawValue: string): ParsedSmartSearch {
     };
   }
 
-  return { error: smartSearchValidationMessage() };
+  return { error: SMART_SEARCH_FORMATS };
 }
 
 // Enter picks the first suggestion unless the text is an identifier.
@@ -621,7 +612,7 @@ export function routeVariantLabel(
   if (!primary) return '';
   const name = routeVariantName(primary);
   if (gtfs && osm) return name;
-  return `${name} · ${gtfs ? routeSourceLabel() : 'OSM'} only`;
+  return `${name} · ${gtfs ? 'GTFS' : 'OSM'} only`;
 }
 
 // Both sides, named as their sources name them: the tooltip of a variant.
@@ -630,7 +621,7 @@ export function routeVariantTitle(
   osm: RouteVariantSummary | null | undefined,
 ): string {
   const parts: string[] = [];
-  if (gtfs) parts.push(`${routeSourceLabel()}: ${gtfs.name}`);
+  if (gtfs) parts.push(`GTFS: ${gtfs.name}`);
   if (osm) parts.push(`OSM: ${osm.name}`);
   return parts.join('\n');
 }
@@ -646,14 +637,14 @@ export function routeVariantsParam(searches: readonly SearchFilter[]): string | 
   );
 }
 
-// A search filter as link text: uic:8503000, source:<id>, node/123, way/45, route:<id> dir:0.
+// A search filter as link text: uic:8503000, ch:1:sloid:…, node/123, way/45, route:<id> dir:0.
 export function searchFilterText(
   kind: SearchFilterKind,
   value: string,
   direction = '',
 ): string | null {
   if (kind === 'station') return `uic:${value}`;
-  if (kind === 'atlas') return `source:${value}`;
+  if (kind === 'atlas') return value;
   if (kind === 'osm') {
     if (/^\d+$/.test(value) || /^way_\d+$/.test(value)) {
       const publicParam = toPublicOsmParam(value);
@@ -671,6 +662,10 @@ export function parseSearchFilterText(text: string | null | undefined): ParsedSe
   if ((match = /^uic:(.+)$/.exec(trimmed)) && match[1]) {
     return { kind: 'station', value: match[1] };
   }
+  if (/^ch:\d+:sloid:\S+$/.test(trimmed)) {
+    return { kind: 'atlas', value: trimmed };
+  }
+  // Links made before December 2026 wrote a SLOID as source:<SLOID>.
   if ((match = /^source:(.+)$/.exec(trimmed)) && match[1]) {
     return { kind: 'atlas', value: match[1] };
   }
@@ -682,9 +677,7 @@ export function parseSearchFilterText(text: string | null | undefined): ParsedSe
     return { kind: 'osm', value: match[1] };
   }
   if ((match = /^route:(\S+)(?: dir:([01]))?$/.exec(trimmed)) && match[1]) {
-    return hasCapability('routes')
-      ? { kind: 'route', value: match[1], direction: match[2] ?? '' }
-      : null;
+    return { kind: 'route', value: match[1], direction: match[2] ?? '' };
   }
   return null;
 }
@@ -785,7 +778,7 @@ function routeVariantOptionHtml(
     '</span>' +
     '<span class="variant-option__sources">' +
     (entry.gtfs
-      ? `<span class="source-tag source-tag--gtfs">${escapeHtml(routeSourceLabel())}</span>`
+      ? '<span class="source-tag source-tag--gtfs">GTFS</span>'
       : '') +
     (entry.osm ? '<span class="source-tag source-tag--osm">OSM</span>' : '') +
     '</span></div>'
@@ -959,7 +952,7 @@ export function createFiltersController(
       renderGroup: (values) =>
         generateOperatorChipsHtml(values, {
           context: 'index',
-          labelPrefix: `${sourceLabel()} Operator`,
+          labelPrefix: 'ATLAS Operator',
         }),
       remove: (value) => {
         if (!removeValueFromArray(state.atlasOperators, value)) {
@@ -1064,7 +1057,7 @@ export function createFiltersController(
     if (showUnmatchedAtlasFilters) {
       if (state.unmatchedOptions.allSelected) {
         unmatchedAtlasString = buildRemovableChip({
-          label: `Unmatched ${sourceLabel()}`,
+          label: 'Unmatched ATLAS',
           badgeClass: 'filter-chip-unmatched',
           data: { type: 'masterUnmatchedAtlas', target: '#masterUnmatchedAtlasCheckbox' },
         });
@@ -1073,7 +1066,7 @@ export function createFiltersController(
         if (state.unmatchedOptions.reasons.noNearbyOSM) {
           reasonChips.push(
             buildRemovableChip({
-              label: `Unmatched ${sourceLabel()}: No OSM < 50m`,
+              label: 'Unmatched ATLAS: No OSM < 50m',
               badgeClass: 'filter-chip-unmatched',
               data: { type: 'specificUnmatched', target: '#filterNoNearbyOSM' },
             }),
@@ -1082,7 +1075,7 @@ export function createFiltersController(
         if (state.unmatchedOptions.reasons.osmNearby) {
           reasonChips.push(
             buildRemovableChip({
-              label: `Unmatched ${sourceLabel()}: OSM < 50m`,
+              label: 'Unmatched ATLAS: OSM < 50m',
               badgeClass: 'filter-chip-unmatched',
               data: { type: 'specificUnmatched', target: '#filterOSMNearby' },
             }),
@@ -1134,7 +1127,7 @@ export function createFiltersController(
       let badgeClass: string;
       switch (entry.kind) {
         case 'atlas':
-          labelText = `${sourceLabel()} ${sourceIdLabel()}: ${entry.value}`;
+          labelText = `ATLAS SLOID: ${entry.value}`;
           badgeClass = 'filter-chip-atlas';
           break;
         case 'osm':
@@ -1220,7 +1213,7 @@ export function createFiltersController(
     if (state.showDuplicatesOnly) {
       finalGroupStrings.push(
         buildRemovableChip({
-          label: `Duplicate ${sourceLabel()}`,
+          label: 'Duplicate ATLAS',
           badgeClass: 'filter-chip-atlas',
           data: { type: 'showDuplicatesOnly' },
         }),

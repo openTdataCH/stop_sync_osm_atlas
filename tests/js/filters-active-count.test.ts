@@ -63,16 +63,15 @@ describe('filters active count', () => {
     ]);
   });
 
-  test('uses dynamic sourceIdLabel() for the identifier match method chip', () => {
+  test('names the identifier match method chip after the SLOID', () => {
     document.body.innerHTML = '<div id="activeFilters"></div>';
-    window.ReviewConfig = { source_id_label: 'GTFS Stop ID' };
     const controller = createFiltersController();
     controller.state.matchedOptions.allSelected = false;
     controller.state.matchedOptions.methods.identifier = true;
 
     controller.updateFiltersUI();
 
-    expect(document.getElementById('activeFilters')?.textContent).toContain('Match: GTFS Stop ID');
+    expect(document.getElementById('activeFilters')?.textContent).toContain('Match: SLOID');
     controller.destroy();
   });
 });
@@ -98,6 +97,23 @@ describe('map search box', () => {
     expect(shouldPreselectSuggestion('Saint-Imier')).toBe(true);
     expect(shouldPreselectSuggestion('8503000')).toBe(false);
     expect(shouldPreselectSuggestion('node/123')).toBe(false);
+  });
+
+  test('a SLOID can be typed without its ch:1:sloid: prefix', () => {
+    expect(parseSmartSearchInput('ch:1:sloid:3000:501:33')).toEqual({
+      kind: 'atlas',
+      value: 'ch:1:sloid:3000:501:33',
+    });
+    expect(parseSmartSearchInput('72373:0:3')).toEqual({ kind: 'atlas', value: 'ch:1:sloid:72373:0:3' });
+    expect(parseSmartSearchInput('75014::80')).toEqual({ kind: 'atlas', value: 'ch:1:sloid:75014::80' });
+    expect(parseSmartSearchInput('7000:6:A')).toEqual({ kind: 'atlas', value: 'ch:1:sloid:7000:6:A' });
+    expect(shouldPreselectSuggestion('72373:0:3')).toBe(false);
+    // A GTFS stop_id starts with the whole UIC number, so it is no SLOID.
+    expect(parseSmartSearchInput('8572373:0:3')).toHaveProperty('error');
+    // Without a platform it is a service point or an area, not a platform.
+    expect(parseSmartSearchInput('72373:0')).toHaveProperty('error');
+    expect(parseSmartSearchInput('8503000:1')).toEqual({ kind: 'station', value: '8503000:1' });
+    expect(parseSmartSearchInput('source:ch:1:sloid:3000:501:33')).toHaveProperty('error');
   });
 
   test('Enter on a name picks the best suggestion, and an unknown name says so', async () => {

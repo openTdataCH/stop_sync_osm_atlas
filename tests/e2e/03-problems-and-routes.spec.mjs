@@ -48,7 +48,7 @@ test.describe('Problems & Routes workflows', () => {
     await firstPanelSummary.click();
     await expect(page.locator('.route-card__map.leaflet-container').first()).toBeVisible({ timeout: 15_000 });
 
-    // The dataset declares gtfs_identity, so the GTFS stop_id <-> SLOID tab must be there and mount its map.
+    // The GTFS stop_id <-> SLOID tab must be there and mount its map.
     const sloidTab = page.locator('.c-page-tabs__tab', { hasText: /SLOID/i });
     await expect(sloidTab).toBeVisible();
     await sloidTab.click();

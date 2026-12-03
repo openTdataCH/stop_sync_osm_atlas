@@ -1,33 +1,25 @@
 /**
  * Application-wide constants and configuration values.
- *
- * ReviewConfig-backed map defaults are exposed via getters so test suites or
- * dynamic dataset configs never see stale load-time snapshots.
  */
-import { getReviewConfig } from './utils';
 
-export const MAP = {
-  get MIN_ZOOM(): number {
-    return getReviewConfig().map_min_zoom ?? 2;
-  },
+// The map shows Switzerland: it opens on the whole country and cannot be panned far from it.
+export const MAP = Object.freeze({
+  MIN_ZOOM: 8,
   ZOOM_MARKER_THRESHOLD: 13,
   ZOOM_LINE_THRESHOLD: 13,
   ZOOM_OSM_GROUP_LINE_THRESHOLD: 17,
   LABEL_ICON_MIN_ZOOM: 18,
   ADDITIONAL_BANNER_ZOOM_LEVELS: 2,
-  get DEFAULT_CENTER(): [number, number] {
-    return getReviewConfig().map_center ?? [0, 0];
-  },
-  get DEFAULT_ZOOM(): number {
-    return getReviewConfig().map_zoom ?? 2;
-  },
+  DEFAULT_CENTER: [46.8, 8.2] as [number, number],
+  DEFAULT_ZOOM: 8,
   MAX_ZOOM: 20,
   MAX_NATIVE_ZOOM: 19,
-  get MAX_BOUNDS(): [[number, number], [number, number]] | null {
-    return getReviewConfig().map_bounds ?? null;
-  },
+  MAX_BOUNDS: [
+    [45.5, 5.5],
+    [48, 11],
+  ] as [[number, number], [number, number]],
   MAX_BOUNDS_VISCOSITY: 1.0,
-};
+});
 
 export const DATA_LOADING = Object.freeze({
   GENERAL_LIMIT: 1800,
