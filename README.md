@@ -106,4 +106,4 @@ Start with the [contributor guide](documentation/Contributing.md). A matching-ru
 
 This repository's code is AGPL-3.0-or-later. Source dataset attribution is recorded separately in result metadata.
 
-For GTFS acceleration, independent source caches, COPY imports, configuration and benchmark commands, see [Pipeline performance](../engine/documentation/5.2%20Pipeline%20performance.md).
+For GTFS acceleration, independent source caches, COPY imports and configuration, see [Pipeline performance](../engine/documentation/5.2%20Pipeline%20performance.md).
