@@ -1,6 +1,8 @@
 # Public Transport Matching and Review
 
-Compare official public transport stops and routes with OpenStreetMap, explain discrepancies, and inspect the results on a map. The Swiss deployment uses ATLAS and GTFS at [atlas.osm.ch](https://atlas.osm.ch).
+Compare the Swiss stop registry ATLAS and the Swiss GTFS timetable with OpenStreetMap, explain the differences, and review them on a map at [atlas.osm.ch](https://atlas.osm.ch), hosted by the Swiss OpenStreetMap Association (SOSM).
+
+The matching itself is done by the source-neutral [matching engine](https://github.com/openTdataCH/osm-public-transport-matcher#readme), which works with other datasets too.
 
 ![The map page of atlas.osm.ch: matched and unmatched ATLAS and OSM stops around Rapperswil-Jona, with the details of one matched stop open](documentation/images/review-app-map-screenshot.png)
 
