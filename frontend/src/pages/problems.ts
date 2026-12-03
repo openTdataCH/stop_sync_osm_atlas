@@ -221,14 +221,12 @@ export function initProblemsPage(): ProblemsPageHandle {
     updateNavButtons: (hasMore) => {
       ProblemsUI.updateNavButtons(hasMore);
     },
-    updateFloatingChips: ProblemsUI.updateFloatingChips,
     renderFiltersSummary,
     releaseMapView: releaseView,
     clearContextData,
   });
 
   initProblemMap();
-  ProblemsUI.setupIntersectionObserver();
 
   operatorDropdown = new OperatorDropdown('#atlasOperatorFilterProblems', {
     placeholder: 'Select operators...',

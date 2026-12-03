@@ -34,7 +34,6 @@ export const ALL_PROBLEM_TYPES = PROBLEMS_PAGE_TYPES;
 export interface ProblemsDataHooks {
   displayProblem?: (index: number) => void;
   updateNavButtons?: (hasMorePages: boolean) => void;
-  updateFloatingChips?: (problem: ProblemItem | null) => void;
   renderFiltersSummary?: () => void;
   releaseMapView?: () => void;
   clearContextData?: () => void;
@@ -422,7 +421,6 @@ export function fetchProblems(
           setText(byId('problemTypeDisplay'), 'No problems found for this filter combination.');
           const content = byId('actionButtonsContent');
           if (content) content.innerHTML = '';
-          hooks.updateFloatingChips?.(null);
           ProblemsState.setCurrentEntryProblems([]);
           ProblemsState.setCurrentProblem(null);
           syncPermalink();
@@ -446,7 +444,6 @@ export function fetchProblems(
               : ProblemsState.getEntryNumberOffset() - (shownIndex - shownIndexBefore),
           );
           ProblemsState.setCurrentProblemIndex(Math.max(0, shownIndex - 1));
-          ProblemsState.setCurrentEntryProblemIndex(0);
           hooks.displayProblem?.(ProblemsState.getCurrentProblemIndex());
         } else if (mode === 'fresh') {
           if (options.focus) {
@@ -480,7 +477,6 @@ export function fetchProblems(
             const nextIndex = anchoredIndex + 1;
             if (nextIndex >= 0 && nextIndex < problemsByEntry.length) {
               ProblemsState.setCurrentProblemIndex(nextIndex);
-              ProblemsState.setCurrentEntryProblemIndex(0);
               hooks.displayProblem?.(nextIndex);
             }
           }
@@ -568,7 +564,6 @@ export function navigateToNextProblem(): void {
 
   if (currentProblemIndex < totalEntries - 1) {
     ProblemsState.setCurrentProblemIndex(currentProblemIndex + 1);
-    ProblemsState.setCurrentEntryProblemIndex(0);
 
     hooks.displayProblem?.(ProblemsState.getCurrentProblemIndex());
     hooks.updateNavButtons?.(hasMorePages());
@@ -588,7 +583,6 @@ export function navigateToPreviousProblem(): void {
   const currentProblemIndex = ProblemsState.getCurrentProblemIndex();
   if (currentProblemIndex > 0) {
     ProblemsState.setCurrentProblemIndex(currentProblemIndex - 1);
-    ProblemsState.setCurrentEntryProblemIndex(0);
     hooks.displayProblem?.(ProblemsState.getCurrentProblemIndex());
     hooks.updateNavButtons?.(hasMorePages());
   } else if (ProblemsState.getFirstLoadedPage() > 1) {

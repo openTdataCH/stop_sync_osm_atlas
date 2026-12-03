@@ -5,20 +5,14 @@ import { ProblemsUI, type RouteEvidenceItem } from '../../frontend/src/pages/pro
 import { initProblemsPage } from '../../frontend/src/pages/problems';
 import * as Utils from '../../frontend/src/shared/utils';
 
-type MockObserverCallback = (entries: Array<{ isIntersecting: boolean; target: Element }>) => void;
-
-describe('ProblemsUI rendering, scroll switching, escaping, and keyboard hints', () => {
-  let originalIntersectionObserver: typeof window.IntersectionObserver;
-
+describe('ProblemsUI rendering, per-problem chips, escaping, and keyboard hints', () => {
   beforeEach(() => {
-    originalIntersectionObserver = window.IntersectionObserver;
     ProblemsState.resetAll();
   });
 
   afterEach(() => {
     ProblemsUI.destroy();
     ProblemsState.resetAll();
-    window.IntersectionObserver = originalIntersectionObserver;
     jest.useRealTimers();
     document.body.innerHTML = '';
     jest.restoreAllMocks();
@@ -54,7 +48,6 @@ describe('ProblemsUI rendering, scroll switching, escaping, and keyboard hints',
     const html = ProblemsUI.renderSingleProblemUI(problem, 0, 0);
 
     expect(html).toContain('id="issue-0-0"');
-    expect(html).toContain('data-issue-index="0"');
     expect(html).toContain('GTFS Routes');
     expect(html).toContain('OSM Routes');
     expect(html).toContain('SLOID:');
@@ -122,74 +115,58 @@ describe('ProblemsUI rendering, scroll switching, escaping, and keyboard hints',
     };
     const dupHtml = ProblemsUI.renderSingleProblemUI(dupGroup, 1, 2);
     expect(dupHtml).toContain('id="issue-1-2"');
-    expect(dupHtml).toContain('data-issue-index="2"');
     expect(dupHtml).not.toContain('<img ');
     expect(dupHtml).not.toContain('<b>Bad Name</b>');
     expect(dupHtml).toContain('&lt;b&gt;Bad Name&lt;/b&gt;');
   });
 
-  test('reloads fixed context when scrolling activates another issue with integer problem IDs', () => {
+  test('each problem of an entry shows its own type and priority, and the first one draws the map', () => {
     document.body.innerHTML = `
       <span id="problemTypeDisplay"></span>
-      <a id="problemTypeDocLink" class="d-none"></a>
-      <span id="problemPriorityDisplay" class="d-none"></span>
       <div id="actionButtonsContent"></div>
     `;
-
-    const observerState: { callback: MockObserverCallback | null } = { callback: null };
-    const observeMock = jest.fn();
-    const disconnectMock = jest.fn();
-    window.IntersectionObserver = jest.fn((callback: MockObserverCallback) => {
-      observerState.callback = callback;
-      return {
-        observe: observeMock,
-        disconnect: disconnectMock,
-        unobserve: jest.fn(),
-        takeRecords: jest.fn(() => []),
-        root: null,
-        rootMargin: '',
-        thresholds: [],
-      };
-    }) as unknown as typeof window.IntersectionObserver;
 
     const renderProblemSpy = jest.spyOn(ProblemsMapModule, 'renderProblem').mockReturnValue(true);
     const loadContextSpy = jest.spyOn(ProblemsMapModule, 'loadContextData').mockReturnValue(null);
 
-    // Backend problem IDs are integers; legacy string-vs-number comparison broke scroll switching!
     const problems: StopData[] = [
-      { id: 101, stop_id: 1, stop_type: 'matched', problem: 'distance', priority: 1 },
-      { id: 102, stop_id: 1, stop_type: 'matched', problem: 'attributes', priority: 2 },
+      { id: 101, stop_id: 1, stop_type: 'matched', problem: 'attributes', priority: 1 },
+      { id: 102, stop_id: 1, stop_type: 'matched', problem: 'distance', priority: 3, distance_m: 15 },
     ];
     ProblemsState.setProblemsByEntry([problems]);
     ProblemsState.setTotalProblems(1);
     ProblemsState.setShowContext(true);
 
     jest.useFakeTimers();
-    ProblemsUI.setupIntersectionObserver();
     ProblemsUI.displayProblem(0);
 
-    expect(observeMock).toHaveBeenCalledTimes(2);
-    const secondIssue = document.querySelector<HTMLElement>('.issue-container[data-issue-index="1"]')!;
-    expect(secondIssue).not.toBeNull();
-    expect(secondIssue.id).toBe('issue-0-1');
+    const cards = document.querySelectorAll<HTMLElement>('#actionButtonsContent .issue-container');
+    expect(cards).toHaveLength(2);
+    const chipsOf = (card: HTMLElement) => ({
+      href: card.querySelector('.problem-type-doc-link')?.getAttribute('href'),
+      type: card.querySelector('.problem-type-doc-link')?.textContent?.trim(),
+      priority: card.querySelector('[class*="problem-meta-chip--p"]')?.textContent,
+    });
+    expect(chipsOf(cards[0]!)).toEqual({
+      href: '/docs/stop_problems#attribute-problems',
+      type: 'Attributes',
+      priority: 'P1',
+    });
+    expect(chipsOf(cards[1]!)).toEqual({
+      href: '/docs/stop_problems#distance-problems',
+      type: 'Distance',
+      priority: 'P3',
+    });
+    // The chips open the first line of each problem, inside its sentence.
+    expect(cards[1]!.querySelector('.alert small .problem-issue-chips')).not.toBeNull();
 
-    renderProblemSpy.mockClear();
-    loadContextSpy.mockClear();
-
-    observerState.callback?.([{ isIntersecting: true, target: secondIssue }]);
-
-    expect(ProblemsState.getCurrentEntryProblemIndex()).toBe(1);
-    expect(ProblemsState.getCurrentProblem()).toBe(problems[1]);
-    expect(renderProblemSpy).toHaveBeenCalledWith(problems[1], { fitView: true });
-    expect(loadContextSpy).toHaveBeenCalledWith(problems[1]);
-    expect(secondIssue.classList.contains('active')).toBe(true);
-    expect(document.getElementById('problemPriorityDisplay')?.textContent).toBe('P2');
-    expect(document.getElementById('problemTypeDocLink')?.getAttribute('href')).toBe(
-      '/docs/stop_problems#attribute-problems',
-    );
+    expect(document.getElementById('problemTypeDisplay')?.textContent).toBe('Entry 1 of 1 · 2 Problems');
+    expect(ProblemsState.getCurrentProblem()).toBe(problems[0]);
+    expect(renderProblemSpy).toHaveBeenCalledTimes(1);
+    expect(renderProblemSpy).toHaveBeenCalledWith(problems[0], { fitView: true });
+    expect(loadContextSpy).toHaveBeenCalledWith(problems[0]);
 
     ProblemsUI.destroy();
-    expect(disconnectMock).toHaveBeenCalled();
   });
 
   test('showKeyboardHint(true) and ? shortcut reopen the keyboard hint after boot auto-show', () => {

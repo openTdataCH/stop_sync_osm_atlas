@@ -56,7 +56,6 @@ describe('Problems page permalinks and pagination', () => {
     responses = [];
     document.body.innerHTML = `
       <span id="problemTypeDisplay"></span>
-      <span id="problemPriorityDisplay"></span>
       <div id="actionButtonsContent"></div>
       <button id="prevProblemBtn"></button>
       <button id="nextProblemBtn"></button>`;
@@ -79,7 +78,6 @@ describe('Problems page permalinks and pagination', () => {
         });
       },
       updateNavButtons: (hasMore) => ProblemsUI.updateNavButtons(hasMore),
-      updateFloatingChips: ProblemsUI.updateFloatingChips,
       renderFiltersSummary: renderFiltersSummaryMock,
       releaseMapView: () => ProblemsMapModule.releaseView(),
       clearContextData: () => ProblemsMapModule.clearContextData(),

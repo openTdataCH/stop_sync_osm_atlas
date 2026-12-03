@@ -1,7 +1,7 @@
 /**
  * Centralized typed state store and problem-type catalog for the Problems page.
  *
- * UI lifecycle internals (IntersectionObserver, keyboard hint timers) are owned
+ * UI lifecycle internals (keyboard hint and scroll indicator timers) are owned
  * by `problems-ui.ts` rather than stored here.
  */
 import type * as Leaflet from 'leaflet';
@@ -68,9 +68,6 @@ export interface ProblemsStore {
   getCurrentProblemIndex(): number;
   setCurrentProblemIndex(index: number): void;
 
-  getCurrentEntryProblemIndex(): number;
-  setCurrentEntryProblemIndex(index: number): void;
-
   getCurrentProblem(): ProblemItem | null;
   setCurrentProblem(problem: ProblemItem | null): void;
 
@@ -120,7 +117,6 @@ export function createProblemsStore(): ProblemsStore {
   let currentEntryProblems: ProblemEntry = [];
 
   let currentProblemIndex = -1;
-  let currentEntryProblemIndex = 0;
   let currentProblem: ProblemItem | null = null;
 
   let selectedProblemTypes: ProblemsPageTypeKey[] = [];
@@ -139,7 +135,6 @@ export function createProblemsStore(): ProblemsStore {
 
   function resetNavigationState(): void {
     currentProblemIndex = -1;
-    currentEntryProblemIndex = 0;
     currentProblem = null;
   }
 
@@ -218,11 +213,6 @@ export function createProblemsStore(): ProblemsStore {
     getCurrentProblemIndex: () => currentProblemIndex,
     setCurrentProblemIndex: (index) => {
       currentProblemIndex = index;
-    },
-
-    getCurrentEntryProblemIndex: () => currentEntryProblemIndex,
-    setCurrentEntryProblemIndex: (index) => {
-      currentEntryProblemIndex = index;
     },
 
     getCurrentProblem: () => currentProblem,

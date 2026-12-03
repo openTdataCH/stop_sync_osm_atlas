@@ -273,7 +273,7 @@
   border-width: 1px;
 }
 
-/* The active problem's type, linking to its section of the docs. */
+/* A problem's type, linking to its section of the docs. */
 .problem-type-doc-link,
 .problem-type-doc-link:hover {
   gap: 0.3rem;
@@ -424,11 +424,19 @@
   margin-bottom: 0;
 }
 
-/* Subtle priority tag */
+/* Each problem's type and priority chips, at the start of its first line. */
+.problem-issue-chips {
+  display: inline-flex;
+  gap: var(--space-1);
+  margin-right: var(--space-2);
+  vertical-align: middle;
+}
 
-.issue-container.active {
-  border-color: transparent;
+.problem-issue-chips .problem-meta-chip {
+  height: 20px;
+  padding: 0 0.55rem;
   box-shadow: none;
+  background: var(--color-bg);
 }
 
 .attribute-mini-popups {

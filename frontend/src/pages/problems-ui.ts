@@ -1,6 +1,6 @@
 /**
- * Problem panel rendering, keyboard-hint lifecycle, and IntersectionObserver
- * issue switching for the Problem Identification Page.
+ * Problem panel rendering and keyboard-hint lifecycle for the Problem
+ * Identification Page. Each problem of an entry names its own type and priority.
  */
 import type { RouteSummary, StopData } from '../../types/api';
 import { byId, element } from '../shared/dom';
@@ -46,15 +46,38 @@ const ATTRIBUTES_TO_CHECK: readonly AttributeComparisonField[] = [
 ];
 
 // Private UI lifecycle state (owned locally rather than in ProblemsState).
-let observer: IntersectionObserver | null = null;
 let keyboardHintShown = false;
 let keyboardHintTimeout: ReturnType<typeof setTimeout> | null = null;
 let scrollIndicatorTimeout: ReturnType<typeof setTimeout> | null = null;
 let hideScrollIndicator: (() => void) | null = null;
 let scrollIndicatorContainer: HTMLElement | null = null;
 
-function wrapInSection(titleHtml: string, contentHtml: string): string {
-  return `<div class="problem-section-item"><h6>${titleHtml}</h6>${contentHtml}</div>`;
+function wrapInSection(titleHtml: string, contentHtml: string, chipsHtml = ''): string {
+  return `<div class="problem-section-item"><h6>${chipsHtml}${titleHtml}</h6>${contentHtml}</div>`;
+}
+
+/**
+ * The chips that open a problem's first line: its type, linked to the type's
+ * section of the docs, and its priority. Each problem of an entry shows its own.
+ */
+export function problemChipsHtml(problem: ProblemItem | null | undefined): string {
+  const problemType = problem?.problem ?? '';
+  const typeMeta = isProblemsPageTypeKey(problemType)
+    ? getProblemsPageTypeMeta(problemType)
+    : null;
+  const pr = Number(problem?.priority);
+  const typeHtml = typeMeta
+    ? `<a class="problem-meta-chip problem-type-doc-link" href="${escapeHtml(typeMeta.docsUrl)}" ` +
+      'target="_blank" rel="noopener" title="What this problem type means and how its priority is set">' +
+      `${escapeHtml(typeMeta.label)} <i class="fas fa-info-circle" aria-hidden="true"></i></a>`
+    : '';
+  const priorityHtml =
+    pr >= 1 && pr <= 3
+      ? `<span class="problem-meta-chip problem-meta-chip--p${pr}">P${pr}</span>`
+      : '';
+  return typeHtml || priorityHtml
+    ? `<span class="problem-issue-chips">${typeHtml}${priorityHtml}</span>`
+    : '';
 }
 
 function renderProblemOnMap(problem: ProblemItem): void {
@@ -146,7 +169,7 @@ function buildKeyValueRowsHtml(rows: ReadonlyArray<readonly [string, string]>): 
 /**
  * Generate escaped attribute comparison HTML for `attributes` problems.
  */
-export function generateAttributeComparisonHtml(problem: StopData): string {
+export function generateAttributeComparisonHtml(problem: StopData, chipsHtml = ''): string {
   const mismatches = getMismatchedAttributes(problem);
   const labels = mismatches.map((m) => m.label);
   const pr = Number(problem.priority);
@@ -191,7 +214,7 @@ export function generateAttributeComparisonHtml(problem: StopData): string {
   return (
     `<div class="problem-section-item">` +
     `<div class="alert ${alertClass} problem-info-banner mb-2">` +
-    `<small><i class="fas fa-${icon}"></i> ${escapeHtml(intent)}.</small>` +
+    `<small>${chipsHtml}<i class="fas fa-${icon}"></i> ${escapeHtml(intent)}.</small>` +
     `</div>` +
     `<div class="attribute-mini-popups">` +
     `<div class="atlas-match attribute-mini-popup">` +
@@ -207,7 +230,7 @@ export function generateAttributeComparisonHtml(problem: StopData): string {
   );
 }
 
-function generateDistanceDetailsHtml(problem: StopData): string {
+function generateDistanceDetailsHtml(problem: StopData, chipsHtml: string): string {
   const distance =
     typeof problem.distance_m === 'number' && Number.isFinite(problem.distance_m)
       ? Math.round(problem.distance_m)
@@ -215,12 +238,12 @@ function generateDistanceDetailsHtml(problem: StopData): string {
   const distanceText = distance !== null ? String(distance) : 'unknown';
   return (
     `<div class="problem-section-item"><div class="alert alert-info mb-0">` +
-    `<small><i class="fas fa-info-circle"></i> The matched ATLAS and OSM points are ${distanceText} m apart.</small>` +
+    `<small>${chipsHtml}<i class="fas fa-info-circle"></i> The matched ATLAS and OSM points are ${distanceText} m apart.</small>` +
     `</div></div>`
   );
 }
 
-function generateDisusedDetailsHtml(problem: StopData): string {
+function generateDisusedDetailsHtml(problem: StopData, chipsHtml: string): string {
   const lifecycle = escapeHtml(problem.osm_lifecycle || 'disused');
   const isConflict = Number(problem.priority) === 1;
   const reason = isConflict
@@ -231,12 +254,12 @@ function generateDisusedDetailsHtml(problem: StopData): string {
     : 'Prefix or remove the remaining stop tags, and remove the element from route relations that no longer serve it. All its tags are listed in the OSM popup.';
   return (
     `<div class="problem-section-item"><div class="alert ${isConflict ? 'alert-danger' : 'alert-warning'} mb-0">` +
-    `<small><i class="fas fa-${isConflict ? 'exclamation-circle' : 'exclamation-triangle'}"></i> ` +
+    `<small>${chipsHtml}<i class="fas fa-${isConflict ? 'exclamation-circle' : 'exclamation-triangle'}"></i> ` +
     `OSM marks this element as <strong>${lifecycle}</strong>. ${reason} ${action}</small></div></div>`
   );
 }
 
-function generateIdentifierDetailsHtml(problem: StopData): string {
+function generateIdentifierDetailsHtml(problem: StopData, chipsHtml: string): string {
   const tags = problem.osm_tags ?? {};
   const rows = IDENTIFIER_KEYS.filter((key) => Boolean(tags[key])).map(
     (key) => `<tr><td><code>${key}</code></td><td><code>${escapeHtml(tags[key])}</code></td></tr>`,
@@ -271,17 +294,18 @@ function generateIdentifierDetailsHtml(problem: StopData): string {
           ];
 
   return (
-    `<div class="problem-section-item"><table class="problem-table mb-2"><tbody>${rows.join('')}</tbody></table>` +
-    `<div class="alert ${alertClass} mb-0"><small><i class="fas fa-${icon}"></i> ${reason} ${action}</small></div></div>`
+    `<div class="problem-section-item">` +
+    `<div class="alert ${alertClass} mb-2"><small>${chipsHtml}<i class="fas fa-${icon}"></i> ${reason} ${action}</small></div>` +
+    `<table class="problem-table mb-0"><tbody>${rows.join('')}</tbody></table></div>`
   );
 }
 
-function generateUnmatchedDetailsHtml(problem: StopData): string {
+function generateUnmatchedDetailsHtml(problem: StopData, chipsHtml: string): string {
   const isAtlas =
     problem.stop_type === 'atlas_unmatched' || (Boolean(problem.sloid) && !problem.osm_node_id);
   return (
     `<div class="problem-section-item"><div class="alert alert-info mb-0">` +
-    `<small><i class="fas fa-info-circle"></i> This ${isAtlas ? 'ATLAS' : 'OSM'} entry has no counterpart under current matching rules.</small>` +
+    `<small>${chipsHtml}<i class="fas fa-info-circle"></i> This ${isAtlas ? 'ATLAS' : 'OSM'} entry has no counterpart under current matching rules.</small>` +
     `</div></div>`
   );
 }
@@ -347,7 +371,7 @@ function buildRouteRowsHtml(
   return buildKeyValueRowsHtml(rows);
 }
 
-function generateRouteContradictionDetailsHtml(problem: StopData): string {
+function generateRouteContradictionDetailsHtml(problem: StopData, chipsHtml: string): string {
   const atlasRoutes = formatRouteEvidenceItems(
     problem.routes_gtfs as readonly RouteEvidenceItem[] | undefined,
     'atlas',
@@ -369,7 +393,7 @@ function generateRouteContradictionDetailsHtml(problem: StopData): string {
   return `
     <div class="problem-section-item">
       <div class="alert alert-warning problem-info-banner mb-2">
-        <small><i class="fas fa-exclamation-triangle"></i> Route evidence conflicts with ${matchMethod}. Compare route names, GTFS route IDs, and directions.</small>
+        <small>${chipsHtml}<i class="fas fa-exclamation-triangle"></i> Route evidence conflicts with ${matchMethod}. Compare route names, GTFS route IDs, and directions.</small>
       </div>
       <div class="attribute-mini-popups">
         <div class="atlas-match attribute-mini-popup">
@@ -421,47 +445,6 @@ function buildDuplicateTableHtml(rowsHtml: string, tableClass = 'problem-table')
 }
 
 /**
- * Update the floating chips naming the active problem's type (linked to its
- * docs section) and priority. Without a problem both are hidden.
- */
-export function updateFloatingChips(problem: ProblemItem | null | undefined): void {
-  const typeChip = byId<HTMLAnchorElement>('problemTypeDocLink');
-  const problemType = problem?.problem ?? '';
-  const typeMeta = isProblemsPageTypeKey(problemType)
-    ? getProblemsPageTypeMeta(problemType)
-    : null;
-
-  if (typeChip) {
-    typeChip.classList.toggle('d-none', !typeMeta);
-    if (typeMeta) {
-      typeChip.href = typeMeta.docsUrl;
-      typeChip.innerHTML = `${escapeHtml(typeMeta.label)} <i class="fas fa-info-circle" aria-hidden="true"></i>`;
-    }
-  }
-
-  const badge = byId('problemPriorityDisplay');
-  if (!badge) return;
-  badge.classList.remove(
-    'd-none',
-    'problem-meta-chip--p1',
-    'problem-meta-chip--p2',
-    'problem-meta-chip--p3',
-  );
-
-  const pr = Number(problem?.priority);
-  if (!pr || Number.isNaN(pr)) {
-    badge.classList.add('d-none');
-    badge.textContent = '';
-    return;
-  }
-
-  badge.textContent = `P${pr}`;
-  if (pr === 1) badge.classList.add('problem-meta-chip--p1');
-  else if (pr === 2) badge.classList.add('problem-meta-chip--p2');
-  else badge.classList.add('problem-meta-chip--p3');
-}
-
-/**
  * Render the panel HTML for a single issue inside an entry.
  */
 export function renderSingleProblemUI(
@@ -470,6 +453,7 @@ export function renderSingleProblemUI(
   issueIndex = 0,
 ): string {
   const stopId = 'stop_id' in problem ? (problem.stop_id ?? '') : '';
+  const chipsHtml = problemChipsHtml(problem);
   let contentHtml = '';
 
   if (problem.problem === 'duplicates') {
@@ -501,6 +485,7 @@ export function renderSingleProblemUI(
       contentHtml = wrapInSection(
         '<i class="fas fa-clone"></i> Duplicate Entry',
         tableHtml + groupLinkHtml,
+        chipsHtml,
       );
     } else {
       const rowsHtml = problem.members
@@ -514,31 +499,29 @@ export function renderSingleProblemUI(
           return buildDuplicateRowHtml(member, isOsm);
         })
         .join('');
-      contentHtml = wrapInSection(
-        '<i class="fas fa-clone"></i> Duplicates',
-        buildDuplicateTableHtml(rowsHtml),
-      );
+      // The Duplicates type chip already titles the group.
+      contentHtml = wrapInSection('', buildDuplicateTableHtml(rowsHtml), chipsHtml);
     }
   } else {
     const stop = problem as StopData;
     switch (problem.problem) {
       case 'attributes':
-        contentHtml = generateAttributeComparisonHtml(stop);
+        contentHtml = generateAttributeComparisonHtml(stop, chipsHtml);
         break;
       case 'contradicts_route_matching':
-        contentHtml = generateRouteContradictionDetailsHtml(stop);
+        contentHtml = generateRouteContradictionDetailsHtml(stop, chipsHtml);
         break;
       case 'distance':
-        contentHtml = generateDistanceDetailsHtml(stop);
+        contentHtml = generateDistanceDetailsHtml(stop, chipsHtml);
         break;
       case 'unmatched':
-        contentHtml = generateUnmatchedDetailsHtml(stop);
+        contentHtml = generateUnmatchedDetailsHtml(stop, chipsHtml);
         break;
       case 'disused':
-        contentHtml = generateDisusedDetailsHtml(stop);
+        contentHtml = generateDisusedDetailsHtml(stop, chipsHtml);
         break;
       case 'identifier':
-        contentHtml = generateIdentifierDetailsHtml(stop);
+        contentHtml = generateIdentifierDetailsHtml(stop, chipsHtml);
         break;
       default:
         break;
@@ -547,66 +530,10 @@ export function renderSingleProblemUI(
 
   return (
     `<div class="issue-container" id="issue-${entryIndex}-${issueIndex}" ` +
-    `data-issue-index="${issueIndex}" ` +
     `data-problem-id="${escapeHtml(problem.id)}" ` +
     `data-stop-id="${escapeHtml(stopId)}">` +
     `${contentHtml}</div>`
   );
-}
-
-/**
- * Set up the IntersectionObserver that switches the active issue when scrolling
- * through a multi-problem entry. Resolves issues by numeric `data-issue-index`.
- */
-export function setupIntersectionObserver(): void {
-  if (observer) {
-    observer.disconnect();
-    observer = null;
-  }
-  if (typeof window.IntersectionObserver !== 'function') return;
-
-  const options: IntersectionObserverInit = {
-    root: byId('actionButtonsContent'),
-    rootMargin: '0px',
-    threshold: 0.6,
-  };
-
-  observer = new window.IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      const target = entry.target as HTMLElement;
-      const rawIndex = target.dataset.issueIndex;
-      const newProblemIndex = rawIndex !== undefined ? Number.parseInt(rawIndex, 10) : NaN;
-      const currentEntryProblems = ProblemsState.getCurrentEntryProblems();
-
-      if (
-        Number.isInteger(newProblemIndex) &&
-        newProblemIndex >= 0 &&
-        newProblemIndex < currentEntryProblems.length &&
-        newProblemIndex !== ProblemsState.getCurrentEntryProblemIndex()
-      ) {
-        const problem = currentEntryProblems[newProblemIndex];
-        if (!problem) continue;
-
-        ProblemsState.setCurrentEntryProblemIndex(newProblemIndex);
-        ProblemsState.setCurrentProblem(problem);
-        renderProblemOnMap(problem);
-
-        // Context is fixed around the active issue, so switching to
-        // another issue in the same entry requires a fresh request.
-        if (ProblemsState.getShowContext()) {
-          loadContextData(problem);
-        }
-
-        const container = byId('actionButtonsContent');
-        container
-          ?.querySelectorAll('.issue-container')
-          .forEach((item) => item.classList.remove('active'));
-        target.classList.add('active');
-        updateFloatingChips(problem);
-      }
-    }
-  }, options);
 }
 
 /**
@@ -623,7 +550,6 @@ export function displayProblem(index: number, options: DisplayProblemOptions = {
   const firstProblem = currentEntryProblems[0] ?? null;
   ProblemsState.setCurrentProblemIndex(index);
   ProblemsState.setCurrentEntryProblems(currentEntryProblems);
-  ProblemsState.setCurrentEntryProblemIndex(0);
   ProblemsState.setCurrentProblem(firstProblem);
 
   const problemCount = currentEntryProblems.length;
@@ -643,9 +569,6 @@ export function displayProblem(index: number, options: DisplayProblemOptions = {
 
   clearScrollIndicator();
   const container = byId('actionButtonsContent');
-  if (observer) {
-    observer.disconnect();
-  }
   if (container) {
     container.innerHTML = '';
     currentEntryProblems.forEach((problem, issueIndex) => {
@@ -654,20 +577,13 @@ export function displayProblem(index: number, options: DisplayProblemOptions = {
         renderSingleProblemUI(problem, index, issueIndex),
       );
     });
-
-    if (observer) {
-      container.querySelectorAll('.issue-container').forEach((item) => observer?.observe(item));
-    }
   }
 
   if (firstProblem) {
-    const firstItem = container?.querySelector('.issue-container[data-issue-index="0"]');
-    if (firstItem) firstItem.classList.add('active');
-
-    // Draw after fitting the final view so marker labels and projected
-    // overlap offsets use the correct zoom.
+    // Every problem of an entry concerns the same stop, so the first one
+    // frames the map. Draw after fitting the final view so marker labels and
+    // projected overlap offsets use the correct zoom.
     renderProblemOnMap(firstProblem);
-    updateFloatingChips(firstProblem);
 
     if (ProblemsState.getShowContext()) {
       loadContextData(firstProblem);
@@ -717,13 +633,9 @@ export function updateNavButtons(hasMorePages?: boolean): void {
 }
 
 /**
- * Clean up observers, timers, and DOM listeners owned by the Problems UI module.
+ * Clean up timers and DOM listeners owned by the Problems UI module.
  */
 export function destroy(): void {
-  if (observer) {
-    observer.disconnect();
-    observer = null;
-  }
   hideKeyboardHint();
   keyboardHintShown = false;
   clearScrollIndicator();
@@ -735,9 +647,8 @@ export const ProblemsUI = Object.freeze({
   toggleKeyboardHint,
   generateAttributeComparisonHtml,
   getMismatchedAttributes,
-  updateFloatingChips,
+  problemChipsHtml,
   renderSingleProblemUI,
-  setupIntersectionObserver,
   displayProblem,
   updateNavButtons,
   destroy,
