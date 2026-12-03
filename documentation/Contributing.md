@@ -16,7 +16,7 @@ In the engine, format parsing belongs in adapters, matching policy in profiles a
 
 ## Run only the UI
 
-The website needs a published dataset: start one run of the Swiss pipeline, as in [Run the Swiss deployment pipeline](../README.md#run-the-swiss-deployment-pipeline). For day-to-day work, `make dev` starts the website with automatic reloading.
+The website needs a published dataset: start one pipeline run, as in the [quick start](../README.md#quick-start-with-docker). For day-to-day work, `make dev` starts the website with automatic reloading.
 
 ## Add a map feature
 
