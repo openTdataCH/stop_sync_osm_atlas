@@ -476,19 +476,28 @@ export function renderSingleProblemUI(
     if (!isProblemDuplicateGroup(problem) || problem.members.length === 0) {
       // Individual duplicate entry (shown in "All Problems" view)
       const stop = problem as StopData;
-      const isOsm = Boolean(stop.has_osm_duplicate);
+      const isAtlas = Boolean(stop.has_atlas_duplicate);
+      const isOsmOnly = Boolean(stop.has_osm_duplicate) && !isAtlas;
       const tableHtml = buildDuplicateTableHtml(
-        buildDuplicateRowHtml(stop, isOsm),
+        buildDuplicateRowHtml(stop, isOsmOnly),
         'problem-table mb-2',
       );
-      const groupParams = new URLSearchParams({ problem_type: 'duplicates' });
-      if (isOsm) {
-        const osmParam = toPublicOsmParam(stop.osm_node_id);
-        if (osmParam) groupParams.set('osm', osmParam);
-      } else {
-        groupParams.set('sloid', stop.sloid || '');
+      const links: string[] = [];
+      if (isAtlas) {
+        const atlasParams = new URLSearchParams({ problem_type: 'duplicates', sloid: stop.sloid || '' });
+        links.push(`<a href="${escapeHtml(`/problems?${atlasParams.toString()}`)}">${stop.has_osm_duplicate ? 'ATLAS group' : 'see the group'}</a>`);
       }
-      const groupLinkHtml = `<div class="mt-2 text-muted" style="font-size: 0.65rem;"><i class="fas fa-info-circle"></i> Part of a duplicates group: <a href="${escapeHtml(`/problems?${groupParams.toString()}`)}">see the group</a></div>`;
+      if (stop.has_osm_duplicate) {
+        const osmParam = toPublicOsmParam(stop.osm_node_id);
+        const osmParams = new URLSearchParams({ problem_type: 'duplicates' });
+        if (osmParam) osmParams.set('osm', osmParam);
+        links.push(`<a href="${escapeHtml(`/problems?${osmParams.toString()}`)}">${isAtlas ? 'OSM group' : 'see the group'}</a>`);
+      }
+      if (links.length === 0) {
+        const fallbackParams = new URLSearchParams({ problem_type: 'duplicates', sloid: stop.sloid || '' });
+        links.push(`<a href="${escapeHtml(`/problems?${fallbackParams.toString()}`)}">see the group</a>`);
+      }
+      const groupLinkHtml = `<div class="mt-2 text-muted" style="font-size: 0.65rem;"><i class="fas fa-info-circle"></i> Part of a duplicates group: ${links.join(' · ')}</div>`;
       contentHtml = wrapInSection(
         '<i class="fas fa-clone"></i> Duplicate Entry',
         tableHtml + groupLinkHtml,

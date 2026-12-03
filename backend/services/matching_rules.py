@@ -64,7 +64,7 @@ MATCHING_RULES = (
 )
 
 PROPAGATION_MATCH_TYPES = (
-    ('source_duplicate_propagation', 'ATLAS duplicate propagation'),
+    ('source_duplicate_propagation', 'Follows ATLAS duplicate representative'),
     ('osm_pair_propagation', 'OSM pair propagation'),
 )
 
