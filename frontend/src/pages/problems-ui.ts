@@ -3,7 +3,7 @@
  * Identification Page. Each problem of an entry names its own type and priority.
  */
 import type { RouteSummary, StopData } from '../../types/api';
-import { byId, element } from '../shared/dom';
+import { byId } from '../shared/dom';
 import { toPublicOsmParam } from '../shared/osm';
 import {
   escapeHtml,
@@ -55,6 +55,7 @@ const ATTRIBUTES_TO_CHECK: readonly AttributeComparisonField[] = [
 // Private UI lifecycle state (owned locally rather than in ProblemsState).
 let keyboardHintShown = false;
 let keyboardHintTimeout: ReturnType<typeof setTimeout> | null = null;
+const SCROLL_INDICATOR_MIN_HIDDEN_PX = 16;
 let scrollIndicatorTimeout: ReturnType<typeof setTimeout> | null = null;
 let hideScrollIndicator: (() => void) | null = null;
 let scrollIndicatorContainer: HTMLElement | null = null;
@@ -99,6 +100,7 @@ function clearScrollIndicator(): void {
   if (hideScrollIndicator && scrollIndicatorContainer) {
     scrollIndicatorContainer.removeEventListener('scroll', hideScrollIndicator);
   }
+  hideScrollIndicator?.();
   hideScrollIndicator = null;
   scrollIndicatorContainer = null;
 }
@@ -592,16 +594,17 @@ export function displayProblem(index: number, options: DisplayProblemOptions = {
       clearContextData();
     }
 
-    if (container) {
-      const scrollIndicator = element('div', 'scroll-indicator');
-      scrollIndicator.innerHTML = '<i class="fas fa-chevron-down"></i>';
-      container.appendChild(scrollIndicator);
-
+    // The arrow sits beside the scroll box, not inside it, so it never
+    // changes the box's content height or its last child.
+    const scrollIndicator = byId('problemScrollIndicator');
+    if (container && scrollIndicator) {
       scrollIndicatorTimeout = setTimeout(() => {
         scrollIndicatorTimeout = null;
+        // A few hidden pixels (a card's bottom edge) are not worth an arrow:
+        // show it only when at least a line of text is out of view.
         scrollIndicator.classList.toggle(
           'visible',
-          container.scrollHeight > container.clientHeight,
+          container.scrollHeight - container.clientHeight > SCROLL_INDICATOR_MIN_HIDDEN_PX,
         );
       }, 100);
 

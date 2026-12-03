@@ -421,6 +421,7 @@ export function fetchProblems(
           setText(byId('problemTypeDisplay'), 'No problems found for this filter combination.');
           const content = byId('actionButtonsContent');
           if (content) content.innerHTML = '';
+          byId('problemScrollIndicator')?.classList.remove('visible');
           ProblemsState.setCurrentEntryProblems([]);
           ProblemsState.setCurrentProblem(null);
           syncPermalink();
