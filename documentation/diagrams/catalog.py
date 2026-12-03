@@ -355,8 +355,9 @@ def matching_rule_ladder() -> Diagram:
         'Before the rules run, OSM nodes are grouped into pairs and PTv2 two-sided stops. Eleven rule executions '
         'then run in a fixed order: SLOID identifier, two-sided stop, UIC reference, name, GTFS route, group distance at 50 m and '
         '150 m, local_ref distance, only candidate, distance ratio and a second only-candidate pass. Each rule only sees source '
-        'stops that are still unmatched, and every accepted pair is committed immediately, which locks both '
-        'sides. Stops left at the end are unmatched and go to problem detection.',
+        'stops that are still unmatched, and every accepted pair goes through ctx.commit(), which locks both sides. '
+        'After all rules finish, OSM pair partners and source duplicate followers are expanded once. Stops left at '
+        'the end are unmatched and go to problem detection.',
     )
 
     d.add(arrow([(32, 112), (32, top + rows * pitch + 22)], color=INK, width=2.5, end_head=True))
@@ -378,7 +379,7 @@ def matching_rule_ladder() -> Diagram:
     d.add(box(60, end, 580, 44, UNMATCHED, None, [
         'Still unmatched at the end: isolation is measured and unmatched problems are detected',
     ], line_size=12.5, pad=8))
-    d.add(note(664, end + 6, ['Every accepted pair goes through', 'ctx.commit(), which also matches', 'duplicate siblings and pair partners.'],
+    d.add(note(664, end + 6, ['ctx.commit() locks each pair; OSM pairs', 'and source duplicate followers expand', 'once after all rules finish.'],
                size=11.5))
     return d
 
