@@ -14,7 +14,7 @@ The engine's source-neutral name for a stop of the official dataset (an ATLAS pl
 
 ### Representative
 
-The member of a group that matching sees. In a [duplicate group](0.4%20Glossary.md#duplicate-group) it is the first platform by key; the others receive its matches by [propagation](0.4%20Glossary.md#propagation).
+The member of a group that matching sees. In a [duplicate group](0.4%20Glossary.md#duplicate-group) members are ordered with GTFS-active platforms (those with route evidence) first and then by key, so the first in that order is the representative; unmatched members receive the matched leader's matches by [propagation](0.4%20Glossary.md#propagation).
 
 ### Stop type
 
@@ -54,7 +54,7 @@ The dataset-specific part of the engine: acquisition, format adapters and the da
 
 ### Adapter
 
-Code that parses one input format into normalized records, for example the ATLAS CSV reader or the OSM XML parser. The format readers (`adapters/atlas.py`, `adapters/gtfs.py`, `adapters/osm.py`) read explicit files and never download anything; downloading is [acquisition](#acquisition).
+Code that parses one input format into normalised records, for example the ATLAS CSV reader or the OSM XML parser. The format readers (`adapters/atlas.py`, `adapters/gtfs.py`, `adapters/osm.py`) read explicit files and never download anything; downloading is [acquisition](#acquisition).
 
 ### Acquisition
 

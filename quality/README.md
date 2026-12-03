@@ -10,5 +10,6 @@ This folder holds the inputs of the application's and engine's quality checks. T
 | [modules.json](modules.json) | The module catalog: every source file's owner module, with its declared dependencies and tests |
 | [modules.schema.json](modules.schema.json), [report.schema.json](report.schema.json) | Structure of the catalog and of the generated report |
 | [exclusions.json](exclusions.json), [baseline.json](baseline.json) | Excluded sources and the accepted duplicated blocks |
+| [api_schemas/](api_schemas/) | JSON schemas for Flask API responses, used for contract checks and generating `frontend/types/api.d.ts` |
 
 A run writes `evidence.json` (the report and the code map the dashboard shows) and `raw/` here; Git ignores them. Nothing generated is committed: CI publishes each commit's `evidence.json` as a release asset, and the site downloads the file of the commit it runs.

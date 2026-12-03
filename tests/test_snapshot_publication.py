@@ -118,6 +118,8 @@ def test_long_source_identifiers_survive_an_atomic_import_with_foreign_keys(post
             match['source_key'] = source_key
     bundle['groups'].append({'side': 'source', 'key': source_key, 'kind': 'duplicate',
                              'members': [source_key, 'demo:b']})
+    # demo:b is now a duplicate follower: the engine reports an unmatched group only on its leader.
+    bundle['problems'] = [row for row in bundle['problems'] if row['source_keys'] != ['demo:b']]
     route_payload = {
         'source_routes': [{'route_id': route_id, 'route_id_normalized': route_id, 'agency_id': agency_id}],
         'line_families': [{'id': 1, 'side': 'source', 'key': route_id, 'gtfs_route_id': route_id,

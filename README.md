@@ -35,7 +35,7 @@ python -m pip install -e '../engine[gtfs,test]'
 osm-public-transport-matcher gtfs --source ../engine/examples/gtfs --namespace demo --osm ../engine/examples/osm.xml --output /tmp/transport-demo
 ```
 
-The example is synthetic and uses no Swiss identifiers. The core library only needs NumPy/SciPy; curated integrations install through optional extras. Other datasets can use their own adapters, which implement the public adapter contract without changes to the engine ([what belongs in the engine](../engine/documentation/1.%20Input%20integrations%20%26%20acquisition.md#what-belongs-in-this-distribution)). See the sibling engine repository README for its Python API and Swiss workflow.
+The example is synthetic and uses no Swiss identifiers. The core library only needs NumPy/SciPy; curated integrations install through optional extras. Other datasets can use their own adapters, which implement the public adapter contract without changes to the engine ([what belongs in the engine](https://github.com/openTdataCH/osm-public-transport-matcher/blob/main/documentation/1.%20Input%20integrations%20%26%20acquisition.md#what-belongs-in-this-distribution)). See the sibling engine repository README for its Python API and Swiss workflow.
 
 Run `deactivate` before setting up a separate application environment.
 
@@ -94,11 +94,11 @@ Start with the [contributor guide](documentation/Contributing.md). A matching-ru
 - [Documentation overview](documentation/0.%20User%20guide.md)
 - [Glossary](documentation/0.4%20Glossary.md)
 - [Developer glossary](documentation/Developer%20glossary.md)
-- [Engine documentation](../engine/documentation/1.%20Input%20integrations%20%26%20acquisition.md)
+- [Engine documentation](https://github.com/openTdataCH/osm-public-transport-matcher/blob/main/documentation/1.%20Input%20integrations%20%26%20acquisition.md)
 - [Review application changelog](documentation/Changelog.md)
-- [Matching engine changelog](../engine/documentation/Changelog.md)
+- [Matching engine changelog](https://github.com/openTdataCH/osm-public-transport-matcher/blob/main/documentation/Changelog.md)
 - [Engine and app architecture](documentation/3.%20Application%20architecture%20%26%20deployment.md)
-- [Result bundle format](../engine/documentation/Result%20bundle%20format.md)
+- [Result bundle format](https://github.com/openTdataCH/osm-public-transport-matcher/blob/main/documentation/Result%20bundle%20format.md)
 - [Bundle import and publication](documentation/1.1%20Bundle%20import%20and%20publication.md)
 - [Tests and CI](documentation/4.%20Tests%20%26%20code%20quality.md)
 - [Code quality and the dashboard](documentation/4.3%20Code%20quality.md) (the dashboard itself is at `/quality` on the running site)
@@ -106,4 +106,4 @@ Start with the [contributor guide](documentation/Contributing.md). A matching-ru
 
 This repository's code is AGPL-3.0-or-later. Source dataset attribution is recorded separately in result metadata.
 
-For GTFS acceleration, independent source caches, COPY imports and configuration, see [Pipeline performance](../engine/documentation/5.2%20Pipeline%20performance.md).
+For GTFS acceleration, independent source caches, COPY imports and configuration, see [Pipeline performance](https://github.com/openTdataCH/osm-public-transport-matcher/blob/main/documentation/5.2%20Pipeline%20performance.md).

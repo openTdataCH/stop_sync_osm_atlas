@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import re
 
-APP_VERSION = "0.7.0"
+APP_VERSION = "0.8.0"
 
 ENGINE_REPOSITORY_URL = "https://github.com/openTdataCH/osm-public-transport-matcher"
 

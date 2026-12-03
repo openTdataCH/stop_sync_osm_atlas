@@ -1,4 +1,4 @@
-# Documentation PDF Generator
+# Documentation PDF generator
 
 This folder contains the script and CSS that generate one PDF from the app- and engine-owned Markdown documentation.
 
@@ -17,15 +17,15 @@ The PDF build follows a three-stage process:
 - A local Chrome or Chromium executable is required only when Mermaid assets are missing or have changed. The production image installs Chromium in the dedicated diagram build stage.
 
 You can run the script via the VS Code Tasks:
-- `Tasks: Run Task` -> `Docs: Build PDF`
+- `Tasks: Run Task` -> `Docs` -> `Build PDF`
 
 Or directly from your terminal:
 ```bash
 npm run docs:build-pdf
 ```
 
-The combined command first updates only missing diagram assets and then runs the Python PDF generator. The Python generator deliberately does not fall back to a network service; a missing SVG fails with the command needed to create it.
+The combined command first updates only missing diagram assets and then runs the Python PDF generator. The Python generator never sends diagram source to an external rendering service: when an SVG is missing locally it tries to download the CI-rendered set for the running commit (`backend/services/docs_diagrams.py`), and if still unavailable it replaces the diagram with a note pointing to the online page, dates the cached PDF to epoch so the next request retries, and prints `npm run docs:render-mermaid` to stderr.
 
-## Generated Files
+## Generated files
 
-The generated HTML bundle, local Mermaid/SVG assets, and final PDF are placed inside `documentation/generated/`. This directory is ignored by Git. Docker copies the build-stage Mermaid assets into the application image so runtime PDF exports need neither Node nor network access.
+The generated Markdown and HTML bundles, local Mermaid/SVG assets, and final PDF are placed inside `documentation/generated/`. This directory is ignored by Git. Docker copies the build-stage Mermaid assets into the application image so runtime PDF exports need neither Node nor network access.

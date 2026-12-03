@@ -9,7 +9,7 @@ Changes to the [result bundle contract](../engine/documentation/Result%20bundle%
 
 ## Version 0.8.0
 
-- **TypeScript frontend and ES module bundles** — Migrated browser code and 44 Jest suites to strict TypeScript (`frontend/src/`), bundled with esbuild and shipped as release tarballs so deployment needs no Node.js.
+- **TypeScript frontend and ES module bundles** — Migrated browser code and all Jest suites to strict TypeScript (`frontend/src/`), bundled with esbuild and shipped as release tarballs so deployment needs no Node.js.
 - **Single-source API schemas** — Generated frontend types from `quality/api_schemas/`, verified against Flask responses in CI.
 - **OSM popups show `ref:sloid`** — Stop popups and pair comparisons display `ref:sloid` (flagging mismatches) and hide already-shown fields from the tags table.
 - **Playwright E2E and importer property tests** — Added browser E2E smoke/layout tests (`tests/e2e/`) and Hypothesis tests covering all eight importer classification cases. See [A4.2](4.2%20JavaScript%20tests.md).
