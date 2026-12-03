@@ -59,6 +59,48 @@ describe('ProblemsUI rendering, per-problem chips, escaping, and keyboard hints'
     expect(html).not.toContain('<ul class="mb-0 ps-3">');
   });
 
+  test('an attributes problem names the fields that set its priority and lists every field that disagrees', () => {
+    // A P1 caused by the UIC reference alone; the operator also differs (P3).
+    const html = ProblemsUI.generateAttributeComparisonHtml({
+      id: 286,
+      stop_type: 'matched',
+      problem: 'attributes',
+      priority: 1,
+      sloid: 'ch:1:sloid:71358:0:992276',
+      osm_node_id: '561383773',
+      uic_ref: '8571358',
+      osm_uic_ref: '8571357',
+      atlas_designation_official: 'Bern, Mittelstrasse',
+      osm_uic_name: 'Bern, Mittelstrasse',
+      atlas_operator: 'SVB Auto',
+      osm_operator: 'Bernmobil',
+    });
+    expect(html).toContain('Critical attribute mismatch, UIC Ref.');
+    expect(html).toContain('<td>UIC Ref:</td><td>8571358</td>');
+    expect(html).toContain('<td>UIC Ref:</td><td>8571357</td>');
+    expect(html).toContain('<td>Operator:</td><td>Bernmobil</td>');
+    expect(html).not.toContain('UIC Name:');
+  });
+
+  test('like the engine, attributes compare only values present on both sides, names without case', () => {
+    const stop = {
+      id: 1,
+      stop_type: 'matched',
+      problem: 'attributes',
+      priority: 2,
+      uic_ref: '8500001',
+      osm_uic_ref: null,
+      atlas_designation_official: 'Bern, Bahnhof',
+      osm_uic_name: 'bern, bahnhof',
+      atlas_designation: 'A',
+      osm_local_ref: 'B',
+      atlas_operator: 'SBB',
+      osm_operator: null,
+    } as const;
+    expect(ProblemsUI.getMismatchedAttributes(stop).map((attr) => attr.label)).toEqual(['Local Reference']);
+    expect(ProblemsUI.generateAttributeComparisonHtml(stop)).toContain('Attribute mismatch, Local Reference.');
+  });
+
   test('escapes untrusted OSM and backend strings across attribute, route contradiction, and duplicate tables', () => {
     const xssPayload = '<img src=x onerror=alert(1)>';
 

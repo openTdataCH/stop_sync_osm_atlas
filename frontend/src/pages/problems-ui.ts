@@ -26,9 +26,12 @@ export interface RouteEvidenceItem extends RouteSummary {
 }
 
 export interface AttributeComparisonField {
-  atlas: 'atlas_operator' | 'atlas_designation_official' | 'atlas_designation';
-  osm: 'osm_operator' | 'osm_uic_name' | 'osm_local_ref';
+  atlas: 'uic_ref' | 'atlas_designation_official' | 'atlas_designation' | 'atlas_operator';
+  osm: 'osm_uic_ref' | 'osm_uic_name' | 'osm_local_ref' | 'osm_operator';
   label: string;
+  // The priority a disagreement on this field gives the problem.
+  priority: 1 | 2 | 3;
+  ignoreCase: boolean;
 }
 
 export interface DisplayProblemOptions {
@@ -39,10 +42,14 @@ export interface DisplayProblemOptions {
 // OSM keys that hold the platform identifier; the engine reads the same keys.
 const IDENTIFIER_KEYS = ['ref:sloid', 'railway:ref:sloid'] as const;
 
+// The fields the engine compares for an attributes problem, most severe first
+// (E4.1, Attribute problems). The problem stores only its priority, so the page
+// compares them again the same way to name the fields that disagree.
 const ATTRIBUTES_TO_CHECK: readonly AttributeComparisonField[] = [
-  { atlas: 'atlas_operator', osm: 'osm_operator', label: 'Operator' },
-  { atlas: 'atlas_designation_official', osm: 'osm_uic_name', label: 'UIC Name' },
-  { atlas: 'atlas_designation', osm: 'osm_local_ref', label: 'Local Reference' },
+  { atlas: 'uic_ref', osm: 'osm_uic_ref', label: 'UIC Ref', priority: 1, ignoreCase: false },
+  { atlas: 'atlas_designation_official', osm: 'osm_uic_name', label: 'UIC Name', priority: 1, ignoreCase: true },
+  { atlas: 'atlas_designation', osm: 'osm_local_ref', label: 'Local Reference', priority: 2, ignoreCase: true },
+  { atlas: 'atlas_operator', osm: 'osm_operator', label: 'Operator', priority: 3, ignoreCase: true },
 ];
 
 // Private UI lifecycle state (owned locally rather than in ProblemsState).
@@ -146,18 +153,19 @@ export function toggleKeyboardHint(): void {
 }
 
 /**
- * Identify mismatched attributes between source and OSM for display.
+ * The fields on which ATLAS and OSM disagree, as the engine decides it: a field
+ * is compared only when both sides have a value, names, local references and
+ * operators without regard to case.
  */
 export function getMismatchedAttributes(problem: StopData): AttributeComparisonField[] {
-  const mismatches: AttributeComparisonField[] = [];
-  for (const attr of ATTRIBUTES_TO_CHECK) {
-    const atlasValue = problem[attr.atlas] || '';
-    const osmValue = problem[attr.osm] || '';
-    if (atlasValue !== osmValue) {
-      mismatches.push(attr);
-    }
-  }
-  return mismatches;
+  return ATTRIBUTES_TO_CHECK.filter((attr) => {
+    const atlasValue = String(problem[attr.atlas] ?? '').trim();
+    const osmValue = String(problem[attr.osm] ?? '').trim();
+    if (!atlasValue || !osmValue) return false;
+    return attr.ignoreCase
+      ? atlasValue.toLowerCase() !== osmValue.toLowerCase()
+      : atlasValue !== osmValue;
+  });
 }
 
 function buildKeyValueRowsHtml(rows: ReadonlyArray<readonly [string, string]>): string {
@@ -171,7 +179,6 @@ function buildKeyValueRowsHtml(rows: ReadonlyArray<readonly [string, string]>): 
  */
 export function generateAttributeComparisonHtml(problem: StopData, chipsHtml = ''): string {
   const mismatches = getMismatchedAttributes(problem);
-  const labels = mismatches.map((m) => m.label);
   const pr = Number(problem.priority);
   let alertClass = 'alert-info';
   let icon = 'info-circle';
@@ -180,28 +187,22 @@ export function generateAttributeComparisonHtml(problem: StopData, chipsHtml = '
   if (pr === 1) {
     alertClass = 'alert-danger';
     icon = 'exclamation-circle';
-    const criticalLabels = labels.filter((label) => label === 'UIC Name');
-    intent =
-      criticalLabels.length > 0
-        ? `Critical attribute mismatch, ${criticalLabels.join(', ')}`
-        : 'Critical attribute mismatch';
+    intent = 'Critical attribute mismatch';
   } else if (pr === 2) {
     alertClass = 'alert-warning';
     icon = 'exclamation-triangle';
-    intent = labels.includes('Local Reference')
-      ? 'Attribute mismatch, Local Reference'
-      : 'Attribute mismatch';
-  } else if (labels.includes('Operator')) {
-    intent = 'Attribute mismatch, Operator';
   }
+  // The banner names the fields that set the priority; the tables list every field that disagrees.
+  const causes = mismatches.filter((attr) => attr.priority === pr).map((attr) => attr.label);
+  if (causes.length > 0) intent += `, ${causes.join(', ')}`;
 
   const atlasRows: Array<[string, string]> = [['SLOID', problem.sloid || '-']];
   const osmRows: Array<[string, string]> = [['Node ID', problem.osm_node_id || '-']];
 
   if (mismatches.length > 0) {
     for (const attr of mismatches) {
-      atlasRows.push([attr.label, problem[attr.atlas] || '-']);
-      osmRows.push([attr.label, problem[attr.osm] || '-']);
+      atlasRows.push([attr.label, String(problem[attr.atlas] ?? '-')]);
+      osmRows.push([attr.label, String(problem[attr.osm] ?? '-')]);
     }
   } else {
     atlasRows.push(['Mismatch', 'No details']);
