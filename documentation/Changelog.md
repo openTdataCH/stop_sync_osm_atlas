@@ -9,18 +9,13 @@ Changes to the [result bundle contract](../engine/documentation/Result%20bundle%
 
 ## Version 0.8.0
 
-- **TypeScript frontend and ES module bundles** — Migrated browser code and all Jest suites to strict TypeScript (`frontend/src/`), bundled with esbuild and shipped as release tarballs so deployment needs no Node.js.
-- **Single-source API schemas** — Generated frontend types from `quality/api_schemas/`, verified against Flask responses in CI.
-- **OSM popups show `ref:sloid`** — Stop popups and pair comparisons display `ref:sloid` (flagging mismatches) and hide already-shown fields from the tags table.
-- **Playwright E2E and importer property tests** — Added browser E2E smoke/layout tests (`tests/e2e/`) and Hypothesis tests covering all eight importer classification cases. See [A4.2](4.2%20JavaScript%20tests.md).
-- **Quality checks and dashboard** — Upgraded Code Map to the TypeScript TypeChecker, enforced module dependencies via `quality/modules.json`, and kept the last downloaded `/quality` results visible until CI finishes. See [A4.3](4.3%20Code%20quality.md).
-- **UI, accessibility and shared CSS** — Added timeline hover highlights and ARIA labels on `/data`, improved `/quality` badge tooltips, added the ATLAS icon to header stats, and consolidated repeated styles into shared CSS components. See [A2.7](2.7%20Colours%20and%20styles.md) and [A3.5](3.5%20Pipeline%20progress.md).
-- **Each problem names its own type and priority** — On the Problems page, every problem of an entry starts with its type and priority chips. The single pair of chips above the card could name another problem of the entry than the one shown. See [A2.4](2.4%20Problems%20page.md).
-- **Swiss-only review application** — Removed the review configuration (`REVIEW_CONFIG`, `config/*.json`): the website always shows ATLAS, SLOID and GTFS, with every view and a map of Switzerland. The engine stays source-neutral. The example-bundle demo is gone; the UI needs one run of the Swiss pipeline. See [A3](3.%20Application%20architecture%20%26%20deployment.md#swiss-application-source-neutral-engine).
-- **Short SLOID search** — The map search accepts a platform SLOID without `ch:1:sloid:`, such as `72373:0:3`, and no longer accepts `source:`. Map links write a SLOID filter as `search=ch:1:sloid:…`; older `source:` links still open. See [A2.2](2.2%20Filter%20and%20search%20logic.md#accepted-formats).
-- **ATLAS duplicate group problem handling** — Removed `unlisted_group_members` now that every duplicate member carries its own P2 problem, grouped OSM duplicates by `duplicate_group_node_ids` so merged P2 duplicates appear in both ATLAS and OSM groups, updated the "All Problems" view to link merged duplicates to both groups, and clarified the follower match-method label (`Follows ATLAS duplicate representative`).
-- **Problems map keeps the other side of a problem's stops** — Context markers leave out only the markers the problem draws, no longer every row sharing its SLOID or OSM element. An OSM duplicate group shows its ATLAS platform and match lines faded, and a matched problem shows the platform's other OSM matches. Duplicate members carry `osm_tags`, so their popups show `ref:sloid` and the tags section. See [A2.4](2.4%20Problems%20page.md#context-markers).
-- **Attribute problems name their cause** — The Problems page compares UIC references too, and compares fields as the engine does (both values present, names, local references and operators without case), so a P1 caused by the UIC number names it instead of showing an unrelated field. See [A2.4](2.4%20Problems%20page.md#attribute-mismatches).
+- **TypeScript frontend** — Browser code and Jest suites are strict TypeScript (`frontend/src/`), bundled with esbuild. Each release attaches the compiled bundles, so a server needs no Node.js. See [A3.4](3.4%20Frontend%20asset%20management.md).
+- **API types from the schemas** — Frontend types are generated from `quality/api_schemas/`, which CI checks against the Flask responses.
+- **`ref:sloid` in OSM popups** — Stop popups and pair comparisons show `ref:sloid`, flag a mismatch, and leave fields already shown out of the tags table.
+- **Browser and importer tests** — Playwright E2E tests (`tests/e2e/`) and Hypothesis tests of all eight importer classification cases. See [A4.2](4.2%20JavaScript%20tests.md).
+- **Quality dashboard** — The Code Map uses the TypeScript type checker, `quality/modules.json` enforces module dependencies, and `/quality` keeps the last results until CI finishes. See [A4.3](4.3%20Code%20quality.md).
+- **Each problem names its own type and priority** — On the Problems page, every problem of an entry starts with its own type and priority chips; the single pair above the card could belong to another problem. See [A2.4](2.4%20Problems%20page.md).
+
 - **Switched to [Engine 0.3.0](../engine/documentation/Changelog.md#version-030)**
 
 ## Version 0.7.0
