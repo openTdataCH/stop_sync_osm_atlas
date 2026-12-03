@@ -98,19 +98,6 @@ The full command builds the Python 3.13 and Node 22 tooling, keeps the app and e
 
 ## Contributing and documentation
 
-Start with the [contributor guide](documentation/Contributing.md). A matching-rule contribution can use a tiny offline fixture, with no national download; a UI contribution needs one pipeline run, as in the [quick start](#quick-start-with-docker).
-
-- [Documentation overview](documentation/0.%20User%20guide.md)
-- [Glossary](documentation/0.4%20Glossary.md)
-- [Developer glossary](documentation/Developer%20glossary.md)
-- [Engine documentation](https://github.com/openTdataCH/osm-public-transport-matcher/blob/main/documentation/1.%20Input%20integrations%20%26%20acquisition.md)
-- [Review application changelog](documentation/Changelog.md)
-- [Matching engine changelog](https://github.com/openTdataCH/osm-public-transport-matcher/blob/main/documentation/Changelog.md)
-- [Engine and app architecture](documentation/3.%20Application%20architecture%20%26%20deployment.md)
-- [Result bundle format](https://github.com/openTdataCH/osm-public-transport-matcher/blob/main/documentation/Result%20bundle%20format.md)
-- [Bundle import and publication](documentation/1.1%20Bundle%20import%20and%20publication.md)
-- [Tests and CI](documentation/4.%20Tests%20%26%20code%20quality.md)
-- [Code quality and the dashboard](documentation/4.3%20Code%20quality.md) (the dashboard itself is at `/quality` on the running site)
-- [Running the quality checks](documentation/4.4%20Running%20the%20quality%20checks.md)
+[contributor guide](documentation/Contributing.md).
 
 This repository's code is AGPL-3.0-or-later. The data it shows is not covered by that licence: OSM data is © OpenStreetMap contributors under the Open Database License (ODbL), and ATLAS and GTFS data come from opentransportdata.swiss under its terms of use. Each published dataset names its sources in the bundle manifest (metadata.attribution), and the stop lookup API returns them as snapshot.attribution.
