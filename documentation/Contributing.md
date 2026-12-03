@@ -42,7 +42,6 @@ Use the terms of the two glossaries, British spelling, one line per paragraph, a
 
 ## Related pages
 
-- [Documentation style guide](Documentation%20style%20guide.md): rules for writing documentation pages and figures
 - [A3.1 Dependencies and builds](3.1%20Dependencies%20and%20builds.md): release versions, tags and pinning the engine commit
 - [A4.2 JavaScript tests](4.2%20JavaScript%20tests.md): TypeScript frontend testing, linting and coverage checks
 - [A4.4 Running the quality checks](4.4%20Running%20the%20quality%20checks.md): local and CI quality workflows and maintaining the module catalog
