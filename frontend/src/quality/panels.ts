@@ -767,6 +767,11 @@ export function cleanupHtml(context: QualityContext): string {
   const tidy = context.tidy;
   const moduleTag = (fileId: string): string =>
     ` <span class="quality-tag">${escapeHtml(shortName(context.owners[fileId] ?? ''))}</span>`;
+  const repositoryTag = (files: string[]): string => {
+    const [repository = '', ...others] = [...new Set(files.map(repositoryOf))];
+    const label = others.length ? 'Across repositories' : (REPOSITORIES[repository]?.label ?? repository);
+    return ` <span class="quality-tag">${escapeHtml(label)}</span>`;
+  };
   const routeLink = (route: CodeMapRoute): string => {
     const label = `<code>${escapeHtml(route.pattern)}</code>`;
     return route.symbol && context.symbols[route.symbol]
@@ -797,12 +802,13 @@ export function cleanupHtml(context: QualityContext): string {
     {
       title: 'Copied code',
       warn: false,
-      lead: 'The same block of at least 10 lines in two places.',
+      lead: 'The same block of at least 10 lines in two places. Copies across repositories can be deliberate.',
       items: tidy.clones
         .map((clone, index) => ({ clone, index }))
         .sort((a, b) => (b.clone.lines ?? 0) - (a.clone.lines ?? 0))
         .map(({ clone, index }): [string, string, string] => [
-          `<a href="#clone" class="quality-link" data-select-clone="${index}">${clone.files.map(baseName).map(escapeHtml).join(' ⇄ ')}</a>`,
+          `<a href="#clone" class="quality-link" data-select-clone="${index}">${clone.files.map(baseName).map(escapeHtml).join(' ⇄ ')}</a>` +
+            repositoryTag(clone.files),
           plural(clone.lines ?? 0, 'line'),
           clone.locations
             .map((location) => sourceLink(data, location.file, location.start))
