@@ -8,19 +8,10 @@ This repository is the review application. It is developed beside an independent
 
 | Project | Purpose | Start here |
 |---|---|---|
-| Sibling `engine/` — `osm-public-transport-matcher` | Producer package: source-neutral core, curated input integrations, profiles and result-bundle production. | Engine repository README |
+| Sibling `engine/` — `osm-public-transport-matcher` | Producer package: source-neutral core, curated input integrations, profiles and result-bundle production. | [Engine README](https://github.com/openTdataCH/osm-public-transport-matcher#readme) |
 | Review application — repository root | Flask API, PostGIS importer, map, problems, routes and reports. Reads versioned bundles without installing the engine. | Instructions below |
 
-```mermaid
-flowchart LR
-    S[ATLAS, GTFS or another source] --> A[Input integration]
-    O[OSM extract] --> A
-    P[Dataset profile] --> E[Source-neutral core]
-    A --> E
-    E --> B[Versioned result bundle]
-    B --> W[Review app and PostGIS]
-    B --> X[Other tools and analysis]
-```
+![How the project works: sources, matching engine with adapters and a source-neutral core, result bundle, review application](documentation/images/overview-big-picture.svg)
 
 The projects share the engine-owned versioned result format, with no cross-project Python imports. Docker receives the sibling checkout as a named `engine` build context: the scheduler installs its CLI, while the app image copies only its documentation and package-version metadata. The web documentation portal displays both documentation trees while keeping their ownership explicit.
 
@@ -35,7 +26,7 @@ python -m pip install -e '../engine[gtfs,test]'
 osm-public-transport-matcher gtfs --source ../engine/examples/gtfs --namespace demo --osm ../engine/examples/osm.xml --output /tmp/transport-demo
 ```
 
-The example is synthetic and uses no Swiss identifiers. The core library only needs NumPy/SciPy; curated integrations install through optional extras. Other datasets can use their own adapters, which implement the public adapter contract without changes to the engine ([what belongs in the engine](https://github.com/openTdataCH/osm-public-transport-matcher/blob/main/documentation/1.%20Input%20integrations%20%26%20acquisition.md#what-belongs-in-this-distribution)). See the sibling engine repository README for its Python API and Swiss workflow.
+The example is synthetic and uses no Swiss identifiers. The core library only needs NumPy/SciPy; curated integrations install through optional extras. Other datasets can use their own adapters, which implement the public adapter contract without changes to the engine ([what belongs in the engine](https://github.com/openTdataCH/osm-public-transport-matcher/blob/main/documentation/1.%20Input%20integrations%20%26%20acquisition.md#what-belongs-in-this-distribution)). See the [engine README](https://github.com/openTdataCH/osm-public-transport-matcher#readme) for its Python API and Swiss workflow.
 
 Run `deactivate` before setting up a separate application environment.
 
