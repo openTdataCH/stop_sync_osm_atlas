@@ -36,6 +36,8 @@ import { byId } from '../shared/dom';
 import { HttpError, isAbortError } from '../shared/utils';
 import {
   drawProblemOnMap,
+  NOTHING_DRAWN,
+  type DrawnProblem,
   type DrawProblemOptions,
   type ProblemRendererMap,
   type ProblemViewInsets,
@@ -72,12 +74,7 @@ interface RenderedContextCache {
 interface RenderedProblemState {
   problemKey: string | null;
   zoomBand: 'circle' | 'label';
-}
-
-interface ProblemIdentitySets {
-  stopIds: Set<string>;
-  sloids: Set<string>;
-  osmNodeIds: Set<string>;
+  drawn: DrawnProblem;
 }
 
 let problemMapCore: MapCoreInstance<ProblemLayerNames> | null = null;
@@ -208,48 +205,6 @@ function getProblemKey(problem: ProblemItem | null | undefined): string | null {
     .sort();
   const groupType = isProblemDuplicateGroup(problem) ? problem.group_type : '';
   return [problem.problem ?? '', groupType, memberIds.join(',')].join('|');
-}
-
-function buildProblemIdentitySets(problem: ProblemItem | null | undefined): ProblemIdentitySets {
-  const members = normalizeProblemMembers(problem);
-  const identities: ProblemIdentitySets = {
-    stopIds: new Set<string>(),
-    sloids: new Set<string>(),
-    osmNodeIds: new Set<string>(),
-  };
-
-  for (const member of members) {
-    if (member.id != null) identities.stopIds.add(String(member.id));
-    if (member.sloid) identities.sloids.add(String(member.sloid));
-    if (member.osm_node_id != null) identities.osmNodeIds.add(String(member.osm_node_id));
-  }
-
-  return identities;
-}
-
-function stopMatchesProblemIdentities(
-  stop: ContextStopRow | null | undefined,
-  identities: ProblemIdentitySets,
-): boolean {
-  if (!stop) return false;
-
-  if (stop.id != null && identities.stopIds.has(String(stop.id))) return true;
-  if (stop.sloid && identities.sloids.has(String(stop.sloid))) return true;
-  if (stop.osm_node_id != null && identities.osmNodeIds.has(String(stop.osm_node_id))) return true;
-
-  if ('osm_matches' in stop && Array.isArray(stop.osm_matches)) {
-    return stop.osm_matches.some((match) => {
-      if (!match) return false;
-      const legacyId = 'id' in match ? (match as { id?: string | number | null }).id : undefined;
-      return (
-        (match.osm_id != null && identities.stopIds.has(String(match.osm_id))) ||
-        (legacyId != null && identities.stopIds.has(String(legacyId))) ||
-        (match.osm_node_id != null && identities.osmNodeIds.has(String(match.osm_node_id)))
-      );
-    });
-  }
-
-  return false;
 }
 
 // Every ATLAS and OSM position of the problem and its members, padded by
@@ -427,10 +382,14 @@ function renderContextData(
     return;
   }
 
-  const problemIdentities = buildProblemIdentitySets(problem);
-  const filteredStops = stops.filter(
-    (stop) => !stopMatchesProblemIdentities(stop, problemIdentities),
-  );
+  // The problem's own markers and lines are drawn with it, so the nearby stops
+  // leave them out and end their lines at its markers. The rest of the
+  // problem's stops, such as the ATLAS side of an OSM duplicate group or the
+  // other OSM elements matched to its platform, stay as context markers.
+  const drawn =
+    renderedProblem && renderedProblem.problemKey === getProblemKey(problem)
+      ? renderedProblem.drawn
+      : NOTHING_DRAWN;
   const previousOpenPopupKeys = options.preservePopupState
     ? getOpenContextPopupKeys()
     : new Set<string>();
@@ -449,18 +408,25 @@ function renderContextData(
   // Render into a disposable child layer. If a newer problem supersedes this
   // render, clearing the parent detaches all of its remaining marker chunks.
   const renderedContextLayer = getLeaflet().layerGroup();
-  const snapshot = adaptStops(filteredStops as readonly StopRowInput[], { emphasis: 'context' });
-  const layout = layoutEntities(snapshot.entities, {
+  const snapshot = adaptStops(stops as readonly StopRowInput[], { emphasis: 'context' });
+  const entities = snapshot.entities.filter((entity) => !drawn.positions.has(entity.key));
+  const layout = layoutEntities(entities, {
     map: problemMap,
     zoom,
     sourcePositionsByKey: snapshot.sourcePositionsByKey,
   });
-  drawRelationships(snapshot.relationships, renderedContextLayer, layout.displayPositionsByKey, {
-    minZoom: AppConstants.MAP.ZOOM_LINE_THRESHOLD,
-    currentZoom: zoom,
-    isContext: true,
-  });
-  const batched = renderEntitiesBatched(snapshot.entities, renderedContextLayer, {
+  const positions = new Map([...layout.displayPositionsByKey, ...drawn.positions]);
+  drawRelationships(
+    snapshot.relationships.filter((relationship) => !drawn.relationshipKeys.has(relationship.key)),
+    renderedContextLayer,
+    positions,
+    {
+      minZoom: AppConstants.MAP.ZOOM_LINE_THRESHOLD,
+      currentZoom: zoom,
+      isContext: true,
+    },
+  );
+  const batched = renderEntitiesBatched(entities, renderedContextLayer, {
     layout,
     bindPopup: bindContextMarkerPopup,
   });
@@ -517,7 +483,7 @@ export function renderProblem(
   try {
     // Fitting a new problem may need to leave the previous one's box.
     if (fitsView) releaseView();
-    drawProblemOnMap(
+    const drawn = drawProblemOnMap(
       problemMap as unknown as ProblemRendererMap,
       problem,
       { markersLayer, linesLayer },
@@ -528,6 +494,7 @@ export function renderProblem(
     renderedProblem = {
       problemKey: getProblemKey(problem),
       zoomBand: problemMap.getZoom() < labelZoom ? 'circle' : 'label',
+      drawn,
     };
   } finally {
     isRenderingProblem = false;

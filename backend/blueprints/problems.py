@@ -6,7 +6,7 @@ from sqlalchemy.orm import joinedload
 from sqlalchemy.sql import func
 
 from backend.extensions import db, limiter
-from backend.models import AtlasStop, Problem, StopsMatched
+from backend.models import AtlasStop, OsmNode, Problem, StopsMatched
 from backend.serializers.stops import format_stop_data
 from backend.services.problem_filters import (
     VISIBLE_PROBLEM_TYPES,
@@ -109,8 +109,9 @@ def problem_formatter(problems, include_routes):
             include_routes=include_routes,
             gtfs_routes=gtfs_routes.get(str(problem.stop.sloid), []),
             osm_routes=osm_routes.get(str(problem.stop.osm_node_id), []),
-            # The identifier problem explains the element's own identifier tags.
-            include_osm_tags=problem.problem_type == 'identifier',
+            # The identifier problem explains the element's own identifier tags; a duplicate's popup shows its ref:sloid
+            # and tags, as the main map's does.
+            include_osm_tags=problem.problem_type in ('identifier', 'duplicates'),
         )
         row.update(priority=problem.priority, stop_id=problem.stop_id)
         return row
@@ -198,7 +199,11 @@ def get_problems():
 
         if filters['problem_types'] == ['duplicates']:
             # The priority filter applies to the groups: a merged P2 problem belongs to both its ATLAS (P2) and OSM (P3) groups.
-            duplicate_problems = filtered_problems({**filters, 'priorities': []}, Problem).options(*eager_stop).all()
+            # Every member is serialized with its tags: read them in the same query, not once per member.
+            duplicate_problems = filtered_problems({**filters, 'priorities': []}, Problem).options(
+                joinedload(Problem.stop).subqueryload(StopsMatched.atlas_stop_details),
+                joinedload(Problem.stop).subqueryload(StopsMatched.osm_node_details).undefer(OsmNode.osm_tags),
+            ).all()
             groups = duplicate_groups(duplicate_problems, problem_formatter(duplicate_problems, include_routes))
             if filters['priorities']:
                 groups = [group for group in groups if group['priority'] in filters['priorities']]

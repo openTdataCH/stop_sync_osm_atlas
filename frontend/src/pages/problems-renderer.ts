@@ -13,7 +13,7 @@ import {
   type ClusterProjectionMap,
   type RenderLayerTarget,
 } from '../components/map-renderer';
-import { getLeaflet, type MapEntity } from '../components/map-shared';
+import { getLeaflet, type LatLngTuple, type MapEntity } from '../components/map-shared';
 import type { DraggablePopupOptions } from '../components/move-popup';
 import {
   generatePopupHtml,
@@ -55,6 +55,18 @@ export interface DrawProblemOptions {
   fitView?: boolean;
   viewInsets?: () => ProblemViewInsets | null;
 }
+
+// What the problem drew: its markers' display positions by entity key, and the keys of its lines.
+// The nearby stops leave these out and end their lines at these markers.
+export interface DrawnProblem {
+  positions: ReadonlyMap<string, LatLngTuple>;
+  relationshipKeys: ReadonlySet<string>;
+}
+
+export const NOTHING_DRAWN: DrawnProblem = Object.freeze({
+  positions: new Map<string, LatLngTuple>(),
+  relationshipKeys: new Set<string>(),
+});
 
 export interface ProblemRenderLayer extends ClearableLayerTarget, RenderLayerTarget, LineLayerTarget {}
 
@@ -126,10 +138,10 @@ export function drawProblemOnMap(
   problem: ProblemItem | null | undefined,
   layers: ProblemMapLayers,
   options: DrawProblemOptions = {},
-): void {
+): DrawnProblem {
   layers.markersLayer.clearLayers();
   layers.linesLayer.clearLayers();
-  if (!problem) return;
+  if (!problem) return NOTHING_DRAWN;
 
   const problemType = problem.problem ?? '';
   const duplicate = problemType === 'duplicates';
@@ -139,7 +151,7 @@ export function drawProblemOnMap(
 
   // An identifier problem on an unmatched element is drawn like that element.
   if (!duplicate && !matched && !disused && !UNMATCHED_OR_IDENTIFIER_TYPES.has(problemType)) {
-    return;
+    return NOTHING_DRAWN;
   }
 
   const models = new Map<string, StopData>();
@@ -147,7 +159,8 @@ export function drawProblemOnMap(
   const isDuplicateGroup = isProblemDuplicateGroup(problem);
   const groupType = isDuplicateGroup ? problem.group_type : undefined;
 
-  // A duplicate group draws its members; a stop's own duplicate problem has none and is drawn as that stop.
+  // A duplicate group draws its members on its side; the nearby stops draw their other side.
+  // A stop's own duplicate problem has no members and is drawn as that stop.
   const rows: readonly StopData[] = isDuplicateGroup ? problem.members : [problem as StopData];
 
   for (const stop of rows) {
@@ -164,7 +177,7 @@ export function drawProblemOnMap(
   }
 
   const firstEntity = entities[0];
-  if (!firstEntity) return;
+  if (!firstEntity) return NOTHING_DRAWN;
 
   const leaflet = getLeaflet();
   const band = options.fitView !== false ? visibleBand(map, options) : null;
@@ -209,14 +222,20 @@ export function drawProblemOnMap(
     },
   });
 
+  const relationshipKeys = new Set<string>();
   if (matched) {
     const snapshot = adaptStops([problem as StopRowInput]);
     drawRelationships(snapshot.relationships, layers.linesLayer, layout.displayPositionsByKey);
+    for (const { key, fromKey, toKey } of snapshot.relationships) {
+      const positions = layout.displayPositionsByKey;
+      if (positions.has(fromKey) && positions.has(toKey)) relationshipKeys.add(key);
+    }
   }
 
   markers.slice(0, duplicate ? 6 : 1).forEach((marker) => {
     marker.openPopup();
   });
+  return { positions: layout.displayPositionsByKey, relationshipKeys };
 }
 
 export const ProblemsRenderer = Object.freeze({

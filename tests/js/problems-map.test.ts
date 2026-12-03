@@ -209,7 +209,7 @@ describe('ProblemsMap context loading', () => {
       .mockReturnValue('popup html');
     drawProblemOnMapSpy = jest
       .spyOn(ProblemsRendererModule, 'drawProblemOnMap')
-      .mockImplementation(() => {});
+      .mockReturnValue(ProblemsRendererModule.NOTHING_DRAWN);
 
     holder.L = {
       layerGroup: jest.fn(() => {
@@ -294,6 +294,75 @@ describe('ProblemsMap context loading', () => {
     );
     expect(contextLayer.clearLayers).toHaveBeenCalledTimes(1);
     expect(contextLayer.addLayer).toHaveBeenCalledWith(renderedChildLayers[0]);
+  });
+
+  test('context leaves out only the markers and lines the problem draws, and ends its lines at them', async () => {
+    // An OSM duplicate group: the problem draws its two OSM elements, both matched to one platform.
+    const group = {
+      id: 'dup_osm_8588988_d',
+      problem: 'duplicates',
+      group_type: 'osm',
+      members: [
+        { id: 308, sloid: 'S', osm_node_id: '1', stop_type: 'matched', osm_lat: 46.5, osm_lon: 6.6 },
+        { id: 315, sloid: 'S', osm_node_id: '2', stop_type: 'matched', osm_lat: 46.5, osm_lon: 6.6 },
+      ],
+    } as unknown as StopData;
+    const drawnPositions = new Map<string, MapSharedModule.LatLngTuple>([
+      ['osm:1', [46.5001, 6.6]],
+      ['osm:2', [46.5002, 6.6]],
+    ]);
+    drawProblemOnMapSpy.mockReturnValue({ positions: drawnPositions, relationshipKeys: new Set() });
+    ProblemsMap.initProblemMap();
+    ProblemsMap.renderProblem(group, { fitView: false });
+    ProblemsMap.loadContextData(group);
+
+    const row = (id: number, osmNodeId: string) => ({
+      id,
+      sloid: 'S',
+      osm_node_id: osmNodeId,
+      stop_type: 'matched',
+      atlas_lat: 46.5,
+      atlas_lon: 6.6,
+      osm_lat: 46.5,
+      osm_lon: 6.6,
+    });
+    // The third match of the platform, an OSM way, is not in the group.
+    await requests[0]!.resolve([row(308, '1'), row(315, '2'), row(65797, 'way_3')]);
+
+    const markerData = renderEntitiesBatchedSpy.mock.calls[0]?.[0] as MapSharedModule.MapEntity[];
+    expect(markerData.map((entity) => entity.key)).toEqual(['atlas:S', 'osm:way_3']);
+    const [relationships, , positions] = drawRelationshipsSpy.mock.calls[0] as [
+      MapSharedModule.MapRelationship[],
+      unknown,
+      Map<string, MapSharedModule.LatLngTuple>,
+    ];
+    expect(relationships.map((relationship) => relationship.key)).toEqual([
+      'stop_match:atlas:S|osm:1',
+      'stop_match:atlas:S|osm:2',
+      'stop_match:atlas:S|osm:way_3',
+    ]);
+    expect(positions.get('osm:1')).toEqual([46.5001, 6.6]);
+
+    // A matched problem draws its own line: the context does not draw it again.
+    drawProblemOnMapSpy.mockReturnValue({
+      positions: new Map<string, MapSharedModule.LatLngTuple>([
+        ['atlas:S', [46.5, 6.6]],
+        ['osm:1', [46.5, 6.6]],
+      ]),
+      relationshipKeys: new Set(['stop_match:atlas:S|osm:1']),
+    });
+    const matched = { ...row(308, '1'), problem: 'distance' } as StopData;
+    ProblemsMap.renderProblem(matched, { fitView: false });
+    ProblemsMap.loadContextData(matched);
+    await requests[1]!.resolve([row(308, '1'), row(315, '2'), row(65797, 'way_3')]);
+
+    const matchedMarkers = renderEntitiesBatchedSpy.mock.calls[1]?.[0] as MapSharedModule.MapEntity[];
+    expect(matchedMarkers.map((entity) => entity.key)).toEqual(['osm:2', 'osm:way_3']);
+    const matchedRelationships = drawRelationshipsSpy.mock.calls[1]?.[0] as MapSharedModule.MapRelationship[];
+    expect(matchedRelationships.map((relationship) => relationship.key)).toEqual([
+      'stop_match:atlas:S|osm:2',
+      'stop_match:atlas:S|osm:way_3',
+    ]);
   });
 
   test('an empty successful response clears context left by the previous problem', async () => {
