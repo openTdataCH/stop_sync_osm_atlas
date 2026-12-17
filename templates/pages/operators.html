@@ -142,7 +142,7 @@
         <div class="operator-card__tags">
           <section class="operator-breakdown" aria-labelledby="{{ card_id }}-operator">
             <h3 class="operator-breakdown__title" id="{{ card_id }}-operator">
-              <code>operator</code> on {{ operator.matched_osm_stop_count }} matched OSM stop{{ 's' if operator.matched_osm_stop_count != 1 }}
+              <code>operator</code> {{ operator.tagged_osm_operator_count }}/{{ operator.matched_osm_stop_count }} matched OSM stop{{ 's' if operator.matched_osm_stop_count != 1 }} tagged
             </h3>
             <ul class="operator-breakdown__list">
               {% for osm_operator in operator.osm_operators %}
@@ -168,7 +168,7 @@
 
           <section class="operator-breakdown" aria-labelledby="{{ card_id }}-wikidata">
             <h3 class="operator-breakdown__title" id="{{ card_id }}-wikidata">
-              <code>operator:wikidata</code> on {{ operator.matched_osm_stop_count }} matched OSM stop{{ 's' if operator.matched_osm_stop_count != 1 }}
+              <code>operator:wikidata</code> {{ operator.tagged_osm_operator_wikidata_count }}/{{ operator.matched_osm_stop_count }} matched OSM stop{{ 's' if operator.matched_osm_stop_count != 1 }} tagged
             </h3>
             <ul class="operator-breakdown__list">
               {% for osm_wikidata in operator.osm_operators_wikidata %}

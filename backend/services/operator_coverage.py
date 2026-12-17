@@ -174,6 +174,8 @@ def _build_operator_row(operator, stop_counts, match_counts, osm_operators, osm_
         'matched_atlas_stop_count': matched_atlas_stop_count,
         'matched_osm_stop_count': matched_osm_stop_count,
         'unmatched_atlas_stop_count': max(atlas_stop_count - matched_atlas_stop_count, 0),
+        'tagged_osm_operator_count': max(matched_osm_stop_count - missing_osm_operator_count, 0),
+        'tagged_osm_operator_wikidata_count': max(matched_osm_stop_count - missing_osm_operator_wikidata_count, 0),
         'missing_osm_operator_count': missing_osm_operator_count,
         'missing_osm_operator_wikidata_count': missing_osm_operator_wikidata_count,
         'osm_operator_count': len(operator_matches),

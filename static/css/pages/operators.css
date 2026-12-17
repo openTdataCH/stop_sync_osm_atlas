@@ -236,6 +236,7 @@ abbr.operator-card__id-label[title] {
   margin: 0 0 0.5rem;
   color: var(--color-fg-muted);
   font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
   font-weight: 500;
   line-height: 1.4;
 }

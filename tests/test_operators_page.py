@@ -67,6 +67,8 @@ def test_operator_card_breaks_down_matched_stops_by_operator_value(client, monke
 
     assert response.status_code == 200
     assert '2 different values' in response.text
+    assert '<code>operator</code> 17/32 matched OSM stops tagged' in response.text
+    assert '<code>operator:wikidata</code> 0/32 matched OSM stops tagged' in response.text
     # Values are listed with their counts only: no proportion bar, no colour swatches.
     assert 'operator-breakdown__bar' not in response.text
     assert 'operator-breakdown__swatch' not in response.text
