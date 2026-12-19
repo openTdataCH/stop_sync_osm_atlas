@@ -6,6 +6,7 @@ export interface BootstrapTooltipInstance {
   dispose(): void;
   hide?(): void;
   show?(): void;
+  setContent?(content: Record<string, string | Element | null>): void;
 }
 
 export interface BootstrapTooltipStatic {

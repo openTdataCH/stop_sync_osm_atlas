@@ -43,6 +43,7 @@ describe('pipeline status polling', () => {
     window.fetch = originalFetch;
     delete window.initialPipelineStatus;
     delete window.latestPipelineStatus;
+    delete window.bootstrap;
   });
 
   test('applies the fetched status and polls again at the running interval', async () => {
@@ -112,5 +113,125 @@ describe('pipeline status polling', () => {
     expect(jest.getTimerCount()).toBe(1);
     jest.advanceTimersByTime(10000);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  test('keeps navbar tooltip instances alive across unchanged polls and updates or disposes on change', async () => {
+    document.body.innerHTML = `
+      <span id="navbarDataUpdated" data-default-label="Data updated: 2026-12-17 23:22" data-running-label="Pipeline running in the background">
+        <button type="button" id="navbarDataWarning" title="Stale data warning"></button>
+        <button type="button" id="navbarNextRunInfo" title="Next update starts: soon"></button>
+        <span id="navbarDataUpdatedText"></span>
+      </span>
+    `;
+
+    interface MockTooltipInstance {
+      dispose: jest.Mock;
+      setContent: jest.Mock;
+    }
+
+    const instances = new Map<Element, MockTooltipInstance>();
+    const getInstance = jest.fn((element: Element) => instances.get(element) ?? null);
+    const getOrCreateInstance = jest.fn((element: Element) => {
+      let instance = instances.get(element);
+      if (!instance) {
+        instance = {
+          dispose: jest.fn(() => {
+            instances.delete(element);
+          }),
+          setContent: jest.fn(),
+        };
+        instances.set(element, instance);
+      }
+      return instance;
+    });
+
+    window.bootstrap = {
+      Tooltip: {
+        getInstance,
+        getOrCreateInstance,
+      },
+    };
+
+    const responses: PipelineStatusResponse[] = [
+      {
+        status: 'running',
+        phase: 'matching',
+        message: '',
+        data_warning: 'Stale data warning',
+        next_run_at: '2026-12-20T03:00:00+01:00',
+      },
+      {
+        status: 'running',
+        phase: 'matching',
+        message: '',
+        data_warning: 'Stale data warning',
+        next_run_at: '2026-12-20T03:00:00+01:00',
+      },
+      {
+        status: 'running',
+        phase: 'matching',
+        message: '',
+        data_warning: 'Updated data warning',
+        next_run_at: '2026-12-20T03:00:00+01:00',
+      },
+      {
+        status: 'idle',
+        phase: 'idle',
+        message: '',
+        data_warning: null,
+        next_run_at: '2026-12-20T03:00:00+01:00',
+      },
+    ];
+
+    let callIndex = 0;
+    window.fetch = jest.fn<Promise<Response>, [RequestInfo | URL, RequestInit?]>(() => {
+      const payload = responses[Math.min(callIndex, responses.length - 1)];
+      callIndex += 1;
+      return jsonResponse(payload);
+    });
+
+    const warningEl = document.getElementById('navbarDataWarning') as HTMLElement;
+    const nextRunEl = document.getElementById('navbarNextRunInfo') as HTMLElement;
+
+    handle = initPipelineStatus();
+    await settle();
+
+    // First poll initializes each tooltip once and clears native title so it does not double up.
+    const warningTooltip = instances.get(warningEl);
+    const nextRunTooltip = instances.get(nextRunEl);
+    expect(warningTooltip).toBeDefined();
+    expect(nextRunTooltip).toBeDefined();
+    expect(getOrCreateInstance).toHaveBeenCalledTimes(2);
+    expect(warningEl.hidden).toBe(false);
+    expect(warningEl.getAttribute('data-bs-title')).toBe('Stale data warning');
+    expect(warningEl.getAttribute('title')).toBeNull();
+
+    // Second poll with identical warning & next_run_at does not dispose or recreate tooltips.
+    jest.advanceTimersByTime(1500);
+    await settle();
+    expect(warningTooltip?.dispose).not.toHaveBeenCalled();
+    expect(warningTooltip?.setContent).not.toHaveBeenCalled();
+    expect(nextRunTooltip?.dispose).not.toHaveBeenCalled();
+    expect(nextRunTooltip?.setContent).not.toHaveBeenCalled();
+    expect(getOrCreateInstance).toHaveBeenCalledTimes(2);
+
+    // Third poll with changed warning updates content in place without disposing.
+    jest.advanceTimersByTime(1500);
+    await settle();
+    expect(warningTooltip?.dispose).not.toHaveBeenCalled();
+    expect(warningTooltip?.setContent).toHaveBeenCalledWith({
+      '.tooltip-inner': 'Updated data warning',
+    });
+    expect(warningEl.getAttribute('data-bs-title')).toBe('Updated data warning');
+    expect(warningEl.getAttribute('title')).toBeNull();
+    expect(nextRunTooltip?.dispose).not.toHaveBeenCalled();
+
+    // Fourth poll clearing the warning disposes only the warning tooltip and hides the button.
+    jest.advanceTimersByTime(1500);
+    await settle();
+    expect(warningTooltip?.dispose).toHaveBeenCalledTimes(1);
+    expect(warningEl.hidden).toBe(true);
+    expect(warningEl.getAttribute('data-bs-title')).toBeNull();
+    expect(nextRunTooltip?.dispose).not.toHaveBeenCalled();
   });
 });

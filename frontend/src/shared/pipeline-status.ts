@@ -42,8 +42,18 @@ function syncBootstrapTooltip(element: HTMLElement | null, tooltipText: string):
   if (!tooltipApi || !element) return;
 
   const existing = tooltipApi.getInstance(element);
-  if (existing) existing.dispose();
-  if (!tooltipText) return;
+  if (!tooltipText) {
+    existing?.dispose();
+    return;
+  }
+
+  if (existing) {
+    if (typeof existing.setContent === 'function') {
+      existing.setContent({ '.tooltip-inner': tooltipText });
+      return;
+    }
+    existing.dispose();
+  }
 
   tooltipApi.getOrCreateInstance(element, {
     trigger: 'hover focus',
@@ -61,9 +71,23 @@ function setTooltipButton(element: HTMLElement, tooltipText: string): void {
     return;
   }
 
+  const tooltipApi = window.bootstrap?.Tooltip;
+  const existing = tooltipApi?.getInstance(element) ?? null;
+  const currentText = element.getAttribute('data-bs-title');
+
   element.hidden = false;
+
+  if (currentText === tooltipText && (!tooltipApi || existing)) {
+    return;
+  }
+
   element.setAttribute('data-bs-title', tooltipText);
-  element.setAttribute('title', tooltipText);
+  if (tooltipApi) {
+    element.removeAttribute('title');
+    element.removeAttribute('data-bs-original-title');
+  } else {
+    element.setAttribute('title', tooltipText);
+  }
   syncBootstrapTooltip(element, tooltipText);
 }
 
