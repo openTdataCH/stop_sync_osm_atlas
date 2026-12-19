@@ -1,6 +1,6 @@
 import type { ProblemDuplicateGroup, StopData } from '../../frontend/types/api';
 import * as ProblemsMapModule from '../../frontend/src/pages/problems-map';
-import { ProblemsState } from '../../frontend/src/pages/problems-state';
+import { ProblemsState, type ProblemItem } from '../../frontend/src/pages/problems-state';
 import { ProblemsUI, type RouteEvidenceItem } from '../../frontend/src/pages/problems-ui';
 import { initProblemsPage } from '../../frontend/src/pages/problems';
 import * as Utils from '../../frontend/src/shared/utils';
@@ -268,5 +268,97 @@ describe('ProblemsUI rendering, per-problem chips, escaping, and keyboard hints'
     expect(hint.classList.contains('show')).toBe(false);
 
     page.destroy();
+  });
+
+  test('renders context-specific identifier messages for two-sided middle P3 and side-conflict P2', () => {
+    document.body.innerHTML = `
+      <div class="problems-page-root">
+        <div id="problemMap"></div>
+        <div id="actionButtonsContent"></div>
+        <span id="problemTypeDisplay"></span>
+        <div id="keyboardHint"></div>
+      </div>
+    `;
+    jest.spyOn(ProblemsMapModule, 'renderProblem').mockImplementation(() => true);
+    jest.spyOn(ProblemsMapModule, 'clearContextData').mockImplementation(() => {});
+
+    const entries = [
+      // 0: P3 on effectively_matched middle carrying a well-formed platform SLOID
+      [
+        {
+          id: 'p-mid-sloid',
+          stop_id: 1,
+          problem: 'identifier',
+          priority: 3,
+          stop_type: 'effectively_matched',
+          osm_node_id: '14500390010',
+          osm_tags: { 'ref:sloid': 'ch:1:sloid:12626:0:2066' },
+        },
+      ],
+      // 1: P3 on effectively_matched middle carrying a malformed value
+      [
+        {
+          id: 'p-mid-malformed',
+          stop_id: 2,
+          problem: 'identifier',
+          priority: 3,
+          stop_type: 'effectively_matched',
+          osm_node_id: '14500390099',
+          osm_tags: { 'ref:sloid': '8512626' },
+        },
+      ],
+      // 2: P2 on two-sided side whose SLOID conflicts with its matched ATLAS platform
+      [
+        {
+          id: 'p-side-conflict',
+          stop_id: 3,
+          problem: 'identifier',
+          priority: 2,
+          stop_type: 'matched',
+          match_type: 'uic_two_sided_stop',
+          sloid: 'ch:1:sloid:12626:0:2067',
+          osm_node_id: '14500390011',
+          osm_tags: { 'ref:sloid': 'ch:1:sloid:12626:0:2066' },
+        },
+      ],
+      // 3: P2 on regular unmatched element whose SLOID names no ATLAS platform
+      [
+        {
+          id: 'p-unknown',
+          stop_id: 4,
+          problem: 'identifier',
+          priority: 2,
+          stop_type: 'osm_unmatched',
+          osm_node_id: '99999',
+          osm_tags: { 'ref:sloid': 'ch:1:sloid:99999:0:1' },
+        },
+      ],
+    ] as unknown as ProblemItem[][];
+
+    ProblemsState.setProblemsByEntry(entries);
+    ProblemsState.setTotalProblems(entries.length);
+    ProblemsState.setShowContext(false);
+
+    ProblemsUI.displayProblem(0);
+    expect(document.getElementById('actionButtonsContent')?.textContent).toContain(
+      'shared stop position sits between two platforms',
+    );
+
+    ProblemsUI.displayProblem(1);
+    expect(document.getElementById('actionButtonsContent')?.textContent).toContain(
+      'A value is not a SLOID',
+    );
+
+    ProblemsUI.displayProblem(2);
+    expect(document.getElementById('actionButtonsContent')?.textContent).toContain(
+      'does not match the paired ATLAS platform',
+    );
+
+    ProblemsUI.displayProblem(3);
+    expect(document.getElementById('actionButtonsContent')?.textContent).toContain(
+      'Its SLOID names no ATLAS platform.',
+    );
+
+    ProblemsUI.destroy();
   });
 });

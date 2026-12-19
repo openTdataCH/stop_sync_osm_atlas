@@ -41,6 +41,23 @@ export interface DisplayProblemOptions {
 
 // OSM keys that hold the platform identifier; the engine reads the same keys.
 const IDENTIFIER_KEYS = ['ref:sloid', 'railway:ref:sloid'] as const;
+// Same syntax rule as SWITZERLAND.identifier_rules[0] (profiles/switzerland.py).
+const WELL_FORMED_SLOID_RE = /^ch:1:sloid:\d+(?::\d+|:\d*:[0-9A-Za-z]+)?$/;
+
+function extractIdentifierValues(
+  tags: Record<string, string | number | boolean | null | undefined>,
+): string[] {
+  const values: string[] = [];
+  for (const key of IDENTIFIER_KEYS) {
+    const raw = tags[key];
+    if (raw == null || raw === '') continue;
+    for (const part of String(raw).split(';')) {
+      const trimmed = part.trim();
+      if (trimmed) values.push(trimmed);
+    }
+  }
+  return values;
+}
 
 // The fields the engine compares for an attributes problem, most severe first
 // (E4.1, Attribute problems). The problem stores only its priority, so the page
@@ -274,6 +291,18 @@ function generateIdentifierDetailsHtml(problem: StopData, chipsHtml: string): st
   }
 
   const pr = Number(problem.priority);
+  const values = extractIdentifierValues(tags);
+  const allWellFormed = values.length > 0 && values.every((v) => WELL_FORMED_SLOID_RE.test(v));
+  const isTwoSidedMiddleSloid =
+    pr === 3 && problem.stop_type === 'effectively_matched' && allWellFormed;
+  const isTwoSidedSideConflict =
+    pr === 2 &&
+    problem.stop_type === 'matched' &&
+    Boolean(problem.sloid) &&
+    String(problem.match_type ?? '').endsWith('_two_sided_stop') &&
+    allWellFormed &&
+    values.some((v) => v !== problem.sloid);
+
   const [alertClass, icon, reason, action]: readonly [string, string, string, string] =
     pr === 1
       ? [
@@ -282,19 +311,33 @@ function generateIdentifierDetailsHtml(problem: StopData, chipsHtml: string): st
           'Its SLOID names an ATLAS platform more than 150 m away, so matching ignored it.',
           'It was probably copied from another stop: check which platform this element is, and correct the tag.',
         ]
-      : pr === 2
+      : isTwoSidedSideConflict
         ? [
             'alert-warning',
             'exclamation-triangle',
-            'Its SLOID names no ATLAS platform.',
-            'It may be outdated or mistyped: look the platform up in ATLAS and correct the tag.',
+            'Its SLOID does not match the paired ATLAS platform (it may be copied from the opposite platform, outdated, or mistyped), so matching ignored it.',
+            'Check which platform this element represents and update <code>ref:sloid</code>.',
           ]
-        : [
-            'alert-info',
-            'info-circle',
-            'A value is not a SLOID, which has the form <code>ch:1:sloid:…</code>.',
-            "It may hold another number, such as a UIC code: replace it with the platform's SLOID, or remove it.",
-          ];
+        : pr === 2
+          ? [
+              'alert-warning',
+              'exclamation-triangle',
+              'Its SLOID names no ATLAS platform.',
+              'It may be outdated or mistyped: look the platform up in ATLAS and correct the tag.',
+            ]
+          : isTwoSidedMiddleSloid
+            ? [
+                'alert-info',
+                'info-circle',
+                'This shared stop position sits between two platforms and does not represent a single ATLAS platform, so its platform SLOID was ignored.',
+                'Remove the platform SLOID, or replace it with the station-level prefix.',
+              ]
+            : [
+                'alert-info',
+                'info-circle',
+                'A value is not a SLOID, which has the form <code>ch:1:sloid:…</code>.',
+                "It may hold another number, such as a UIC code: replace it with the platform's SLOID, or remove it.",
+              ];
 
   return (
     `<div class="problem-section-item">` +
