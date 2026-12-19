@@ -39,6 +39,7 @@ import {
   NOTHING_DRAWN,
   type DrawnProblem,
   type DrawProblemOptions,
+  type ProblemPopupTarget,
   type ProblemRendererMap,
   type ProblemViewInsets,
 } from './problems-renderer';
@@ -86,6 +87,8 @@ let contextPopupController: MapPopupControllerInstance<
 > | null = null;
 let contextPopupMarkers = new Set<ContextPopupMarker>();
 const contextPopupKeyByMarker = new Map<ContextPopupMarker, string>();
+let focusedPopupMarkers = new Set<ContextPopupMarker>();
+const focusedPopupKeyByMarker = new Map<ContextPopupMarker, string>();
 let renderedContext: RenderedContextCache | null = null;
 let zoomEndHandler: (() => void) | null = null;
 let zoomRenderTimer: ReturnType<typeof setTimeout> | null = null;
@@ -156,6 +159,64 @@ function bindContextMarkerPopup(
     load: (context) => requestStopPopup(stopId, viewType, context.signal),
     render: (payload) => renderStopPopup(payload, viewType),
   });
+}
+
+function getOpenFocusedPopupKeys(): Set<string> {
+  const openKeys = new Set<string>();
+  focusedPopupMarkers.forEach((marker) => {
+    if (typeof marker.isPopupOpen === 'function' && marker.isPopupOpen()) {
+      const key = focusedPopupKeyByMarker.get(marker);
+      if (key) openKeys.add(key);
+    }
+  });
+  return openKeys;
+}
+
+function detachFocusedPopups(options: { preserveCache?: boolean } = {}): void {
+  const keysToRemove = new Set<string>();
+  if (contextPopupController) {
+    focusedPopupMarkers.forEach((marker) => {
+      const key = focusedPopupKeyByMarker.get(marker);
+      contextPopupController?.detach(marker);
+      if (!options.preserveCache && key) keysToRemove.add(key);
+      focusedPopupKeyByMarker.delete(marker);
+    });
+    keysToRemove.forEach((key) => {
+      contextPopupController?.remove(key);
+    });
+  } else {
+    focusedPopupKeyByMarker.clear();
+  }
+  focusedPopupMarkers = new Set();
+}
+
+function bindFocusedMarkerPopup(
+  target: ProblemPopupTarget,
+  preserveOpenKeys: ReadonlySet<string> | null,
+): void {
+  if (!contextPopupController) return;
+  const key = target.entity.key;
+  const stopId = target.entity.popupRef?.id;
+  if (!key || stopId == null) return;
+
+  const popupMarker = target.marker as ContextPopupMarker;
+  const viewType: 'atlas' | 'osm' = target.entity.entityType === 'osm' ? 'osm' : 'atlas';
+
+  focusedPopupMarkers.add(popupMarker);
+  focusedPopupKeyByMarker.set(popupMarker, key);
+  contextPopupController.attach(popupMarker, {
+    key,
+    retainCacheOnDetach: true,
+    load: (context) => requestStopPopup(stopId, viewType, context.signal),
+    render: (payload) => renderStopPopup(payload, viewType),
+    createPopup: (content) => createPopupWithOptions(content, target.popupOptions),
+  });
+
+  const shouldOpen =
+    preserveOpenKeys !== null ? preserveOpenKeys.has(key) : target.shouldOpen;
+  if (shouldOpen) {
+    void contextPopupController.open(popupMarker);
+  }
 }
 
 function getOpenContextPopupKeys(): Set<string> {
@@ -479,6 +540,11 @@ export function renderProblem(
   if (!problemMap || !markersLayer || !linesLayer) return false;
 
   const fitsView = options.fitView !== false;
+  const nextProblemKey = getProblemKey(problem);
+  const sameProblem = renderedProblem !== null && renderedProblem.problemKey === nextProblemKey;
+  const preserveOpenKeys = !fitsView && sameProblem ? getOpenFocusedPopupKeys() : null;
+  detachFocusedPopups({ preserveCache: sameProblem });
+
   isRenderingProblem = true;
   try {
     // Fitting a new problem may need to leave the previous one's box.
@@ -487,12 +553,16 @@ export function renderProblem(
       problemMap as unknown as ProblemRendererMap,
       problem,
       { markersLayer, linesLayer },
-      { viewInsets: () => problemViewInsets(problemMap), ...options },
+      {
+        viewInsets: () => problemViewInsets(problemMap),
+        attachPopup: (target) => bindFocusedMarkerPopup(target, preserveOpenKeys),
+        ...options,
+      },
     );
     const labelZoom = AppConstants.MAP.LABEL_ICON_MIN_ZOOM || 18;
     if (fitsView && problem) lockViewToProblem(problemMap, problem);
     renderedProblem = {
-      problemKey: getProblemKey(problem),
+      problemKey: nextProblemKey,
       zoomBand: problemMap.getZoom() < labelZoom ? 'circle' : 'label',
       drawn,
     };
@@ -611,6 +681,7 @@ export function destroyProblemMap(): void {
   renderedContext = null;
   renderedProblem = null;
   hideContextError();
+  detachFocusedPopups();
   detachContextPopups();
   if (zoomRenderTimer !== null) {
     clearTimeout(zoomRenderTimer);

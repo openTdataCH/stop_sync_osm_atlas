@@ -815,6 +815,79 @@ describe('ProblemsMap context loading', () => {
     expect(ProblemsState.getShowContext()).toBe(true);
   });
 
+  test('hydrates focused problem popups through the shared /api/stop_popup controller', async () => {
+    ProblemsMap.initProblemMap();
+    const focusedMarker = { isPopupOpen: jest.fn(() => false) } as unknown as Leaflet.CircleMarker;
+    drawProblemOnMapSpy.mockImplementationOnce((_map, _problem, _layers, options) => {
+      options?.attachPopup?.({
+        marker: focusedMarker,
+        entity: {
+          key: 'osm:6537053488',
+          entityType: 'osm',
+          popupRef: { id: 202 },
+        } as unknown as MapSharedModule.MapEntity,
+        popupOptions: { autoPan: true },
+        shouldOpen: true,
+      });
+      return ProblemsRendererModule.NOTHING_DRAWN;
+    });
+
+    ProblemsMap.renderProblem({
+      id: 202,
+      problem: 'distance',
+      stop_type: 'matched',
+      sloid: 'ch:1:sloid:83268:0:726424',
+      osm_node_id: '6537053488',
+      atlas_lat: 46.226768,
+      atlas_lon: 7.342784,
+      osm_lat: 46.22681,
+      osm_lon: 7.343308,
+    });
+
+    expect(popupController.attach).toHaveBeenCalledWith(
+      focusedMarker,
+      expect.objectContaining({
+        key: 'osm:6537053488',
+        retainCacheOnDetach: true,
+        load: expect.any(Function),
+        render: expect.any(Function),
+        createPopup: expect.any(Function),
+      }),
+    );
+    expect(popupController.open).toHaveBeenCalledWith(focusedMarker);
+
+    const binding = popupController.attach.mock.calls[0]?.[1] as {
+      load: (ctx: { signal: AbortSignal | undefined }) => Promise<StopPopupResponse>;
+      render: (payload: StopPopupResponse) => string;
+      createPopup: (content: string) => unknown;
+    };
+    const popupRequest = binding.load({ signal: undefined });
+    expect(fetchJsonSpy).toHaveBeenLastCalledWith(
+      '/api/stop_popup',
+      { stop_id: 202, view_type: 'osm' },
+      { signal: undefined },
+    );
+
+    const payload: StopPopupResponse = {
+      stop: {
+        id: 202,
+        stop_type: 'matched',
+        is_osm_node: true,
+        osm_node_id: '6537053488',
+        osm_tags: { 'ref:sloid': 'ch:1:sloid:83268:0:726424' },
+      },
+    };
+    await requests[0]!.resolve(payload);
+    await expect(popupRequest).resolves.toEqual(payload);
+    expect(binding.render(payload)).toBe('popup html');
+    expect(generatePopupHtmlSpy).toHaveBeenCalledWith(payload.stop, 'osm', {
+      enableFilterLinks: false,
+      enableRouteLinks: false,
+    });
+    binding.createPopup('popup html');
+    expect(createPopupWithOptionsSpy).toHaveBeenCalledWith('popup html', { autoPan: true });
+  });
+
   test('destroys page-owned popup and map resources cleanly', () => {
     ProblemsMap.initProblemMap();
 

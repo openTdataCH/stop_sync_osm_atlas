@@ -1,13 +1,13 @@
 /**
- * Problem marker, connection line, and eager popup rendering for the Problems page.
- * Focus/navigation and eager popup models belong to Problems, not the shared renderer.
+ * Problem marker, connection line, and popup attachment for the Problems page.
+ * Focus/navigation and layout belong here; popup content is fetched from /api/stop_popup
+ * by the page's shared popup controller.
  */
 import type * as Leaflet from 'leaflet';
 import type { StopData } from '../../types/api';
 import { drawRelationships, type ClearableLayerTarget, type LineLayerTarget } from '../components/line-renderer';
 import { stopEntity, stops as adaptStops, type StopRowInput } from '../components/map-entity-adapters';
 import {
-  createPopupWithOptions,
   layoutEntities,
   renderEntities,
   type ClusterProjectionMap,
@@ -15,13 +15,6 @@ import {
 } from '../components/map-renderer';
 import { getLeaflet, type LatLngTuple, type MapEntity } from '../components/map-shared';
 import type { DraggablePopupOptions } from '../components/move-popup';
-import {
-  generatePopupHtml,
-  generateSingleAtlasBubbleHtml,
-  generateSingleOsmBubbleHtml,
-  type PopupRenderOptions,
-  type PopupStopData,
-} from '../components/popup-renderer';
 import { isProblemDuplicateGroup, type ProblemItem } from './problems-state';
 
 const VIEW_MARGIN_PX = 8;
@@ -41,19 +34,22 @@ const MATCHED_PROBLEM_TYPES: ReadonlySet<string> = new Set([
 
 const UNMATCHED_OR_IDENTIFIER_TYPES: ReadonlySet<string> = new Set(['unmatched', 'identifier']);
 
-const PROBLEMS_POPUP_OPTIONS: PopupRenderOptions = {
-  enableFilterLinks: false,
-  enableRouteLinks: false,
-};
-
 export interface ProblemViewInsets {
   top: number;
   bottom: number;
 }
 
+export interface ProblemPopupTarget {
+  marker: Leaflet.Marker | Leaflet.CircleMarker;
+  entity: MapEntity;
+  popupOptions?: DraggablePopupOptions;
+  shouldOpen: boolean;
+}
+
 export interface DrawProblemOptions {
   fitView?: boolean;
   viewInsets?: () => ProblemViewInsets | null;
+  attachPopup?: (target: ProblemPopupTarget) => void;
 }
 
 // What the problem drew: its markers' display positions by entity key, and the keys of its lines.
@@ -202,23 +198,21 @@ export function drawProblemOnMap(
     overlap: duplicate,
   });
 
-  const markers = renderEntities(entities, layers.markersLayer, {
+  const maxAutoOpen = duplicate ? 6 : 1;
+  const popupTargets: ProblemPopupTarget[] = [];
+
+  renderEntities(entities, layers.markersLayer, {
     layout,
     bindPopup(marker, entity) {
-      const stop = models.get(entity.key);
-      if (!stop) return;
-      const viewType: 'atlas' | 'osm' = entity.entityType === 'osm' ? 'osm' : 'atlas';
-      const html =
-        !duplicate && !matched
-          ? (viewType === 'atlas' ? generateSingleAtlasBubbleHtml : generateSingleOsmBubbleHtml)(
-              stop as PopupStopData,
-              true,
-              PROBLEMS_POPUP_OPTIONS,
-            )
-          : generatePopupHtml(stop as PopupStopData, viewType, PROBLEMS_POPUP_OPTIONS);
       // Duplicates open several popups: only the first one pans, so they do not pull against each other.
       const pans = !duplicate || entity.key === firstEntity.key;
-      marker.bindPopup(createPopupWithOptions(html, pans ? popupPanOptions(map, band) : undefined));
+      const index = popupTargets.length;
+      popupTargets.push({
+        marker,
+        entity,
+        popupOptions: pans ? popupPanOptions(map, band) : undefined,
+        shouldOpen: index < maxAutoOpen,
+      });
     },
   });
 
@@ -232,9 +226,9 @@ export function drawProblemOnMap(
     }
   }
 
-  markers.slice(0, duplicate ? 6 : 1).forEach((marker) => {
-    marker.openPopup();
-  });
+  for (const target of popupTargets) {
+    options.attachPopup?.(target);
+  }
   return { positions: layout.displayPositionsByKey, relationshipKeys };
 }
 

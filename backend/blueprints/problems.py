@@ -194,7 +194,7 @@ def get_problems():
         focus_response = {}
         eager_stop = (
             joinedload(Problem.stop).subqueryload(StopsMatched.atlas_stop_details),
-            joinedload(Problem.stop).subqueryload(StopsMatched.osm_node_details),
+            joinedload(Problem.stop).subqueryload(StopsMatched.osm_node_details).undefer(OsmNode.osm_tags),
         )
 
         if filters['problem_types'] == ['duplicates']:

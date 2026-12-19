@@ -108,3 +108,35 @@ def test_map_problems_filter_keeps_entries_with_such_a_problem(stops):
     # Type and priority describe the same problem: zurich's distance problem is P1, not P3.
     assert map_entries({'problem_type': 'distance', 'priority': '3'}) == []
     assert map_entries({'problem_type': 'attributes', 'priority': '2,3'}) == ['edge', 'zurich']
+
+
+def test_identifier_problems_eager_load_osm_tags_without_n_plus_one(client, problems_db):
+    from sqlalchemy import event
+    from backend.extensions import db
+
+    for i in range(10):
+        node_id = f'id_{i}'
+        problems_db.add(OsmNode(osm_node_id=node_id, osm_tags={'ref:sloid': f'ch:1:sloid:1:0:{i}'}))
+        stop = StopsMatched(osm_node_id=node_id, stop_type='osm_unmatched', osm_lat=47.0, osm_lon=8.0)
+        problems_db.add(stop)
+        problems_db.flush()
+        problems_db.add(Problem(stop_id=stop.id, problem_type='identifier', priority=1))
+    problems_db.commit()
+
+    statements = []
+
+    def count_queries(_conn, _cursor, statement, *_args):
+        statements.append(statement)
+
+    event.listen(db.engine, 'before_cursor_execute', count_queries)
+    try:
+        response = client.get('/api/problems', query_string={'problem_type': 'identifier', 'limit': 50})
+    finally:
+        event.remove(db.engine, 'before_cursor_execute', count_queries)
+
+    assert response.status_code == 200
+    rows = response.get_json()['problems']
+    assert len(rows) == 10
+    assert all(row['osm_tags'] and 'ref:sloid' in row['osm_tags'] for row in rows)
+    # Without .undefer(OsmNode.osm_tags), 10 rows trigger 10 extra lazy SELECT queries on osm_nodes.
+    assert len(statements) < 10

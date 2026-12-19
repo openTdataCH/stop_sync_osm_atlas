@@ -135,9 +135,13 @@ def test_stops_search_stats_and_operators_contracts(client, sqlite_tables):
         assert resp.status_code == 200
         _validate(resp.get_json(), 'stops.schema.json', 'OperatorsListResponse')
 
-    resp_popup = client.get('/api/stop_popup?stop_id=1&view_type=atlas')
-    assert resp_popup.status_code == 200
-    _validate(resp_popup.get_json(), 'stops.schema.json', 'StopPopupResponse')
+    resp_popup_atlas = client.get('/api/stop_popup?stop_id=1&view_type=atlas')
+    assert resp_popup_atlas.status_code == 200
+    _validate(resp_popup_atlas.get_json(), 'stops.schema.json', 'StopPopupResponse')
+
+    resp_popup_osm = client.get('/api/stop_popup?stop_id=1&view_type=osm')
+    assert resp_popup_osm.status_code == 200
+    _validate(resp_popup_osm.get_json(), 'stops.schema.json', 'StopPopupResponse')
 
     resp_top = client.get('/api/top_matches?limit=5')
     assert resp_top.status_code == 200

@@ -52,7 +52,7 @@ def test_unknown_or_missing_identifiers(client, stops):
 
 
 def test_an_osm_node_matched_to_two_atlas_stops_keeps_its_tags(client, stops):
-    node = OsmNode.query.get('100')
+    node = stops.get(OsmNode, '100')
     node.osm_tags = {'highway': 'bus_stop'}
     node.osm_network_wikidata = 'Q1'
     stops.add_all([
@@ -64,5 +64,77 @@ def test_an_osm_node_matched_to_two_atlas_stops_keeps_its_tags(client, stops):
 
     stop = popup(client, 'osm_node_id=100&view_type=osm')['stop']
 
+    assert stop['is_osm_node'] is True
+    assert 'osm_matches' not in stop
     assert sorted(match['sloid'] for match in stop['atlas_matches']) == ['ch:1:sloid:1:0:1', 'ch:1:sloid:1:0:2']
     assert (stop['osm_tags'], stop['osm_network_wikidata']) == ({'highway': 'bus_stop'}, 'Q1')
+
+
+def test_one_atlas_matched_to_two_osm_nodes_separates_atlas_and_osm_views(client, stops):
+    """1-ATLAS : 2-OSM (e.g. PTv2 pair or duplicate ref:sloid) must never hijack the 2nd OSM node."""
+    west_node = stops.get(OsmNode, '100')
+    west_node.osm_local_ref = '1'
+    west_node.osm_tags = {'ref:sloid': 'ch:1:sloid:1:0:1', 'local_ref': '1'}
+    east_node = OsmNode(
+        osm_node_id='200',
+        osm_name='Bahnhof Ost',
+        osm_local_ref='2',
+        osm_tags={'ref:sloid': 'ch:1:sloid:1:0:1', 'local_ref': '2'},
+    )
+    east_row = StopsMatched(
+        sloid='ch:1:sloid:1:0:1',
+        osm_node_id='200',
+        stop_type='matched',
+        match_type='sloid_identifier',
+        distance_m=40.6,
+        atlas_lat=47.0,
+        atlas_lon=8.0,
+        osm_lat=47.0004,
+        osm_lon=8.0004,
+    )
+    stops.add_all([east_node, east_row])
+    stops.commit()
+
+    # Clicking the 2nd (east) OSM marker returns strictly its own identity and 1 ATLAS match.
+    east_popup = popup(client, f'stop_id={east_row.id}&view_type=osm')['stop']
+    assert east_popup['is_osm_node'] is True
+    assert east_popup['osm_node_id'] == '200'
+    assert east_popup['osm_local_ref'] == '2'
+    assert east_popup['osm_lat'] == pytest.approx(47.0004)
+    assert east_popup['distance_m'] == pytest.approx(40.6)
+    assert east_popup['osm_tags'] == {'ref:sloid': 'ch:1:sloid:1:0:1', 'local_ref': '2'}
+    assert 'osm_matches' not in east_popup
+    assert [m['sloid'] for m in east_popup['atlas_matches']] == ['ch:1:sloid:1:0:1']
+
+    # Clicking the 1st (west) OSM marker also gets the clean OSM-centric payload.
+    west_row = StopsMatched.query.filter_by(osm_node_id='100', stop_type='matched').one()
+    west_popup = popup(client, f'stop_id={west_row.id}&view_type=osm')['stop']
+    assert west_popup['is_osm_node'] is True
+    assert west_popup['osm_node_id'] == '100'
+    assert 'osm_matches' not in west_popup
+    assert [m['sloid'] for m in west_popup['atlas_matches']] == ['ch:1:sloid:1:0:1']
+
+    # Clicking the ATLAS marker returns both OSM matches in deterministic id order.
+    atlas_popup = popup(client, f'stop_id={west_row.id}&view_type=atlas')['stop']
+    assert atlas_popup.get('is_osm_node') is not True
+    assert 'atlas_matches' not in atlas_popup
+    assert [m['osm_node_id'] for m in atlas_popup['osm_matches']] == ['100', '200']
+
+
+def test_two_atlas_matched_to_one_osm_node_orders_requested_stop_first(client, stops):
+    second = StopsMatched(
+        sloid='ch:1:sloid:1:0:2',
+        osm_node_id='100',
+        stop_type='matched',
+        distance_m=9.0,
+        match_type='uic_reference_one_osm',
+        atlas_lat=47.0002,
+        atlas_lon=8.0002,
+        osm_lat=47.0001,
+        osm_lon=8.0001,
+    )
+    stops.add_all([AtlasStop(sloid='ch:1:sloid:1:0:2', atlas_designation='B'), second])
+    stops.commit()
+
+    stop = popup(client, f'stop_id={second.id}&view_type=osm')['stop']
+    assert [m['sloid'] for m in stop['atlas_matches']] == ['ch:1:sloid:1:0:2', 'ch:1:sloid:1:0:1']

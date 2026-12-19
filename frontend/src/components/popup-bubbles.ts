@@ -621,37 +621,40 @@ export function buildOsmDataFromStop(stop: PopupStopData): OsmBubbleData {
       ? (stop.atlas_matches[0] ?? null)
       : null;
 
-  const rep: OsmMatchRow | null =
-    !stop.is_osm_node && Array.isArray(stop.osm_matches) && stop.osm_matches.length > 0
-      ? (stop.osm_matches[0] ?? null)
-      : null;
+  const hasOwnOsmId = hasValue(stop.osm_node_id);
+  let rep: OsmMatchRow | null = null;
+  if (!stop.is_osm_node && Array.isArray(stop.osm_matches) && stop.osm_matches.length > 0) {
+    rep = hasOwnOsmId
+      ? (stop.osm_matches.find((m) => String(m.osm_node_id) === String(stop.osm_node_id)) ?? null)
+      : (stop.osm_matches[0] ?? null);
+  }
 
   return {
-    id: rep?.osm_id ?? stop.id,
-    osm_node_id: rep ? rep.osm_node_id : stop.osm_node_id,
+    id: hasOwnOsmId ? stop.id : (rep?.osm_id ?? stop.id),
+    osm_node_id: hasOwnOsmId ? stop.osm_node_id : rep?.osm_node_id,
     uic_ref: stop.uic_ref,
-    osm_name: rep?.osm_name || stop.osm_name,
-    osm_uic_name: rep?.osm_uic_name || stop.osm_uic_name,
-    osm_uic_ref: rep?.osm_uic_ref || stop.osm_uic_ref,
-    osm_local_ref: rep?.osm_local_ref || stop.osm_local_ref,
-    osm_network: rep?.osm_network || stop.osm_network,
-    osm_operator: rep?.osm_operator || stop.osm_operator,
-    osm_operator_wikidata: rep?.osm_operator_wikidata || stop.osm_operator_wikidata,
-    osm_network_wikidata: rep?.osm_network_wikidata || stop.osm_network_wikidata,
-    osm_public_transport: rep?.osm_public_transport || stop.osm_public_transport,
-    osm_amenity: rep?.osm_amenity || stop.osm_amenity,
-    osm_aerialway: rep?.osm_aerialway || stop.osm_aerialway,
-    osm_railway: rep?.osm_railway || stop.osm_railway,
-    osm_node_type: rep?.osm_node_type || stop.osm_node_type,
-    osm_lat: rep?.osm_lat ?? stop.osm_lat,
-    osm_lon: rep?.osm_lon ?? stop.osm_lon,
-    distance_m: firstAtlas ? firstAtlas.distance_m : (rep?.distance_m ?? stop.distance_m),
+    osm_name: stop.osm_name || rep?.osm_name,
+    osm_uic_name: stop.osm_uic_name || rep?.osm_uic_name,
+    osm_uic_ref: stop.osm_uic_ref || rep?.osm_uic_ref,
+    osm_local_ref: stop.osm_local_ref || rep?.osm_local_ref,
+    osm_network: stop.osm_network || rep?.osm_network,
+    osm_operator: stop.osm_operator || rep?.osm_operator,
+    osm_operator_wikidata: stop.osm_operator_wikidata || rep?.osm_operator_wikidata,
+    osm_network_wikidata: stop.osm_network_wikidata || rep?.osm_network_wikidata,
+    osm_public_transport: stop.osm_public_transport || rep?.osm_public_transport,
+    osm_amenity: stop.osm_amenity || rep?.osm_amenity,
+    osm_aerialway: stop.osm_aerialway || rep?.osm_aerialway,
+    osm_railway: stop.osm_railway || rep?.osm_railway,
+    osm_node_type: stop.osm_node_type || rep?.osm_node_type,
+    osm_lat: stop.osm_lat ?? rep?.osm_lat,
+    osm_lon: stop.osm_lon ?? rep?.osm_lon,
+    distance_m: firstAtlas ? firstAtlas.distance_m : (stop.distance_m ?? rep?.distance_m),
     match_type: stop.is_osm_node
       ? (stop.match_type || firstAtlas?.match_type || null)
-      : (rep?.match_type || stop.match_type),
-    routes_osm: rep?.routes_osm || stop.routes_osm,
-    osm_tags: rep?.osm_tags || stop.osm_tags,
-    osm_lifecycle: rep ? undefined : stop.osm_lifecycle,
+      : (stop.match_type || rep?.match_type),
+    routes_osm: stop.routes_osm || rep?.routes_osm,
+    osm_tags: stop.osm_tags || rep?.osm_tags,
+    osm_lifecycle: stop.osm_lifecycle,
     stop_type: stop.stop_type,
     isOperatorMismatch: stop.isOperatorMismatch,
   };

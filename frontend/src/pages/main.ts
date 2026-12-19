@@ -151,9 +151,9 @@ type IndexMapMarker = L.Marker | L.CircleMarker;
 
 interface FocusedStopState {
   entity: MapEntity;
-  popup: L.Popup;
   openPopup: boolean;
   layer: L.LayerGroup | null;
+  marker: IndexMapMarker | null;
 }
 
 // Module-private controller state (never published on `window`).
@@ -951,6 +951,10 @@ function findMapMarker(key: string): IndexMapMarker | null {
 }
 
 function removeFocusedStop(): void {
+  if (focusedStop?.marker) {
+    popupController?.detach(focusedStop.marker);
+    markerEntities.delete(focusedStop.marker);
+  }
   if (focusedStop?.layer && map) {
     map.removeLayer(focusedStop.layer);
   }
@@ -982,14 +986,17 @@ function showFocusedStop(): void {
   if (focus.layer) return;
   focus.layer = getLeaflet().layerGroup().addTo(map);
   const created = renderEntities([focus.entity], focus.layer, {
-    bindPopup: (layer) => {
-      layer.bindPopup(focus.popup);
+    bindPopup: (layer, renderedEntity) => {
+      attachIndexPopup(layer, { key: renderedEntity.key, entity: renderedEntity });
     },
     map,
     zoom: map.getZoom(),
   });
-  const firstMarker = created[0];
-  if (focus.openPopup && firstMarker) firstMarker.openPopup();
+  const firstMarker = created[0] ?? null;
+  focus.marker = firstMarker;
+  if (focus.openPopup && firstMarker && popupController?.has(firstMarker)) {
+    void popupController.open(firstMarker);
+  }
 }
 
 export function centerMapAndOpenPopup(
@@ -1012,9 +1019,6 @@ export function centerMapAndOpenPopup(
     }
     resumeViewport();
 
-    const popupHtml = generatePopupHtml(stopData, popupViewType, INDEX_POPUP_OPTIONS);
-    const popup = createPopupWithOptions(popupHtml).setLatLng([centerLat, centerLon]);
-
     const entity = stopEntity(popupViewType, stopData, {
       position: [centerLat, centerLon],
       emphasis: 'focused',
@@ -1022,7 +1026,7 @@ export function centerMapAndOpenPopup(
 
     removeFocusedStop();
     const focus: FocusedStopState | null = entity
-      ? { entity, popup, openPopup: shouldOpenPopup, layer: null }
+      ? { entity, openPopup: shouldOpenPopup, layer: null, marker: null }
       : null;
     focusedStop = focus;
 

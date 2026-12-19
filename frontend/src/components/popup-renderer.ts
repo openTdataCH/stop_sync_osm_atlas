@@ -30,8 +30,19 @@ export interface PopupInteractionCallbacks {
   onAddFilter?: (value: string, type: string) => void;
 }
 
-function stopHasMatches(stop: PopupStopData | null | undefined): boolean {
+function stopHasMatches(
+  stop: PopupStopData | null | undefined,
+  viewType?: 'atlas' | 'osm',
+): boolean {
   if (!stop || stop.stop_type !== 'matched') return false;
+  if (viewType === 'osm') {
+    if (Array.isArray(stop.atlas_matches) && stop.atlas_matches.length > 0) return true;
+    return hasValue(stop.atlas_lat) && hasValue(stop.osm_lat);
+  }
+  if (viewType === 'atlas') {
+    if (Array.isArray(stop.osm_matches) && stop.osm_matches.length > 0) return true;
+    return hasValue(stop.atlas_lat) && hasValue(stop.osm_lat);
+  }
   if (Array.isArray(stop.atlas_matches) && stop.atlas_matches.length > 0) return true;
   if (Array.isArray(stop.osm_matches) && stop.osm_matches.length > 0) return true;
   return hasValue(stop.atlas_lat) && hasValue(stop.osm_lat);
@@ -66,8 +77,8 @@ export function generateInitialBubbleHtml(
     stop.stop_type === 'atlas_unmatched' ||
     stop.stop_type === 'osm_unmatched' ||
     stop.stop_type === 'osm_disused';
-  const actionButtonHtml = stopHasMatches(stop)
-    ? buildSeeMatchesButtonHtml(buildMatchPairs(stop).length)
+  const actionButtonHtml = stopHasMatches(stop, initialViewType)
+    ? buildSeeMatchesButtonHtml(buildMatchPairs(stop, initialViewType).length)
     : '';
 
   if (initialViewType === 'atlas') {
@@ -97,7 +108,7 @@ export function generatePopupHtml(
   options: PopupRenderOptions = {},
 ): string {
   const initialContent = generateInitialBubbleHtml(stop, initialViewType, options);
-  const unifiedContent = stopHasMatches(stop)
+  const unifiedContent = stopHasMatches(stop, initialViewType)
     ? generateUnifiedBubbleHtml(stop, initialViewType, options)
     : '';
 

@@ -205,7 +205,49 @@
       "required": ["stop"],
       "properties": {
         "stop": { "$ref": "#/$defs/StopData" }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "stop": {
+                "properties": { "is_osm_node": { "const": true } },
+                "required": ["is_osm_node"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "stop": {
+                "not": { "required": ["osm_matches"] }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "stop": {
+                "properties": {
+                  "is_osm_node": { "const": true },
+                  "stop_type": { "const": "matched" }
+                },
+                "required": ["is_osm_node", "stop_type"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "stop": {
+                "required": ["atlas_matches"],
+                "properties": {
+                  "atlas_matches": { "minItems": 1 }
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "FocusedStopResponse": {
       "type": "object",

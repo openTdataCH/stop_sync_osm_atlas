@@ -233,4 +233,88 @@ describe('OSM popups: disused status, coordinates, escaping, and delegated inter
       unbind();
     }
   });
+
+  test('1-ATLAS : 2-OSM popup never lets osm_matches[0] hijack the clicked OSM node identity or match count', () => {
+    // Canonical OSM-centric payload for east node 6537053488 matched to 1 ATLAS stop.
+    const canonicalEast: PopupStopData = {
+      id: 202,
+      stop_type: 'matched',
+      is_osm_node: true,
+      match_type: 'sloid_identifier',
+      distance_m: 40.6,
+      osm_node_id: '6537053488',
+      osm_name: 'Sion, Envol Ouest',
+      osm_local_ref: '2',
+      osm_lat: 46.22681,
+      osm_lon: 7.343308,
+      osm_tags: { 'ref:sloid': 'ch:1:sloid:83268:0:726424', local_ref: '2' },
+      atlas_matches: [
+        {
+          id: 202,
+          sloid: 'ch:1:sloid:83268:0:726424',
+          uic_ref: '8583268',
+          atlas_designation: '2',
+          atlas_lat: 46.226768,
+          atlas_lon: 7.342784,
+          distance_m: 40.6,
+          match_type: 'sloid_identifier',
+        },
+      ],
+    };
+
+    const canonicalHtml = generatePopupHtml(canonicalEast, 'osm', { permalinks: true });
+    expect(canonicalHtml).toContain('6537053488');
+    expect(canonicalHtml).toContain('Local Ref:');
+    expect(canonicalHtml).toContain('40.6 m');
+    expect(canonicalHtml).toContain('node=6537053488');
+    expect(canonicalHtml).toContain('See Matches');
+    expect(canonicalHtml).not.toContain('See Matches (2)');
+
+    // Defensive check: even if a legacy payload leaks osm_matches without is_osm_node,
+    // the clicked node's own fields and 1-match perspective must win.
+    const leakyEast: PopupStopData = {
+      id: 202,
+      stop_type: 'matched',
+      sloid: 'ch:1:sloid:83268:0:726424',
+      atlas_lat: 46.226768,
+      atlas_lon: 7.342784,
+      osm_node_id: '6537053488',
+      osm_name: 'Sion, Envol Ouest',
+      osm_local_ref: '2',
+      osm_lat: 46.22681,
+      osm_lon: 7.343308,
+      distance_m: 40.6,
+      match_type: 'sloid_identifier',
+      osm_tags: { 'ref:sloid': 'ch:1:sloid:83268:0:726424', local_ref: '2' },
+      osm_matches: [
+        {
+          osm_id: 201,
+          osm_node_id: '2895405525',
+          osm_local_ref: '1',
+          osm_lat: 46.226789,
+          osm_lon: 7.342763,
+          distance_m: 2.8,
+          match_type: 'sloid_identifier',
+          osm_tags: { 'ref:sloid': 'ch:1:sloid:83268:0:726424', local_ref: '1' },
+        },
+        {
+          osm_id: 202,
+          osm_node_id: '6537053488',
+          osm_local_ref: '2',
+          osm_lat: 46.22681,
+          osm_lon: 7.343308,
+          distance_m: 40.6,
+          match_type: 'sloid_identifier',
+          osm_tags: { 'ref:sloid': 'ch:1:sloid:83268:0:726424', local_ref: '2' },
+        },
+      ],
+    };
+
+    const leakyHtml = generatePopupHtml(leakyEast, 'osm', { permalinks: true });
+    expect(leakyHtml).toContain('6537053488');
+    expect(leakyHtml).not.toContain('2895405525');
+    expect(leakyHtml).toContain('40.6 m');
+    expect(leakyHtml).not.toContain('2.8 m');
+    expect(leakyHtml).not.toContain('See Matches (2)');
+  });
 });

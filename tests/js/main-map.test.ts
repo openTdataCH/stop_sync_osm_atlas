@@ -405,8 +405,11 @@ describe('Index map adapter', () => {
       expect(renderEntitiesSpy).toHaveBeenCalledTimes(1);
       const renderedEntities = renderEntitiesSpy.mock.calls[0]?.[0] as Array<{ key: string }>;
       expect(renderedEntities.map((entity) => entity.key)).toEqual([KEY]);
-      expect(ownMarker.openPopup).toHaveBeenCalled();
-      expect(popupController.open).not.toHaveBeenCalled();
+      expect(popupController.attach).toHaveBeenCalledWith(
+        ownMarker,
+        expect.objectContaining({ key: KEY }),
+      );
+      expect(popupController.open).toHaveBeenCalledWith(ownMarker);
 
       // Filters changed: the map now draws the stop itself.
       const mapMarker = { isPopupOpen: () => false };
@@ -418,6 +421,7 @@ describe('Index map adapter', () => {
         reason: 'load',
       } as MapViewportLoaderModule.ViewportRequestContext);
 
+      expect(popupController.detach).toHaveBeenCalledWith(ownMarker);
       expect(map.removeLayer).toHaveBeenCalledWith(ownLayer);
       expect(popupController.open).toHaveBeenCalledWith(mapMarker);
       expect(renderEntitiesSpy).toHaveBeenCalledTimes(1);

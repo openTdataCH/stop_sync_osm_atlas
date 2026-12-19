@@ -1,10 +1,9 @@
 import type * as Leaflet from 'leaflet';
 import type { ProblemDuplicateGroup, StopData } from '../../frontend/types/api';
-import * as MapRendererModule from '../../frontend/src/components/map-renderer';
-import * as PopupRendererModule from '../../frontend/src/components/popup-renderer';
 import {
   ProblemsRenderer,
   type ProblemMapLayers,
+  type ProblemPopupTarget,
   type ProblemRendererMap,
 } from '../../frontend/src/pages/problems-renderer';
 
@@ -25,11 +24,9 @@ describe('ProblemsRenderer final-view marker construction', () => {
   };
   let layers: ProblemMapLayers;
   let markers: MockMarker[];
+  let attachedTargets: ProblemPopupTarget[];
+  let attachPopup: jest.Mock<void, [ProblemPopupTarget]>;
   let previousLeaflet: typeof Leaflet | undefined;
-  let createPopupSpy: jest.SpyInstance;
-  let generatePopupSpy: jest.SpyInstance;
-  let generateSingleAtlasSpy: jest.SpyInstance;
-  let generateSingleOsmSpy: jest.SpyInstance;
   let polylineMock: jest.Mock;
 
   const matched: StopData = {
@@ -51,6 +48,10 @@ describe('ProblemsRenderer final-view marker construction', () => {
     previousLeaflet = holder.L;
     order = [];
     markers = [];
+    attachedTargets = [];
+    attachPopup = jest.fn((target: ProblemPopupTarget) => {
+      attachedTargets.push(target);
+    });
 
     map = {
       fitBounds: jest.fn(() => order.push('fitBounds')),
@@ -66,19 +67,6 @@ describe('ProblemsRenderer final-view marker construction', () => {
       markersLayer: { clearLayers: jest.fn(), addLayer: jest.fn() },
       linesLayer: { clearLayers: jest.fn(), addLayer: jest.fn() },
     };
-
-    createPopupSpy = jest
-      .spyOn(MapRendererModule, 'createPopupWithOptions')
-      .mockImplementation((content) => ({ content }) as unknown as Leaflet.Popup);
-    generatePopupSpy = jest
-      .spyOn(PopupRendererModule, 'generatePopupHtml')
-      .mockReturnValue('matched popup');
-    generateSingleAtlasSpy = jest
-      .spyOn(PopupRendererModule, 'generateSingleAtlasBubbleHtml')
-      .mockReturnValue('atlas popup');
-    generateSingleOsmSpy = jest
-      .spyOn(PopupRendererModule, 'generateSingleOsmBubbleHtml')
-      .mockReturnValue('osm popup');
 
     function makeMarker(position: [number, number], options: { icon?: { html: string } }): MockMarker {
       order.push('marker');
@@ -113,8 +101,8 @@ describe('ProblemsRenderer final-view marker construction', () => {
     jest.restoreAllMocks();
   });
 
-  test('fits matched bounds before construction, preserves source positions, and opens the ATLAS popup without filter links', () => {
-    ProblemsRenderer.drawProblemOnMap(map, matched, layers);
+  test('fits matched bounds before construction, preserves source positions, and attaches focused popups with only ATLAS opened', () => {
+    ProblemsRenderer.drawProblemOnMap(map, matched, layers, { attachPopup });
 
     expect(order).toEqual(['fitBounds', 'getZoom', 'marker', 'marker']);
     expect(markers.map((marker) => marker.position)).toEqual([
@@ -127,12 +115,17 @@ describe('ProblemsRenderer final-view marker construction', () => {
       markers.map((marker) => marker.position),
       expect.objectContaining({ color: '#174092' }),
     );
-    expect(generatePopupSpy).toHaveBeenCalledWith(matched, 'atlas', {
-      enableFilterLinks: false,
-      enableRouteLinks: false,
+    expect(attachedTargets).toHaveLength(2);
+    expect(attachedTargets[0]).toMatchObject({
+      marker: markers[0],
+      entity: expect.objectContaining({ entityType: 'atlas', popupRef: { id: 1 } }),
+      shouldOpen: true,
     });
-    expect(markers[0]?.openPopup).toHaveBeenCalled();
-    expect(markers[1]?.openPopup).not.toHaveBeenCalled();
+    expect(attachedTargets[1]).toMatchObject({
+      marker: markers[1],
+      entity: expect.objectContaining({ entityType: 'osm', popupRef: { id: 1 } }),
+      shouldOpen: false,
+    });
   });
 
   test.each(['atlas', 'osm'] as const)('sets the unmatched %s view before reading zoom', (type) => {
@@ -141,20 +134,20 @@ describe('ProblemsRenderer final-view marker construction', () => {
       problem: 'unmatched',
       stop_type: `${type}_unmatched`,
     };
-    ProblemsRenderer.drawProblemOnMap(map, unmatched, layers);
+    ProblemsRenderer.drawProblemOnMap(map, unmatched, layers, { attachPopup });
 
     expect(order).toEqual(['setView', 'getZoom', 'marker']);
     expect(markers).toHaveLength(1);
-    expect(markers[0]?.openPopup).toHaveBeenCalled();
     expect(polylineMock).not.toHaveBeenCalled();
-    const expectedSpy = type === 'atlas' ? generateSingleAtlasSpy : generateSingleOsmSpy;
-    expect(expectedSpy).toHaveBeenCalledWith(unmatched, true, {
-      enableFilterLinks: false,
-      enableRouteLinks: false,
+    expect(attachedTargets).toHaveLength(1);
+    expect(attachedTargets[0]).toMatchObject({
+      marker: markers[0],
+      entity: expect.objectContaining({ entityType: type, popupRef: { id: 1 } }),
+      shouldOpen: true,
     });
   });
 
-  test('fits duplicates before overlap layout and opens at most six focused popups', () => {
+  test('fits duplicates before overlap layout and auto-opens at most six focused popups', () => {
     const members: StopData[] = Array.from({ length: 8 }, (_, index) => ({
       ...matched,
       id: index,
@@ -168,11 +161,12 @@ describe('ProblemsRenderer final-view marker construction', () => {
       members,
     };
 
-    ProblemsRenderer.drawProblemOnMap(map, group, layers);
+    ProblemsRenderer.drawProblemOnMap(map, group, layers, { attachPopup });
 
     expect(order.slice(0, 2)).toEqual(['fitBounds', 'getZoom']);
     expect(markers).toHaveLength(8);
-    expect(markers.filter((marker) => marker.openPopup.mock.calls.length > 0)).toHaveLength(6);
+    expect(attachedTargets).toHaveLength(8);
+    expect(attachedTargets.filter((target) => target.shouldOpen)).toHaveLength(6);
     expect(new Set(markers.map((marker) => marker.position.join(','))).size).toBe(8);
     expect(members.every((member) => member.atlas_lat === 46.53 && member.atlas_lon === 6.64)).toBe(
       true,
@@ -180,20 +174,23 @@ describe('ProblemsRenderer final-view marker construction', () => {
   });
 
   test("a stop's own duplicate problem, which has no members, draws and frames that stop", () => {
-    ProblemsRenderer.drawProblemOnMap(map, { ...matched, problem: 'duplicates' }, layers);
+    ProblemsRenderer.drawProblemOnMap(map, { ...matched, problem: 'duplicates' }, layers, {
+      attachPopup,
+    });
 
     expect(order).toEqual(['fitBounds', 'getZoom', 'marker', 'marker']);
     expect(markers.map((marker) => marker.position)).toEqual([
       [46.53, 6.64],
       [46.54, 6.65],
     ]);
-    expect(markers[0]?.openPopup).toHaveBeenCalled();
+    expect(attachedTargets[0]?.shouldOpen).toBe(true);
+    expect(attachedTargets[1]?.shouldOpen).toBe(true);
   });
 
   test('keeps stops and popups between the toolbar and the problem panel', () => {
     const viewInsets = () => ({ top: 38, bottom: 246 });
 
-    ProblemsRenderer.drawProblemOnMap(map, matched, layers, { viewInsets });
+    ProblemsRenderer.drawProblemOnMap(map, matched, layers, { viewInsets, attachPopup });
 
     // band: 46 to 493 px; the stops keep 120 px above the panel, the popup the rest
     expect(map.fitBounds.mock.calls[0]?.[1]).toEqual({
@@ -201,7 +198,7 @@ describe('ProblemsRenderer final-view marker construction', () => {
       paddingBottomRight: { x: 8, y: 270 },
       animate: false,
     });
-    expect(createPopupSpy).toHaveBeenCalledWith('matched popup', {
+    expect(attachedTargets[0]?.popupOptions).toEqual({
       autoPan: true,
       autoPanPaddingTopLeft: { x: 8, y: 46 },
       autoPanPaddingBottomRight: { x: 8, y: 270 },
@@ -211,7 +208,7 @@ describe('ProblemsRenderer final-view marker construction', () => {
       map,
       { ...matched, problem: 'unmatched', stop_type: 'osm_unmatched' },
       layers,
-      { viewInsets },
+      { viewInsets, attachPopup },
     );
     expect(map.setView).toHaveBeenCalledWith([46.54, 6.65], 16, { animate: false });
   });
@@ -232,17 +229,16 @@ describe('ProblemsRenderer final-view marker construction', () => {
 
     ProblemsRenderer.drawProblemOnMap(map, group, layers, {
       viewInsets: () => ({ top: 38, bottom: 246 }),
+      attachPopup,
     });
 
-    const panning = createPopupSpy.mock.calls.filter(
-      (call) => Boolean((call[1] as { autoPan?: boolean } | undefined)?.autoPan),
-    );
+    const panning = attachedTargets.filter((target) => Boolean(target.popupOptions?.autoPan));
     expect(panning).toHaveLength(1);
-    expect(createPopupSpy).toHaveBeenCalledTimes(3);
+    expect(attachedTargets).toHaveLength(3);
   });
 
   test('a zoom redraw retains the current view', () => {
-    ProblemsRenderer.drawProblemOnMap(map, matched, layers, { fitView: false });
+    ProblemsRenderer.drawProblemOnMap(map, matched, layers, { fitView: false, attachPopup });
     expect(map.fitBounds).not.toHaveBeenCalled();
     expect(map.setView).not.toHaveBeenCalled();
   });

@@ -181,6 +181,8 @@ describe('Index map permalinks', () => {
         () =>
           ({
             attach: jest.fn(),
+            open: jest.fn(() => Promise.resolve({ status: 'opened' })),
+            has: jest.fn(() => true),
             detach: jest.fn(),
             invalidate: jest.fn(),
             destroy: jest.fn(),

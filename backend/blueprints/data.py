@@ -216,6 +216,141 @@ def get_data():
         return jsonify({"error": str(e)}), 500
 
 
+def _serialize_osm_match_row(row):
+    osm_details = row.osm_node_details
+    return {
+        "osm_id": row.id,
+        "osm_node_id": row.osm_node_id,
+        "osm_local_ref": osm_details.osm_local_ref if osm_details else None,
+        "osm_network": osm_details.osm_network if osm_details else None,
+        "osm_operator": osm_details.osm_operator if osm_details else None,
+        "osm_public_transport": osm_details.osm_public_transport if osm_details else None,
+        "osm_railway": osm_details.osm_railway if osm_details else None,
+        "osm_amenity": osm_details.osm_amenity if osm_details else None,
+        "osm_aerialway": osm_details.osm_aerialway if osm_details else None,
+        "osm_name": osm_details.osm_name if osm_details else None,
+        "osm_uic_name": osm_details.osm_uic_name if osm_details else None,
+        "osm_uic_ref": osm_details.osm_uic_ref if osm_details else None,
+        "osm_operator_wikidata": osm_details.osm_operator_wikidata if osm_details else None,
+        "osm_network_wikidata": osm_details.osm_network_wikidata if osm_details else None,
+        "osm_lat": row.osm_lat,
+        "osm_lon": row.osm_lon,
+        "distance_m": row.distance_m,
+        "match_type": row.match_type,
+        "has_osm_duplicate": bool(osm_details and osm_details.duplicate_group_node_ids),
+        "osm_node_type": osm_details.osm_node_type if osm_details else None,
+        "osm_tags": osm_details.osm_tags if osm_details else None,
+        "routes_osm": get_osm_routes_for_node(row.osm_node_id),
+    }
+
+
+def _serialize_atlas_match_row(row):
+    atlas = row.atlas_stop_details
+    return {
+        "id": row.id,
+        "sloid": row.sloid,
+        "uic_ref": atlas.uic_ref if atlas else None,
+        "atlas_designation": atlas.atlas_designation if atlas else None,
+        "atlas_designation_official": atlas.atlas_designation_official if atlas else None,
+        "atlas_business_org_abbr": atlas.atlas_business_org_abbr if atlas else None,
+        "atlas_lat": row.atlas_lat,
+        "atlas_lon": row.atlas_lon,
+        "distance_m": row.distance_m,
+        "match_type": row.match_type,
+        "routes_gtfs": get_gtfs_routes_for_sloid(row.sloid) if row.sloid else [],
+    }
+
+
+def build_stop_popup_payload(stop, view_type=None):
+    """Build the canonical single-stop popup payload from either the ATLAS or OSM perspective."""
+    normalized_view = (view_type or '').strip().lower() or None
+
+    if normalized_view == 'osm' and stop.osm_node_id:
+        osm_details = stop.osm_node_details
+        group_links = osm_group_links([stop.osm_node_id]).get(stop.osm_node_id, {})
+
+        if stop.stop_type == 'matched':
+            same_osm_rows = StopsMatched.query.options(
+                joinedload(StopsMatched.atlas_stop_details)
+            ).filter(
+                StopsMatched.osm_node_id == stop.osm_node_id,
+                StopsMatched.stop_type == 'matched',
+            ).order_by(
+                case((StopsMatched.id == stop.id, 0), else_=1),
+                StopsMatched.id.asc(),
+            ).all() or [stop]
+
+            osm_centric = {
+                "id": stop.id,
+                "stop_type": 'matched',
+                "is_osm_node": True,
+                "match_type": stop.match_type,
+                "distance_m": stop.distance_m,
+                "osm_node_id": stop.osm_node_id,
+                "osm_name": osm_details.osm_name if osm_details else None,
+                "osm_uic_name": osm_details.osm_uic_name if osm_details else None,
+                "osm_uic_ref": osm_details.osm_uic_ref if osm_details else None,
+                "osm_local_ref": osm_details.osm_local_ref if osm_details else None,
+                "osm_network": osm_details.osm_network if osm_details else None,
+                "osm_operator": osm_details.osm_operator if osm_details else None,
+                "osm_public_transport": osm_details.osm_public_transport if osm_details else None,
+                "osm_amenity": osm_details.osm_amenity if osm_details else None,
+                "osm_aerialway": osm_details.osm_aerialway if osm_details else None,
+                "osm_railway": osm_details.osm_railway if osm_details else None,
+                "osm_lat": stop.osm_lat,
+                "osm_lon": stop.osm_lon,
+                "osm_node_type": osm_details.osm_node_type if osm_details else None,
+                "osm_operator_wikidata": osm_details.osm_operator_wikidata if osm_details else None,
+                "osm_network_wikidata": osm_details.osm_network_wikidata if osm_details else None,
+                "has_osm_duplicate": bool(osm_details and osm_details.duplicate_group_node_ids),
+                "duplicate_group_node_ids": osm_details.duplicate_group_node_ids if osm_details else None,
+                "osm_lifecycle": osm_details.osm_lifecycle if osm_details else None,
+                "osm_tags": osm_details.osm_tags if osm_details else None,
+                "uic_ref": osm_details.osm_uic_ref if osm_details else None,
+                "routes_osm": get_osm_routes_for_node(stop.osm_node_id),
+                "atlas_matches": [_serialize_atlas_match_row(r) for r in same_osm_rows],
+            }
+            osm_centric.update(group_links)
+            return osm_centric
+
+        enriched = format_stop_data(stop, include_routes=True, include_osm_tags=True)
+        enriched["is_osm_node"] = True
+        enriched.update(group_links)
+        return enriched
+
+    enriched = format_stop_data(stop, include_routes=True, include_osm_tags=True)
+    if stop.stop_type == 'matched' and stop.sloid:
+        matched_rows = StopsMatched.query.options(
+            joinedload(StopsMatched.osm_node_details).undefer(OsmNode.osm_tags),
+            joinedload(StopsMatched.atlas_stop_details),
+        ).filter(
+            StopsMatched.sloid == stop.sloid,
+            StopsMatched.stop_type == 'matched',
+        ).order_by(StopsMatched.id.asc()).all()
+
+        atlas_lat = stop.atlas_lat
+        atlas_lon = stop.atlas_lon
+        if atlas_lat is None or atlas_lon is None:
+            for r in matched_rows:
+                if r.atlas_lat is not None and r.atlas_lon is not None:
+                    atlas_lat, atlas_lon = r.atlas_lat, r.atlas_lon
+                    break
+        enriched["atlas_lat"] = atlas_lat
+        enriched["atlas_lon"] = atlas_lon
+
+        osm_matches = [
+            _serialize_osm_match_row(r)
+            for r in matched_rows
+            if r.osm_node_id and r.osm_lat is not None and r.osm_lon is not None
+        ]
+        if osm_matches:
+            enriched["osm_matches"] = osm_matches
+        if stop.osm_node_id:
+            enriched.update(osm_group_links([stop.osm_node_id]).get(stop.osm_node_id, {}))
+
+    return enriched
+
+
 @data_bp.route('/api/stop_popup', methods=['GET'])
 @limiter.limit("120/minute")
 def get_stop_popup():
@@ -241,102 +376,7 @@ def get_stop_popup():
         stop = query.first()
         if not stop:
             return jsonify({"error": "StopsMatched not found"}), 404
-        enriched = format_stop_data(stop, include_routes=True, include_osm_tags=True)
-        if stop.stop_type == 'matched' and stop.sloid:
-            matched_rows = StopsMatched.query.options(
-                joinedload(StopsMatched.osm_node_details).undefer(OsmNode.osm_tags),
-                joinedload(StopsMatched.atlas_stop_details)
-            ).filter(StopsMatched.sloid == stop.sloid, StopsMatched.stop_type == 'matched').all()
-            atlas_lat = stop.atlas_lat
-            atlas_lon = stop.atlas_lon
-            if atlas_lat is None or atlas_lon is None:
-                for r in matched_rows:
-                    if r.atlas_lat is not None and r.atlas_lon is not None:
-                        atlas_lat, atlas_lon = r.atlas_lat, r.atlas_lon
-                        break
-            enriched["atlas_lat"] = atlas_lat
-            enriched["atlas_lon"] = atlas_lon
-            osm_matches = []
-            for r in matched_rows:
-                if r.osm_node_id and r.osm_lat is not None and r.osm_lon is not None:
-                    osm_details = r.osm_node_details
-                    osm_matches.append({
-                        "osm_id": r.id,
-                        "osm_node_id": r.osm_node_id,
-                        "osm_local_ref": osm_details.osm_local_ref if osm_details else None,
-                        "osm_network": osm_details.osm_network if osm_details else None,
-                        "osm_operator": osm_details.osm_operator if osm_details else None,
-                        "osm_public_transport": osm_details.osm_public_transport if osm_details else None,
-                        "osm_railway": osm_details.osm_railway if osm_details else None,
-                        "osm_amenity": osm_details.osm_amenity if osm_details else None,
-                        "osm_aerialway": osm_details.osm_aerialway if osm_details else None,
-                        "osm_name": osm_details.osm_name if osm_details else None,
-                        "osm_uic_name": osm_details.osm_uic_name if osm_details else None,
-                        "osm_uic_ref": osm_details.osm_uic_ref if osm_details else None,
-                        "osm_operator_wikidata": osm_details.osm_operator_wikidata if osm_details else None,
-                        "osm_network_wikidata": osm_details.osm_network_wikidata if osm_details else None,
-                        "osm_lat": r.osm_lat,
-                        "osm_lon": r.osm_lon,
-                        "distance_m": r.distance_m,
-                        "match_type": r.match_type,
-                        "has_osm_duplicate": bool(osm_details and osm_details.duplicate_group_node_ids),
-                        "osm_node_type": osm_details.osm_node_type if osm_details else None,
-                        "osm_tags": osm_details.osm_tags if osm_details else None,
-                        "routes_osm": get_osm_routes_for_node(r.osm_node_id),
-                    })
-            if osm_matches:
-                enriched["osm_matches"] = osm_matches
-            # Include OSM pair and two-sided stop partners from stop-unit membership.
-            enriched.update(osm_group_links([stop.osm_node_id]).get(stop.osm_node_id, {}))
-        if view_type == 'osm' and stop.osm_node_id:
-            same_osm_rows = StopsMatched.query.options(
-                joinedload(StopsMatched.atlas_stop_details)
-            ).filter(StopsMatched.osm_node_id == stop.osm_node_id, StopsMatched.stop_type == 'matched').all()
-            if len(same_osm_rows) > 1:
-                osm_details = stop.osm_node_details
-                osm_centric = {
-                    "id": stop.id,
-                    "stop_type": 'matched',
-                    "is_osm_node": True,
-                    "match_type": stop.match_type,
-                    "osm_node_id": stop.osm_node_id,
-                    "osm_name": osm_details.osm_name if osm_details else None,
-                    "osm_uic_name": osm_details.osm_uic_name if osm_details else None,
-                    "osm_uic_ref": osm_details.osm_uic_ref if osm_details else None,
-                    "osm_local_ref": osm_details.osm_local_ref if osm_details else None,
-                    "osm_network": osm_details.osm_network if osm_details else None,
-                    "osm_operator": osm_details.osm_operator if osm_details else None,
-                    "osm_public_transport": osm_details.osm_public_transport if osm_details else None,
-                    "osm_amenity": osm_details.osm_amenity if osm_details else None,
-                    "osm_aerialway": osm_details.osm_aerialway if osm_details else None,
-                    "osm_railway": osm_details.osm_railway if osm_details else None,
-                    "osm_lat": stop.osm_lat,
-                    "osm_lon": stop.osm_lon,
-                    "osm_node_type": osm_details.osm_node_type if osm_details else None,
-                    "osm_operator_wikidata": osm_details.osm_operator_wikidata if osm_details else None,
-                    "osm_network_wikidata": osm_details.osm_network_wikidata if osm_details else None,
-                    "osm_tags": enriched.get("osm_tags"),
-                    "uic_ref": osm_details.osm_uic_ref if osm_details else None,
-                    "routes_osm": get_osm_routes_for_node(stop.osm_node_id),
-                    "atlas_matches": []
-                }
-                for r in same_osm_rows:
-                    atlas = r.atlas_stop_details
-                    osm_centric["atlas_matches"].append({
-                        "id": r.id,
-                        "sloid": r.sloid,
-                        "uic_ref": atlas.uic_ref if atlas else None,
-                        "atlas_designation": atlas.atlas_designation if atlas else None,
-                        "atlas_designation_official": atlas.atlas_designation_official if atlas else None,
-                        "atlas_business_org_abbr": atlas.atlas_business_org_abbr if atlas else None,
-                        "atlas_lat": r.atlas_lat,
-                        "atlas_lon": r.atlas_lon,
-                        "distance_m": r.distance_m,
-                        "match_type": r.match_type,
-                        "routes_gtfs": get_gtfs_routes_for_sloid(r.sloid) if r.sloid else [],
-                    })
-                return jsonify({"stop": osm_centric})
-        return jsonify({"stop": enriched})
+        return jsonify({"stop": build_stop_popup_payload(stop, view_type)})
     except Exception as e:
         app.logger.error(f"Error fetching stop popup: {e}")
         return jsonify({"error": str(e)}), 500

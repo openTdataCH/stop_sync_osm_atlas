@@ -58,22 +58,35 @@ function compareShownTags(osm: OsmBubbleData): Record<string, unknown> {
   };
 }
 
-function buildUnifiedBubbleSpecs(stop: PopupStopData | null | undefined): BubbleSpec[] {
+function buildUnifiedBubbleSpecs(
+  stop: PopupStopData | null | undefined,
+  viewType?: 'atlas' | 'osm',
+): BubbleSpec[] {
   if (!stop || stop.stop_type !== 'matched') return [];
 
   const specs: BubbleSpec[] = [];
-  if (stop.is_osm_node && Array.isArray(stop.atlas_matches) && stop.atlas_matches.length > 0) {
-    specs.push({ type: 'osm', data: buildOsmDataFromStop(stop) });
-    for (const atlasMatch of stop.atlas_matches) {
-      specs.push({
-        type: 'atlas',
-        data: {
-          ...atlasMatch,
-          id: stop.id,
-          uic_ref: atlasMatch.uic_ref,
-          isOperatorMismatch: stop.isOperatorMismatch,
-        },
-      });
+  const isOsmView = viewType === 'osm' || (!viewType && Boolean(stop.is_osm_node));
+
+  if (isOsmView) {
+    if (Array.isArray(stop.atlas_matches) && stop.atlas_matches.length > 0) {
+      specs.push({ type: 'osm', data: buildOsmDataFromStop(stop) });
+      for (const atlasMatch of stop.atlas_matches) {
+        specs.push({
+          type: 'atlas',
+          data: {
+            ...atlasMatch,
+            id: stop.id,
+            uic_ref: atlasMatch.uic_ref,
+            isOperatorMismatch: stop.isOperatorMismatch,
+          },
+        });
+      }
+      return specs;
+    }
+
+    if (hasValue(stop.atlas_lat) && hasValue(stop.osm_lat)) {
+      specs.push({ type: 'osm', data: buildOsmDataFromStop(stop) });
+      specs.push({ type: 'atlas', data: buildAtlasDataFromStop(stop) });
     }
     return specs;
   }
@@ -103,8 +116,11 @@ function buildUnifiedBubbleSpecs(stop: PopupStopData | null | undefined): Bubble
 
 // One ATLAS | OSM pair per match of the stop. Distance and match type belong
 // to the pair, so they come from the matched counterpart.
-export function buildMatchPairs(stop: PopupStopData): MatchPair[] {
-  const [primary, ...counterparts] = buildUnifiedBubbleSpecs(stop);
+export function buildMatchPairs(
+  stop: PopupStopData,
+  viewType?: 'atlas' | 'osm',
+): MatchPair[] {
+  const [primary, ...counterparts] = buildUnifiedBubbleSpecs(stop, viewType);
   if (!primary) return [];
 
   const pairs: MatchPair[] = [];
@@ -368,10 +384,10 @@ function buildMatchPickerHtml(pairs: readonly MatchPair[], counterpartType: 'atl
 
 export function generateUnifiedBubbleHtml(
   stop: PopupStopData,
-  _initialViewType?: 'atlas' | 'osm',
+  initialViewType?: 'atlas' | 'osm',
   options: PopupRenderOptions = {},
 ): string {
-  const pairs = buildMatchPairs(stop);
+  const pairs = buildMatchPairs(stop, initialViewType);
   if (pairs.length === 0) return '<!-- No matches to display -->';
 
   const first = pairs[0];
