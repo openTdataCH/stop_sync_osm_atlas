@@ -41,4 +41,38 @@ test.describe('Smoke boot & layout invariants across all routes', () => {
 
     guards.assertNoRuntimeErrors('theme toggle');
   });
+
+  // Pages with sticky sub-tabs or map overlays right beneath the navbar must not cover the theme menu.
+  for (const path of ['/data/analytics', '/routes', '/routes/gtfs-stop-id-sloid']) {
+    test(`navbar theme menu stays unobstructed on ${path}`, async ({ page, baseURL }) => {
+      const guards = await attachRuntimeGuards(page, baseURL);
+      await page.goto(path, { waitUntil: 'load' });
+
+      const menuToggle = page.locator('.navbar-toggler');
+      if (await menuToggle.isVisible()) {
+        await menuToggle.click();
+        await expect(page.locator('#navbarMain')).toHaveClass(/\bshow\b/);
+      }
+
+      await page.locator('#themeMenuButton').click();
+      const menu = page.locator('.navbar-theme__menu');
+      await expect(menu).toBeVisible();
+
+      for (const choice of ['system', 'light', 'dark']) {
+        const option = menu.locator(`[data-theme-choice="${choice}"]`);
+        await expect(option).toBeVisible();
+        const hitInsideOption = await option.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          const topEl = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          return Boolean(topEl && el.contains(topEl));
+        });
+        expect(hitInsideOption, `Theme option "${choice}" should not be covered on ${path}`).toBe(true);
+      }
+
+      await menu.locator('[data-theme-choice="dark"]').click();
+      await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'dark');
+
+      guards.assertNoRuntimeErrors(`theme menu layering on ${path}`);
+    });
+  }
 });

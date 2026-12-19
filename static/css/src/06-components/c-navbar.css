@@ -21,6 +21,13 @@
   padding-bottom: var(--space-1);
 }
 
+/* Sit above in-page sticky bars (--z-sticky) so navbar dropdowns (e.g. the
+   colour theme menu) are never hidden behind sticky page tabs, while staying
+   below modals and tooltips. */
+.navbar.sticky-top {
+  z-index: var(--z-fixed);
+}
+
 /* -------------------------------------------------------------------------
    Navbar Brand
    ------------------------------------------------------------------------- */
