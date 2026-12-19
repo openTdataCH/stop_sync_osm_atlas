@@ -7,6 +7,15 @@ Changes to the [result bundle contract](../engine/documentation/Result%20bundle%
 ---
 
 
+## Version 0.8.1
+
+- **Truncate overlong `VARCHAR` values on import** — Postgres `COPY` truncates non-key text columns to their schema length with a warning instead of aborting the data update. See [A1.1](1.1%20Bundle%20import%20and%20publication.md).
+- **Unified stop popups** — All map and Problems popups load from `/api/stop_popup`, fixing OSM identity hijacks on mismatched stops.
+- **Two-sided SLOID problem messages** — Show context-specific messages for two-sided middle (P3) and conflicting side (P2) identifier problems. See [A2.4](2.4%20Problems%20page.md).
+- **UI & operator coverage fixes** — Added tagged OSM operator counts on `/operators`, kept navbar tooltips open across unchanged status polls, and kept the navbar theme menu unobstructed on `/routes`.
+- **Switched to [Engine 0.3.1](../engine/documentation/Changelog.md#version-031)**
+
+
 ## Version 0.8.0
 
 - **TypeScript frontend** — Browser code and Jest suites are strict TypeScript (`frontend/src/`), bundled with esbuild. Each release attaches the compiled bundles, so a server needs no Node.js. See [A3.4](3.4%20Frontend%20asset%20management.md).
