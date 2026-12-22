@@ -385,9 +385,9 @@ export function getEntityStyle(entity: MapEntity): EntityMarkerStyle {
     gtfs: [colors.GTFS_MATCHED, colors.GTFS_UNMATCHED],
   };
   const isGtfs = entity.entityType === 'gtfs';
-  if (entity.status === 'disused') {
-    // A hollow ring: present in OSM, but out of service.
-    const color = colors.OSM_DISUSED;
+  if (entity.status === 'disused' || entity.status === 'inactive') {
+    // A hollow ring: out of service in OSM or inactive in ATLAS.
+    const color = entity.status === 'inactive' ? colors.ATLAS_INACTIVE : colors.OSM_DISUSED;
     return {
       color,
       fillColor: '#FFFFFF',

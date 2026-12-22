@@ -173,10 +173,12 @@ def test_atlas_duplicates_and_gtfs_stats_count_sloids_and_used_stop_ids(sqlite_t
         AtlasStop(sloid='s1', duplicate_group_sloids=['s1', 's2']),
         AtlasStop(sloid='s2', duplicate_group_sloids=['s1', 's2']),
         AtlasStop(sloid='s3', duplicate_group_sloids=None),
+        AtlasStop(sloid='s4', duplicate_group_sloids=None, inactive_reason='replacement_code'),
         # One platform matched twice must count once.
         StopsMatched(id=1, sloid='s1', stop_type='matched', osm_node_id='1'),
         StopsMatched(id=2, sloid='s1', stop_type='matched', osm_node_id='2'),
         StopsMatched(id=3, sloid='s2', stop_type='atlas_unmatched'),
+        StopsMatched(id=4, sloid='s4', stop_type='atlas_inactive'),
         GtfsStopIdentityResolution(id=1, stop_id='p1', identity_level='platform', resolved_sloid='s1',
                                    resolution_method='original_stop_id'),
         GtfsStopIdentityResolution(id=2, stop_id='c1', identity_level='child_stop', resolution_method='unmatched'),
@@ -190,8 +192,14 @@ def test_atlas_duplicates_and_gtfs_stats_count_sloids_and_used_stop_ids(sqlite_t
     session.commit()
 
     atlas = compute_atlas_stop_stats(session)
-    assert atlas == {'platforms': 3, 'matched': 1, 'duplicates': {
-        'groups': 1, 'sloids': 2, 'matched_sloids': 1, 'unmatched_sloids': 1}}
+    assert atlas == {
+        'platforms': 3,
+        'matched': 1,
+        'inactive': {'total': 1, 'by_reason': {'replacement_code': 1}},
+        'duplicates': {
+            'groups': 1, 'sloids': 2, 'matched_sloids': 1, 'unmatched_sloids': 1,
+        },
+    }
 
     gtfs = compute_gtfs_stats(session)
     stops = gtfs['stops']

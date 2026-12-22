@@ -75,6 +75,7 @@ def project_bundle(bundle):
             uic_ref=row.get("station_ref", ""), designation=row.get("platform_code", ""),
             designation_official=row.get("name", ""), business_org_abbr=row.get("operator", ""),
             business_org_id=row.get("operator_id", ""), business_org_name=row.get("operator_name", ""),
+            inactive_reason=row.get("inactive_reason"),
         ) for key, row in source_rows.items()
     }
     osm = {}
@@ -135,11 +136,14 @@ def project_bundle(bundle):
         if not row.get("source_keys"):
             for node_id in row.get("osm_ids", []):
                 osm_problems.setdefault(str(node_id), []).append(problem)
-    unmatched_source, unmatched_osm, disused_osm = [], [], []
+    unmatched_source, inactive_atlas, unmatched_osm, disused_osm = [], [], [], []
     source_map, osm_map, isolated_osm, effectively_matched = {}, {}, set(), set()
     for row in bundle["unmatched"]:
         if row["side"] == "source":
             node = sources[row["key"]]
+            if row.get("inactive"):
+                inactive_atlas.append(node)
+                continue
             unmatched_source.append(node)
             isolated = bool(row.get("isolated"))
             source_map[id(node)] = {
@@ -157,7 +161,8 @@ def project_bundle(bundle):
     extensions = {row["kind"]: row["value"] for row in bundle["extensions"]}
     routes = _project_routes({row["kind"]: row["value"] for row in bundle["routes"]}, ids)
     result = Record(
-        matched=matches, unmatched_atlas=unmatched_source, unmatched_osm=unmatched_osm,
+        matched=matches, unmatched_atlas=unmatched_source, inactive_atlas=inactive_atlas,
+        unmatched_osm=unmatched_osm,
         duplicate_sloid_map=duplicates, osm_stop_units=units,
         all_osm_nodes=[node for key, node in osm.items() if key not in disused_keys],
         effectively_matched_osm_ids=effectively_matched, isolated_osm_ids=isolated_osm, disused_osm=disused_osm,

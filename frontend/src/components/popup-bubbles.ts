@@ -70,6 +70,7 @@ export interface AtlasBubbleData {
   osm_uic_ref?: string | null;
   atlas_designation?: string | null;
   atlas_designation_official?: string | null;
+  atlas_inactive_reason?: string | null;
   atlas_business_org_abbr?: string | null;
   atlas_lat?: CoordValue;
   atlas_lon?: CoordValue;
@@ -291,13 +292,22 @@ export function getOsmTypeDisplay(data: OsmBubbleData, withFallback: boolean): s
   return withFallback ? 'N/A' : null;
 }
 
+const ATLAS_INACTIVE_REASON_LABELS: Readonly<Record<string, string>> = {
+  replacement_code: 'Virtual replacement quay (operational code, no GTFS)',
+  ex_stop_point: 'Retired station (EX_STOP_POINT in ATLAS)',
+  revoked: 'Revoked or withdrawn record in ATLAS',
+  out_of_order: 'Marked OUT_OF_ORDER in ATLAS (no GTFS)',
+  replacement_org: 'Replacement-service operator in ATLAS (no GTFS)',
+};
+
 export function buildBubbleHeader(
   data: AtlasBubbleData & OsmBubbleData,
   type: 'atlas' | 'osm',
   unmatched: boolean,
 ): string {
   const disused = type === 'osm' && data.stop_type === 'osm_disused';
-  let headerText = disused ? 'Disused ' : unmatched ? 'Unmatched ' : '';
+  const inactive = type === 'atlas' && data.stop_type === 'atlas_inactive';
+  let headerText = disused ? 'Disused ' : inactive ? 'Inactive ' : unmatched ? 'Unmatched ' : '';
   let linkHtml = '';
 
   if (type === 'atlas') {
@@ -435,6 +445,12 @@ export function buildAtlasRows(
     'SLOID',
     unmatched ? escapeOrFallback(data.sloid) : buildFilterText(data.sloid, 'atlas', options),
   ]);
+  if (hasValue(data.atlas_inactive_reason)) {
+    const detail =
+      ATLAS_INACTIVE_REASON_LABELS[String(data.atlas_inactive_reason)] ??
+      String(data.atlas_inactive_reason);
+    rows.push(['Status', `${escapeHtml(detail)}; never matched`]);
+  }
   if (hasValue(data.uic_ref)) {
     rows.push(['UIC Ref', buildFilterText(data.uic_ref, 'station', options)]);
   }
@@ -604,6 +620,7 @@ export function buildAtlasDataFromStop(stop: PopupStopData): AtlasBubbleData {
     osm_uic_ref: stop.osm_uic_ref,
     atlas_designation: stop.atlas_designation,
     atlas_designation_official: stop.atlas_designation_official,
+    atlas_inactive_reason: stop.atlas_inactive_reason,
     atlas_business_org_abbr: stop.atlas_business_org_abbr,
     atlas_lat: stop.atlas_lat,
     atlas_lon: stop.atlas_lon,

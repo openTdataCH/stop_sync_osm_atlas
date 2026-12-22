@@ -27,7 +27,7 @@ class StopsMatched(db.Model):
     
     id = db.Column(db.Integer, primary_key=True)
     sloid = db.Column(db.Text, index=True)
-    # Valid values: 'matched', 'effectively_matched', 'atlas_unmatched', 'osm_unmatched', 'osm_disused'
+    # Valid values: 'matched', 'effectively_matched', 'atlas_unmatched', 'atlas_inactive', 'osm_unmatched', 'osm_disused'
     stop_type = db.Column(db.String(50))
     match_type = db.Column(db.String(50))
     # Core location and linking attributes
@@ -126,6 +126,8 @@ class AtlasStop(db.Model):
     representative_sloid = db.Column(db.Text, nullable=True, index=True)
     # JSONB array of all SLOIDs in the duplicate group (e.g. ["sloid1", "sloid2"])
     duplicate_group_sloids = db.Column(JSONB(none_as_null=True))
+    # Non-null when the platform is excluded as inactive/replacement (e.g. 'replacement_code', 'out_of_order').
+    inactive_reason = db.Column(db.String(40))
 
     atlas_operator = db.relationship('AtlasOperator', back_populates='atlas_stops', lazy='select')
 

@@ -151,8 +151,9 @@ export function stopEntity(
 ): MapEntity | null {
   const row: StopLike = stop;
   const atlas = type === 'atlas';
-  // OSM elements that OSM marks as out of service (disused:highway=bus_stop).
+  // OSM elements marked out of service (disused:*) and ATLAS stops marked inactive.
   const disused = !atlas && row.stop_type === 'osm_disused';
+  const inactive = atlas && row.stop_type === 'atlas_inactive';
   const position: readonly [unknown, unknown] =
     options.position ??
     (atlas ? [row.atlas_lat ?? row.lat, row.atlas_lon ?? row.lon] : [row.osm_lat, row.osm_lon]);
@@ -162,9 +163,11 @@ export function stopEntity(
       ? firstIdentifier(row.sloid, row.representative_sloid, row.id)
       : firstIdentifier(row.osm_node_id, row.node_id, row.id));
   const label: EntityLabel = atlas
-    ? isDuplicate(row.has_atlas_duplicate)
-      ? 'D'
-      : null
+    ? inactive
+      ? 'I'
+      : isDuplicate(row.has_atlas_duplicate)
+        ? 'D'
+        : null
     : disused
       ? 'U'
       : row.osm_node_type
@@ -172,7 +175,11 @@ export function stopEntity(
         : null;
 
   return createEntity(type, identifier, position, {
-    status: disused ? 'disused' : (options.status || row.match_status || row.stop_type),
+    status: disused
+      ? 'disused'
+      : inactive
+        ? 'inactive'
+        : (options.status || row.match_status || row.stop_type),
     emphasis: options.emphasis,
     label,
     popupRef: options.popupRef ?? { id: row.id },
@@ -246,7 +253,10 @@ export function stops(
   for (const rawStop of rows ?? []) {
     const stop: StopLike = rawStop;
     const atlas =
-      stop.sloid || stop.representative_sloid || stop.stop_type === 'atlas_unmatched'
+      stop.sloid ||
+      stop.representative_sloid ||
+      stop.stop_type === 'atlas_unmatched' ||
+      stop.stop_type === 'atlas_inactive'
         ? stopEntity('atlas', stop, options)
         : null;
     if (options.showAtlas !== false) {

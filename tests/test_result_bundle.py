@@ -199,3 +199,49 @@ def test_consumer_rejects_inconsistent_disused_elements(mutation, message):
     mutation(bundle)
     with pytest.raises(InvalidBundle, match=message):
         validate_records(bundle)
+
+
+def _with_inactive_source(bundle):
+    bundle['source_stops'].append({
+        **bundle['source_stops'][0],
+        'key': 'demo:inactive',
+        'source_id': 'inactive',
+        'lat': 51.7,
+        'name': 'Virtual quay',
+        'inactive_reason': 'replacement_code',
+    })
+    bundle['unmatched'].append({
+        'side': 'source',
+        'key': 'demo:inactive',
+        'isolated': False,
+        'inactive': True,
+    })
+    return bundle
+
+
+def test_inactive_source_stops_project_and_import_apart_from_active_stops():
+    from backend.importing import importer as importer_mod
+
+    bundle = _with_inactive_source(deepcopy(read_bundle(EXAMPLE)))
+    validate_records(bundle)
+    result, problems, routes = project_bundle(bundle)
+    assert [(node.sloid, node.inactive_reason) for node in result.inactive_atlas] == [('demo:inactive', 'replacement_code')]
+    assert 'demo:inactive' not in {node.sloid for node in result.unmatched_atlas}
+
+    payload = importer_mod.build_fast_insert_payloads(result, problems, routes)
+    atlas_row = next(row for row in payload['atlas_stops'] if row['sloid'] == 'demo:inactive')
+    assert atlas_row['inactive_reason'] == 'replacement_code'
+    stop_row = next(row for row in payload['stops_matched'] if row['sloid'] == 'demo:inactive')
+    assert stop_row['stop_type'] == 'atlas_inactive'
+    assert not any(idx == stop_row['_idx'] for idx, _, _ in payload['problem_rows'])
+
+
+@pytest.mark.parametrize('mutation, message', [
+    (lambda b: b['source_stops'][-1].update(inactive_reason=None), 'Inactive status disagrees'),
+    (lambda b: b['unmatched'][-1].update(inactive='yes'), 'boolean inactive status'),
+])
+def test_consumer_rejects_inconsistent_inactive_source_stops(mutation, message):
+    bundle = _with_inactive_source(deepcopy(read_bundle(EXAMPLE)))
+    mutation(bundle)
+    with pytest.raises(InvalidBundle, match=message):
+        validate_records(bundle)

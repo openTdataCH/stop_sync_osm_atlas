@@ -135,6 +135,7 @@ def _remember_atlas_stop(atlas_stops_by_sloid: dict, operator_rows_by_abbr: dict
         'atlas_business_org_abbr': _normalize_text(atlas_node.business_org_abbr),
         'representative_sloid': dup_group[0] if dup_group and str(sloid) != dup_group[0] else None,
         'duplicate_group_sloids': dup_group,
+        'inactive_reason': _normalize_text(getattr(atlas_node, 'inactive_reason', None)),
     }
 
 
@@ -379,6 +380,26 @@ def build_fast_insert_payloads(
 
         _remember_atlas_stop(atlas_stops_by_sloid, atlas_operator_rows_by_abbr, atlas_node, duplicate_sloid_map)
 
+        stop_idx += 1
+
+    # ---- 2b. Inactive ATLAS ----
+    for atlas_node in getattr(base_data, 'inactive_atlas', ()):
+        atlas_lat, atlas_lon = atlas_node.lat, atlas_node.lon
+        sloid = atlas_node.sloid
+        stops_matched_dicts.append({
+            '_idx': stop_idx,
+            'sloid': sloid,
+            'stop_type': 'atlas_inactive',
+            'match_type': None,
+            'atlas_lat': atlas_lat,
+            'atlas_lon': atlas_lon,
+            'osm_node_id': None,
+            'osm_lat': None,
+            'osm_lon': None,
+            'distance_m': None,
+            'geom': _make_point_wkt(atlas_lat, atlas_lon),
+        })
+        _remember_atlas_stop(atlas_stops_by_sloid, atlas_operator_rows_by_abbr, atlas_node, duplicate_sloid_map)
         stop_idx += 1
 
     # ---- 3. Unmatched and disused OSM ----

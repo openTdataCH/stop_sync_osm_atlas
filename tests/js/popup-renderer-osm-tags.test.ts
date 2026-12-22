@@ -40,6 +40,27 @@ describe('OSM popups: disused status, coordinates, escaping, and delegated inter
     expect(html).not.toContain('onclick=');
   });
 
+  test('an inactive ATLAS stop says so and explains why without match metadata', () => {
+    const html = generatePopupHtml(
+      {
+        id: 8,
+        stop_type: 'atlas_inactive',
+        sloid: 'ch:1:sloid:90200::80',
+        uic_ref: '8590200',
+        atlas_lat: 47.39,
+        atlas_lon: 8.39,
+        atlas_designation_official: 'Bergdietikon, Baltenschwil',
+        atlas_business_org_abbr: 'VBZ',
+        atlas_inactive_reason: 'replacement_code',
+      },
+      'atlas',
+    );
+
+    expect(html).toContain('Inactive ATLAS Stop');
+    expect(html).toContain('Virtual replacement quay (operational code, no GTFS); never matched');
+    expect(html).not.toContain('Match Type');
+  });
+
   test('unmatched OSM bubbles include coordinates and escape untrusted fields', () => {
     const html = generateSingleOsmBubbleHtml(
       {

@@ -130,7 +130,7 @@ function renderStopPopup(
     throw new Error('The popup endpoint returned no stop data.');
   }
 
-  if (enriched.stop_type === 'atlas_unmatched') {
+  if (enriched.stop_type === 'atlas_unmatched' || enriched.stop_type === 'atlas_inactive') {
     return viewType === 'atlas'
       ? generateSingleAtlasBubbleHtml(enriched as PopupStopData, true, PROBLEMS_POPUP_OPTIONS)
       : generateSingleOsmBubbleHtml(enriched as PopupStopData, true, PROBLEMS_POPUP_OPTIONS);

@@ -77,6 +77,7 @@ export function legendContentHtml(): string {
     row(markerSwatch('atlas-matched'), 'Matched ATLAS stop') +
     row(markerSwatch('osm-matched'), 'Matched OSM stop') +
     row(markerSwatch('atlas-unmatched'), 'ATLAS stop without OSM match') +
+    row(markerSwatch('atlas-inactive', 'I'), 'ATLAS stop marked inactive') +
     row(markerSwatch('osm-unmatched'), 'OSM stop without ATLAS match') +
     row(markerSwatch('disused', 'U'), 'OSM stop marked disused') +
     '</ul><ul class="map-legend__list">' +
@@ -84,7 +85,7 @@ export function legendContentHtml(): string {
     row(lineSwatch('group'), 'Parts of one OSM stop', `zoom ${groupZoom}+`) +
     '</ul>' +
     `<p class="map-legend__letters">From zoom ${labelZoom} letters mark: <b>D</b> ATLAS duplicate, ` +
-    '<b>P</b> OSM platform, <b>S</b> OSM station, <b>U</b> disused.</p>'
+    '<b>I</b> ATLAS inactive, <b>P</b> OSM platform, <b>S</b> OSM station, <b>U</b> disused.</p>'
   );
 }
 

@@ -345,11 +345,21 @@ main {
   stroke: var(--color-map-osm-unmatched);
 }
 
+.map-legend__marker--atlas-inactive circle {
+  fill: var(--color-map-disused-fill);
+  fill-opacity: 0.9;
+  stroke: var(--color-map-atlas-unmatched);
+}
+
 .map-legend__marker text {
   fill: var(--color-map-osm-unmatched);
   font-size: 8px;
   font-weight: var(--font-bold);
   text-anchor: middle;
+}
+
+.map-legend__marker--atlas-inactive text {
+  fill: var(--color-map-atlas-unmatched);
 }
 
 .map-legend__line line {

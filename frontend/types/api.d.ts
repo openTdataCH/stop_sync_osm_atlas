@@ -721,6 +721,7 @@ export interface AtlasMatchRow {
   uic_ref?: string | null;
   atlas_designation?: string | null;
   atlas_designation_official?: string | null;
+  atlas_inactive_reason?: string | null;
   atlas_business_org_abbr?: string | null;
   atlas_lat?: number | null;
   atlas_lon?: number | null;
@@ -752,6 +753,7 @@ export interface StopData {
   distance_m?: number | null;
   atlas_designation?: string | null;
   atlas_designation_official?: string | null;
+  atlas_inactive_reason?: string | null;
   uic_ref?: string | null;
   osm_node_id?: string | null;
   osm_local_ref?: string | null;
@@ -802,6 +804,7 @@ export interface OsmStopPopupData {
   distance_m?: number | null;
   atlas_designation?: string | null;
   atlas_designation_official?: string | null;
+  atlas_inactive_reason?: string | null;
   uic_ref?: string | null;
   osm_node_id?: string | null;
   osm_local_ref?: string | null;
@@ -851,6 +854,7 @@ export interface AtlasStopPopupData {
   distance_m?: number | null;
   atlas_designation?: string | null;
   atlas_designation_official?: string | null;
+  atlas_inactive_reason?: string | null;
   uic_ref?: string | null;
   osm_node_id?: string | null;
   osm_local_ref?: string | null;

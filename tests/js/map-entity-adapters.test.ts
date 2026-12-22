@@ -118,6 +118,22 @@ describe('Canonical map entities and page adapters', () => {
     expect(MapShared.createEntity('atlas', '1', [0, 0], { label: 'U' })?.label).toBeNull();
   });
 
+  test('inactive ATLAS stops get the I label and a hollow red ring', () => {
+    const inactive: StopLike = {
+      id: 4,
+      sloid: 'ch:1:sloid:90200::80',
+      stop_type: 'atlas_inactive',
+      atlas_lat: 47,
+      atlas_lon: 8,
+    };
+    const entity = MapEntityAdapters.stopEntity('atlas', inactive);
+    expect(entity).toEqual(expect.objectContaining({ status: 'inactive', label: 'I' }));
+    const style = MapRenderer.getEntityStyle(entity!);
+    expect(style.fillColor).toBe('#FFFFFF');
+    expect(style.textColor).toBe(style.color);
+    expect(MapShared.createEntity('osm', '1', [0, 0], { label: 'I' })?.label).toBeNull();
+  });
+
   test('label validation keeps GTFS circular and restricts labels to their entity type', () => {
     expect(
       MapEntityAdapters.stopEntity('osm', { ...stop, osm_node_type: 'railway_station' })?.label,

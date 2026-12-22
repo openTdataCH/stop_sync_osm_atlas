@@ -138,9 +138,15 @@ def compute_atlas_stop_stats(session) -> Dict[str, Any]:
         .distinct()
     }
     platforms = 0
+    inactive = Counter()
     groups = set()
     duplicate_sloids = set()
-    for sloid, group in session.query(AtlasStop.sloid, AtlasStop.duplicate_group_sloids):
+    for sloid, group, inactive_reason in session.query(
+        AtlasStop.sloid, AtlasStop.duplicate_group_sloids, AtlasStop.inactive_reason
+    ):
+        if inactive_reason:
+            inactive[inactive_reason] += 1
+            continue
         platforms += 1
         if isinstance(group, list) and len(group) > 1:
             groups.add(tuple(sorted(str(member) for member in group)))
@@ -149,6 +155,7 @@ def compute_atlas_stop_stats(session) -> Dict[str, Any]:
     return {
         'platforms': platforms,
         'matched': len(matched),
+        'inactive': {'total': sum(inactive.values()), 'by_reason': dict(inactive.most_common())},
         'duplicates': {
             'groups': len(groups),
             'sloids': len(duplicate_sloids),
@@ -444,7 +451,12 @@ def compute_gtfs_stats(session) -> Dict[str, Any]:
             methods[method] += 1
     level_rows = [levels[level] for level in ('platform', 'child_stop', 'stop', 'station') if level in levels]
 
-    atlas_platforms = session.query(func.count(AtlasStop.sloid)).scalar() or 0
+    atlas_platforms = (
+        session.query(func.count(AtlasStop.sloid))
+        .filter(AtlasStop.inactive_reason.is_(None))
+        .scalar()
+        or 0
+    )
 
     line_rows = session.query(LineFamily.id, LineFamily.route_type).filter(LineFamily.source == 'gtfs').all()
     lines_by_mode = Counter(gtfs_route_mode(route_type) for _, route_type in line_rows)

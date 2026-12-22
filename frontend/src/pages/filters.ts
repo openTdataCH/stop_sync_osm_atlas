@@ -484,6 +484,7 @@ export function getActiveFilterCount(state: FiltersState): number {
     }
   }
 
+  if (state.stopType.includes('atlas_inactive')) count += 1;
   if (state.stopType.includes('osm_unmatched')) count += 1;
   if (state.stopType.includes('osm_disused')) count += 1;
 
@@ -1085,6 +1086,14 @@ export function createFiltersController(
       }
     }
 
+    const inactiveAtlasString = state.stopType.includes('atlas_inactive')
+      ? buildRemovableChip({
+          label: 'Inactive ATLAS',
+          badgeClass: 'filter-chip-unmatched',
+          data: { type: 'masterInactiveAtlas', target: '#masterInactiveAtlasCheckbox' },
+        })
+      : '';
+
     const unmatchedOsmString = state.stopType.includes('osm_unmatched')
       ? buildRemovableChip({
           label: 'Unmatched OSM',
@@ -1104,6 +1113,7 @@ export function createFiltersController(
     const visibilityChips = [
       matchedDisplayString,
       unmatchedAtlasString,
+      inactiveAtlasString,
       unmatchedOsmString,
       disusedOsmString,
     ].filter(Boolean);
@@ -1246,6 +1256,7 @@ export function createFiltersController(
     state.stopType = [];
     if (isChecked('#masterMatchedCheckbox')) state.stopType.push('matched');
     if (isChecked('#masterUnmatchedAtlasCheckbox')) state.stopType.push('atlas_unmatched');
+    if (isChecked('#masterInactiveAtlasCheckbox')) state.stopType.push('atlas_inactive');
     if (isChecked('#masterUnmatchedOsmCheckbox')) state.stopType.push('osm_unmatched');
     if (isChecked('#masterDisusedOsmCheckbox')) state.stopType.push('osm_disused');
 
@@ -1313,7 +1324,7 @@ export function createFiltersController(
 
   function clearAllFilters(): void {
     setChecked(
-      '#masterMatchedCheckbox, #masterUnmatchedAtlasCheckbox, #masterUnmatchedOsmCheckbox, #masterDisusedOsmCheckbox',
+      '#masterMatchedCheckbox, #masterUnmatchedAtlasCheckbox, #masterInactiveAtlasCheckbox, #masterUnmatchedOsmCheckbox, #masterDisusedOsmCheckbox',
       false,
     );
     setChecked(
@@ -1724,6 +1735,7 @@ export function createFiltersController(
       const scopeControls: ReadonlyArray<readonly [string, string]> = [
         ['matched', '#masterMatchedCheckbox'],
         ['atlas_unmatched', '#masterUnmatchedAtlasCheckbox'],
+        ['atlas_inactive', '#masterInactiveAtlasCheckbox'],
         ['osm_unmatched', '#masterUnmatchedOsmCheckbox'],
         ['osm_disused', '#masterDisusedOsmCheckbox'],
       ];
@@ -1928,7 +1940,7 @@ export function createFiltersController(
 
     // Attach change handlers to filter checkboxes and input elements.
     onEach(
-      '.master-filter-checkbox, .filter-match-method, .filter-distance-method, .filter-route-method, .filter-unmatched-method, .filter-duplicates-only, .filter-transport-type, .filter-osm-entity-type, .filter-osm-group, .filter-osm-pair-master, .filter-osm-group-type, #masterUnmatchedAtlasCheckbox, #masterUnmatchedOsmCheckbox, #masterDisusedOsmCheckbox, #masterProblemsCheckbox, .filter-problem-type, .filter-problem-priority',
+      '.master-filter-checkbox, .filter-match-method, .filter-distance-method, .filter-route-method, .filter-unmatched-method, .filter-duplicates-only, .filter-transport-type, .filter-osm-entity-type, .filter-osm-group, .filter-osm-pair-master, .filter-osm-group-type, #masterUnmatchedAtlasCheckbox, #masterInactiveAtlasCheckbox, #masterUnmatchedOsmCheckbox, #masterDisusedOsmCheckbox, #masterProblemsCheckbox, .filter-problem-type, .filter-problem-priority',
       'change',
       () => {
         if (isBulkCheckboxSyncDepth > 0) return;

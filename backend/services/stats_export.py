@@ -341,7 +341,10 @@ def compute_summary_from_db(db_session) -> Dict[str, Any]:
 
     atlas_platforms = db_session.query(
         func.count(func.distinct(StopsMatched.sloid))
-    ).filter(StopsMatched.sloid.isnot(None)).scalar() or 0
+    ).filter(
+        StopsMatched.sloid.isnot(None),
+        StopsMatched.stop_type != 'atlas_inactive',
+    ).scalar() or 0
 
     total_osm_stops = db_session.query(func.count(OsmStop.id)).scalar() or 0
     # Disused OSM elements are not stops; they have no stop unit either.

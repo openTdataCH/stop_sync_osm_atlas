@@ -16,6 +16,7 @@ const CONTROLS = `
   <input type="checkbox" id="masterUnmatchedAtlasCheckbox">
   <input type="checkbox" class="filter-unmatched-method" id="filterNoNearbyOSM" value="no_nearby_counterpart">
   <input type="checkbox" class="filter-unmatched-method" id="filterOSMNearby" value="osm_within_50m">
+  <input type="checkbox" id="masterInactiveAtlasCheckbox">
   <input type="checkbox" id="masterUnmatchedOsmCheckbox">
   <input type="checkbox" id="masterDisusedOsmCheckbox">
   <input type="checkbox" class="filter-transport-type" id="filterPlatform" value="platform">
@@ -99,7 +100,7 @@ describe('map filter links', () => {
 
   test('a link restores the controls and search filters it names, and writes back the same link', () => {
     const query =
-      'stop_filter=osm_unmatched,osm_disused&match_method=reference,no_nearby_counterpart' +
+      'stop_filter=atlas_inactive,osm_unmatched,osm_disused&match_method=reference,no_nearby_counterpart' +
       '&transport_types=platform&osm_entity_types=way&osm_group_types=all&show_duplicates_only=true' +
       '&top_n=15&search=uic:8503000&search=way/45&search=route:91-10-A-j26-1+dir:0';
     controller.restoreFiltersFromUrl(`?${query}`);
@@ -109,6 +110,7 @@ describe('map filter links', () => {
       [
         'filterReference',
         'filterNoNearbyOSM',
+        'masterInactiveAtlasCheckbox',
         'masterUnmatchedOsmCheckbox',
         'masterDisusedOsmCheckbox',
         'filterPlatform',

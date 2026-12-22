@@ -16,9 +16,12 @@ from backend.queries.helpers import (
 
 def _build_scoped_global_stats_query(args):
     query = filtered_stops_query(args)
-    # Disused OSM elements are not stops: count them only when asked for.
-    if not resolve_stop_type_match_filters(args.get('stop_filter'), args.get('match_method'))['include_osm_disused']:
+    resolved = resolve_stop_type_match_filters(args.get('stop_filter'), args.get('match_method'))
+    # Disused OSM elements and inactive ATLAS stops are excluded unless asked for.
+    if not resolved['include_osm_disused']:
         query = query.filter(StopsMatched.stop_type != 'osm_disused')
+    if not resolved['include_atlas_inactive']:
+        query = query.filter(StopsMatched.stop_type != 'atlas_inactive')
     top_n = parse_top_n(args)
     return top_distance_matches(query, top_n) if top_n else query
 

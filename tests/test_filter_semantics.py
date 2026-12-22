@@ -180,6 +180,21 @@ def test_global_stats_leave_disused_osm_out_unless_selected(stops):
     assert _names(_build_scoped_global_stats_query({'stop_filter': 'osm_disused'})) == ['disused']
 
 
+def test_atlas_inactive_is_its_own_stop_type_and_excluded_from_default_stats(stops):
+    from backend.services.global_stats import _build_scoped_global_stats_query
+
+    stops.add(AtlasStop(sloid='ch:1:sloid:inactive', inactive_reason='replacement_code'))
+    stops.add(StopsMatched(sloid='ch:1:sloid:inactive', osm_node_id='atlas_inactive_row', stop_type='atlas_inactive'))
+    stops.commit()
+
+    resolved = resolve_stop_type_match_filters('atlas_inactive', None)
+    assert resolved['include_atlas_inactive'] is True
+    assert resolved['include_atlas_unmatched'] is False
+    assert _in_scope('atlas_inactive', None) == ['atlas_inactive_row']
+    assert 'atlas_inactive_row' not in _names(_build_scoped_global_stats_query({}))
+    assert _names(_build_scoped_global_stats_query({'stop_filter': 'atlas_inactive'})) == ['atlas_inactive_row']
+
+
 def test_identifier_filters_keep_whole_identifiers_only(problems_db):
     session = problems_db
     rows = [

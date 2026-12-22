@@ -165,6 +165,7 @@ def get_data():
                 (StopsMatched.stop_type == 'effectively_matched', 2),
                 (StopsMatched.stop_type == 'matched', 3),
                 (StopsMatched.stop_type == 'osm_disused', 4),
+                (StopsMatched.stop_type == 'atlas_inactive', 5),
                 else_=9,
             )
             query = query.order_by(stop_type_rank.asc(), StopsMatched.id.asc())

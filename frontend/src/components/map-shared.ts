@@ -20,9 +20,9 @@ export function getLeaflet(): LeafletNamespace {
 }
 
 export type EntityType = 'atlas' | 'osm' | 'gtfs';
-export type EntityStatus = 'matched' | 'effectively_matched' | 'disused' | 'unmatched';
+export type EntityStatus = 'matched' | 'effectively_matched' | 'disused' | 'inactive' | 'unmatched';
 export type EntityEmphasis = 'normal' | 'context' | 'focused' | 'subdued';
-export type EntityLabel = 'D' | 'P' | 'S' | 'U' | null;
+export type EntityLabel = 'D' | 'I' | 'P' | 'S' | 'U' | null;
 export type LatLngTuple = readonly [number, number];
 export type RelationshipType = 'stop_match' | 'group_link' | 'gtfs_identity';
 export type ViewportZoomMode = 'overview' | 'limited' | 'full';
@@ -81,6 +81,7 @@ const VALID_NON_DEFAULT_STATUSES: ReadonlySet<string> = new Set<EntityStatus>([
   'matched',
   'effectively_matched',
   'disused',
+  'inactive',
 ]);
 const VALID_NON_DEFAULT_EMPHASES: ReadonlySet<string> = new Set<EntityEmphasis>([
   'context',
@@ -88,7 +89,7 @@ const VALID_NON_DEFAULT_EMPHASES: ReadonlySet<string> = new Set<EntityEmphasis>(
   'subdued',
 ]);
 const ALLOWED_LABELS_BY_TYPE: Readonly<Record<EntityType, ReadonlySet<string>>> = {
-  atlas: new Set(['D']),
+  atlas: new Set(['D', 'I']),
   osm: new Set(['P', 'S', 'U']),
   gtfs: new Set(),
 };

@@ -75,6 +75,7 @@ export function generateInitialBubbleHtml(
 ): string {
   const isUnmatched =
     stop.stop_type === 'atlas_unmatched' ||
+    stop.stop_type === 'atlas_inactive' ||
     stop.stop_type === 'osm_unmatched' ||
     stop.stop_type === 'osm_disused';
   const actionButtonHtml = stopHasMatches(stop, initialViewType)

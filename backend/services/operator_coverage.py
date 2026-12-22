@@ -59,6 +59,7 @@ def _load_atlas_stop_counts(operator_abbrs: list[str]) -> dict[str, int]:
             func.count(AtlasStop.sloid),
         )
         .filter(AtlasStop.atlas_business_org_abbr.in_(operator_abbrs))
+        .filter(AtlasStop.inactive_reason.is_(None))
         .group_by(AtlasStop.atlas_business_org_abbr)
         .all()
     )
@@ -92,6 +93,7 @@ def _load_match_counts(operator_abbrs: list[str]) -> dict[str, dict[str, int]]:
         .outerjoin(OsmNode, StopsMatched.osm_node_id == OsmNode.osm_node_id)
         .filter(StopsMatched.stop_type == 'matched')
         .filter(AtlasStop.atlas_business_org_abbr.in_(operator_abbrs))
+        .filter(AtlasStop.inactive_reason.is_(None))
         .group_by(AtlasStop.atlas_business_org_abbr)
         .all()
     )

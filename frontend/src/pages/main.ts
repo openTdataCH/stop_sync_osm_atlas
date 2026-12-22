@@ -752,7 +752,7 @@ function popupContentForMarker(
   const enriched: StopData =
     'stop' in payload && payload.stop ? payload.stop : (payload as StopData);
   const viewType: 'atlas' | 'osm' = markerData.entityType === 'osm' ? 'osm' : 'atlas';
-  if (enriched.stop_type === 'atlas_unmatched') {
+  if (enriched.stop_type === 'atlas_unmatched' || enriched.stop_type === 'atlas_inactive') {
     return viewType === 'atlas'
       ? generateSingleAtlasBubbleHtml(enriched, true, INDEX_POPUP_OPTIONS)
       : generateSingleOsmBubbleHtml(enriched, true, INDEX_POPUP_OPTIONS);
