@@ -12,6 +12,8 @@ import json
 import math
 from pathlib import Path
 
+from backend.services.e2e_trace import record_file_io
+
 SUPPORTED_SCHEMA_VERSION = 1
 SECTIONS = (
     "source_stops", "osm_nodes", "matches", "unmatched", "groups",
@@ -245,6 +247,7 @@ def validate_records(bundle):
 
 def read_bundle(directory):
     directory = Path(directory).resolve()
+    record_file_io("read", directory, artifact="contract:result-bundle-v1")
     try:
         with (directory / "manifest.json").open(encoding="utf-8") as handle:
             manifest = _json(handle)

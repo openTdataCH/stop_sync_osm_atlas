@@ -1,0 +1,5 @@
+route_id,agency_id,route_short_name,route_long_name,route_desc,route_type
+91-1-j25,VBZ,1,Zürich Nord - Zürich Süd,City Bus 1,3
+91-2-j25,SBB,S2,Zürich Nord - Hardbrücke - Bellevue,S-Bahn S2,2
+91-3-j25,POST,3,Seefeld - Kloten Dorf - Waldegg,Regional Bus 3,3
+91-4-j25,VBZ,4,Enge - Paradeplatz - Limmatplatz,Tram 4,0

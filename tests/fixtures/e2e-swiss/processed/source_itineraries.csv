@@ -1,0 +1,6 @@
+itinerary_id,route_id,direction_id,direction_label,representative_headsign,trip_count
+91-1-j25:0:out,91-1-j25,0,Zürich Nord -> Zürich Süd,Zürich Süd,2
+91-1-j25:1:in,91-1-j25,1,Bellevue -> Zürich Nord,Zürich Nord,1
+91-2-j25:0:out,91-2-j25,0,Zürich Nord -> Bellevue,Bellevue,1
+91-3-j25:0:out,91-3-j25,0,Seefeld -> Unresolved Ost,Waldegg Einsam,1
+91-4-j25:0:out,91-4-j25,0,Enge Bahnhof -> Limmatplatz,Limmatplatz,1

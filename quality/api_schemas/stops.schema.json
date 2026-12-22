@@ -200,54 +200,160 @@
         "lon": { "type": ["number", "null"] }
       }
     },
+    "OsmStopPopupData": {
+      "type": "object",
+      "required": ["id", "stop_type", "is_osm_node"],
+      "not": { "required": ["osm_matches"] },
+      "if": {
+        "properties": { "stop_type": { "const": "matched" } },
+        "required": ["stop_type"]
+      },
+      "then": {
+        "required": ["atlas_matches"],
+        "properties": {
+          "atlas_matches": { "minItems": 1 }
+        }
+      },
+      "else": {
+        "not": { "required": ["atlas_matches"] }
+      },
+      "properties": {
+        "id": { "type": ["integer", "string"] },
+        "sloid": { "type": ["string", "null"] },
+        "stop_type": { "type": "string" },
+        "match_type": { "type": ["string", "null"] },
+        "is_osm_node": { "const": true },
+        "atlas_lat": { "type": ["number", "null"] },
+        "atlas_lon": { "type": ["number", "null"] },
+        "atlas_business_org_abbr": { "type": ["string", "null"] },
+        "atlas_operator": { "type": ["string", "null"] },
+        "osm_lat": { "type": ["number", "null"] },
+        "osm_lon": { "type": ["number", "null"] },
+        "osm_network": { "type": ["string", "null"] },
+        "osm_operator": { "type": ["string", "null"] },
+        "osm_operator_wikidata": { "type": ["string", "null"] },
+        "osm_network_wikidata": { "type": ["string", "null"] },
+        "osm_public_transport": { "type": ["string", "null"] },
+        "osm_railway": { "type": ["string", "null"] },
+        "osm_amenity": { "type": ["string", "null"] },
+        "osm_aerialway": { "type": ["string", "null"] },
+        "distance_m": { "type": ["number", "null"] },
+        "atlas_designation": { "type": ["string", "null"] },
+        "atlas_designation_official": { "type": ["string", "null"] },
+        "uic_ref": { "type": ["string", "null"] },
+        "osm_node_id": { "type": ["string", "null"] },
+        "osm_local_ref": { "type": ["string", "null"] },
+        "osm_name": { "type": ["string", "null"] },
+        "osm_uic_name": { "type": ["string", "null"] },
+        "osm_uic_ref": { "type": ["string", "null"] },
+        "has_atlas_duplicate": { "type": "boolean" },
+        "has_osm_duplicate": { "type": "boolean" },
+        "representative_sloid": { "type": ["string", "null"] },
+        "duplicate_group_sloids": { "type": ["array", "null"], "items": { "type": "string" } },
+        "duplicate_group_node_ids": { "type": ["array", "null"], "items": { "type": "string" } },
+        "osm_node_type": { "type": ["string", "null"] },
+        "osm_lifecycle": { "type": ["string", "null"] },
+        "osm_tags": {
+          "oneOf": [
+            { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean", "null"] } },
+            { "type": "null" }
+          ]
+        },
+        "routes_gtfs": { "type": "array", "items": { "$ref": "#/$defs/RouteSummary" } },
+        "routes_osm": { "type": "array", "items": { "$ref": "#/$defs/RouteSummary" } },
+        "atlas_matches": { "type": "array", "items": { "$ref": "#/$defs/AtlasMatchRow" } },
+        "osm_group_partner": { "$ref": "#/$defs/OsmGroupPartner" },
+        "osm_two_sided_links": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/OsmTwoSidedLink" }
+        },
+        "problem": { "type": ["string", "null"] },
+        "priority": { "type": ["integer", "null"] },
+        "stop_id": { "type": ["integer", "null"] },
+        "lat": { "type": ["number", "null"] },
+        "lon": { "type": ["number", "null"] }
+      }
+    },
+    "AtlasStopPopupData": {
+      "type": "object",
+      "required": ["id", "stop_type"],
+      "not": {
+        "anyOf": [
+          {
+            "required": ["is_osm_node"],
+            "properties": { "is_osm_node": { "const": true } }
+          },
+          { "required": ["atlas_matches"] }
+        ]
+      },
+      "properties": {
+        "id": { "type": ["integer", "string"] },
+        "sloid": { "type": ["string", "null"] },
+        "stop_type": { "type": "string" },
+        "match_type": { "type": ["string", "null"] },
+        "is_osm_node": { "const": false },
+        "atlas_lat": { "type": ["number", "null"] },
+        "atlas_lon": { "type": ["number", "null"] },
+        "atlas_business_org_abbr": { "type": ["string", "null"] },
+        "atlas_operator": { "type": ["string", "null"] },
+        "osm_lat": { "type": ["number", "null"] },
+        "osm_lon": { "type": ["number", "null"] },
+        "osm_network": { "type": ["string", "null"] },
+        "osm_operator": { "type": ["string", "null"] },
+        "osm_operator_wikidata": { "type": ["string", "null"] },
+        "osm_network_wikidata": { "type": ["string", "null"] },
+        "osm_public_transport": { "type": ["string", "null"] },
+        "osm_railway": { "type": ["string", "null"] },
+        "osm_amenity": { "type": ["string", "null"] },
+        "osm_aerialway": { "type": ["string", "null"] },
+        "distance_m": { "type": ["number", "null"] },
+        "atlas_designation": { "type": ["string", "null"] },
+        "atlas_designation_official": { "type": ["string", "null"] },
+        "uic_ref": { "type": ["string", "null"] },
+        "osm_node_id": { "type": ["string", "null"] },
+        "osm_local_ref": { "type": ["string", "null"] },
+        "osm_name": { "type": ["string", "null"] },
+        "osm_uic_name": { "type": ["string", "null"] },
+        "osm_uic_ref": { "type": ["string", "null"] },
+        "has_atlas_duplicate": { "type": "boolean" },
+        "has_osm_duplicate": { "type": "boolean" },
+        "representative_sloid": { "type": ["string", "null"] },
+        "duplicate_group_sloids": { "type": ["array", "null"], "items": { "type": "string" } },
+        "duplicate_group_node_ids": { "type": ["array", "null"], "items": { "type": "string" } },
+        "osm_node_type": { "type": ["string", "null"] },
+        "osm_lifecycle": { "type": ["string", "null"] },
+        "osm_tags": {
+          "oneOf": [
+            { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean", "null"] } },
+            { "type": "null" }
+          ]
+        },
+        "routes_gtfs": { "type": "array", "items": { "$ref": "#/$defs/RouteSummary" } },
+        "routes_osm": { "type": "array", "items": { "$ref": "#/$defs/RouteSummary" } },
+        "osm_matches": { "type": "array", "items": { "$ref": "#/$defs/OsmMatchRow" } },
+        "osm_group_partner": { "$ref": "#/$defs/OsmGroupPartner" },
+        "osm_two_sided_links": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/OsmTwoSidedLink" }
+        },
+        "problem": { "type": ["string", "null"] },
+        "priority": { "type": ["integer", "null"] },
+        "stop_id": { "type": ["integer", "null"] },
+        "lat": { "type": ["number", "null"] },
+        "lon": { "type": ["number", "null"] }
+      }
+    },
     "StopPopupResponse": {
       "type": "object",
       "required": ["stop"],
       "properties": {
-        "stop": { "$ref": "#/$defs/StopData" }
-      },
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "stop": {
-                "properties": { "is_osm_node": { "const": true } },
-                "required": ["is_osm_node"]
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "stop": {
-                "not": { "required": ["osm_matches"] }
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "stop": {
-                "properties": {
-                  "is_osm_node": { "const": true },
-                  "stop_type": { "const": "matched" }
-                },
-                "required": ["is_osm_node", "stop_type"]
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "stop": {
-                "required": ["atlas_matches"],
-                "properties": {
-                  "atlas_matches": { "minItems": 1 }
-                }
-              }
-            }
-          }
+        "stop": {
+          "oneOf": [
+            { "$ref": "#/$defs/OsmStopPopupData" },
+            { "$ref": "#/$defs/AtlasStopPopupData" }
+          ]
         }
-      ]
+      }
     },
     "FocusedStopResponse": {
       "type": "object",

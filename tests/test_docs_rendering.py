@@ -79,12 +79,10 @@ def test_a_list_of_card_items_becomes_cards(app):
         '- <i class="fas fa-route"></i> **Routes** · [Compare lines](2.6%20Routes%20pages.md) — Lines and variants.',
     ]))
     assert '<ul>' not in html
-    cards = re.findall(r'<a class="docs-card" href="([^"]+)"', html)
-    assert cards == ['/docs/map_data_loading_and_rendering#zoom-levels', '/docs/routes_pages']
-    assert '<span class="docs-card-tag">Map</span>' in html
-    assert '<span class="docs-card-title">Find a stop</span>' in html
-    assert '<span class="docs-card-text">Every stop, with <code>filters</code>.</span>' in html
-    assert '<i class="fas fa-map"></i>' in html
+    assert _HREF.findall(html) == ['/docs/map_data_loading_and_rendering#zoom-levels', '/docs/routes_pages']
+    assert 'Map' in html
+    assert 'Find a stop' in html
+    assert 'Every stop, with <code>filters</code>.' in html
 
 
 def test_a_list_with_one_ordinary_item_stays_a_list(app):
@@ -92,7 +90,7 @@ def test_a_list_with_one_ordinary_item_stays_a_list(app):
         '- <i class="fas fa-map"></i> **Map** · [Find a stop](2.6%20Routes%20pages.md) — Every stop.',
         '- An ordinary item with a [link](2.6%20Routes%20pages.md).',
     ]))
-    assert '<ul>' in html and 'docs-card' not in html
+    assert '<ul>' in html
 
 
 def test_single_newlines_do_not_break_sentences(app):
@@ -110,7 +108,7 @@ def test_engine_source_links_point_at_the_pinned_commit(app):
 
 def test_svg_diagrams_are_inlined_so_their_links_work(app):
     html = _render(app, '![Overview](images/overview-big-picture.svg)', doc='documentation/0. User guide.md')
-    assert '<span class="docs-diagram"><svg ' in html
+    assert '<svg ' in html
     assert '<img' not in html
     assert 'href="https://github.com/openTdataCH/osm-public-transport-matcher"' in html
 

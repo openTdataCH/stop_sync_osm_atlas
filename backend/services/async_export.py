@@ -4,6 +4,7 @@
 ``/api/exports/<task_id>/progress``, then fetches ``…/download`` or calls
 ``…/cancel`` (``backend/blueprints/reports.py``).
 """
+import contextvars
 import os
 import threading
 import time
@@ -16,6 +17,7 @@ from backend.services.async_export_state_store import (
     get_async_export_state_store,
     now_iso,
 )
+from backend.services.e2e_trace import record_async_task, record_file_io, trace_context
 from backend.services.time_utils import parse_utc_timestamp
 
 # Cleanup configuration
@@ -45,6 +47,7 @@ def _remove_task_file(task_info: dict | None) -> None:
     try:
         if os.path.exists(filepath):
             os.remove(filepath)
+            record_file_io('delete', filepath)
     except OSError:
         return
 
@@ -54,7 +57,8 @@ def start_cleanup_thread():
     global _cleanup_thread
     if _cleanup_thread and _cleanup_thread.is_alive():
         return
-    _cleanup_thread = threading.Thread(target=_periodic_cleanup, daemon=True)
+    empty_ctx = contextvars.Context()
+    _cleanup_thread = threading.Thread(target=empty_ctx.run, args=(_periodic_cleanup,), daemon=True)
     _cleanup_thread.start()
 
 
@@ -112,23 +116,33 @@ def start_task(work, *args) -> str:
     task_id = str(uuid.uuid4())
     init_task(task_id)
     flask_app = current_app._get_current_object()
-    threading.Thread(target=_run_task, args=(flask_app, task_id, work, args), daemon=True).start()
+    ctx = contextvars.copy_context()
+    threading.Thread(target=ctx.run, args=(_run_task, flask_app, task_id, work, args), daemon=True).start()
     return task_id
 
 
 def _run_task(flask_app, task_id: str, work, args) -> None:
-    with flask_app.app_context():
-        if get_progress(task_id) is None:
-            return  # cancelled before it started
-        set_task_status(task_id, 'processing')
-        try:
-            result = work(task_id, *args)
-        except Exception as exc:
-            set_task_status(task_id, 'error', str(exc))
-            flask_app.logger.error('Export %s failed: %s', task_id, exc)
-            return
-        if result is not None:
-            complete_task(task_id, *result)
+    work_name = getattr(work, '__name__', str(work))
+    with trace_context(task_id=task_id):
+        with flask_app.app_context():
+            if get_progress(task_id) is None:
+                return  # cancelled before it started
+            record_async_task(task_id, work_name, 'started')
+            set_task_status(task_id, 'processing')
+            try:
+                result = work(task_id, *args)
+            except Exception as exc:
+                set_task_status(task_id, 'error', str(exc))
+                record_async_task(task_id, work_name, 'failed')
+                flask_app.logger.error('Export %s failed: %s', task_id, exc)
+                return
+            if result is not None:
+                complete_task(task_id, *result)
+                record_async_task(task_id, work_name, 'completed')
+            else:
+                progress = get_progress(task_id)
+                status = 'failed' if progress and progress.get('status') == 'error' else 'cancelled'
+                record_async_task(task_id, work_name, status)
 
 
 def init_task(task_id: str):
@@ -178,6 +192,7 @@ def set_task_status(task_id: str, status: str, error: str = None):
 
 
 def complete_task(task_id: str, file_path: str, filename: str):
+    record_file_io('write', file_path)
     store = get_async_export_state_store()
     store.write_completed(
         task_id,

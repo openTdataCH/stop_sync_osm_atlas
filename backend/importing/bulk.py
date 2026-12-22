@@ -6,6 +6,8 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 from sqlalchemy import JSON, String
 
+from backend.services.e2e_trace import record_bulk_copy
+
 LOGGER = logging.getLogger(__name__)
 
 
@@ -55,6 +57,7 @@ def copy_rows(session, model, rows):
                         values.append(value)
                     # None is SQL NULL, as with none_as_null on the models, never JSON null.
                     copier.write_row(tuple(values))
+    record_bulk_copy(table.name, sum(len(group) for group in groups.values()), schema=schema)
     for key, count in sorted(truncated_counts.items()):
         LOGGER.warning(
             'Truncated %d value(s) in %s.%s to %d characters to fit column schema',

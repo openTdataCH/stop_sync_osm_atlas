@@ -97,6 +97,9 @@
           "tests/test_search_suggest.py",
           "tests/test_problem_filters.py",
           "tests/test_stop_popup.py",
+          "tests/test_stop_popup_invariants.py",
+          "tests/test_popup_cross_boundary.py",
+          "tests/test_e2e_trace.py",
           "tests/test_filter_semantics.py",
           "tests/test_routes_blueprint.py",
           "tests/test_route_comparison.py",
@@ -140,6 +143,7 @@
           "tests/js/*.test.ts",
           "tests/e2e/*.spec.mjs",
           "tests/test_map_templates.py",
+          "tests/test_template_js_contracts.py",
           "tests/test_navbar_navigation.py",
           "tests/test_operators_page.py"
         ]
@@ -176,6 +180,7 @@
           "tests/test_quality_report.py",
           "tests/test_quality_dashboard.py",
           "tests/js/quality-dashboard.test.ts",
+          "tests/js/data-flow-dashboard.test.ts",
           "tests/js/docs-portal.test.ts"
         ]
       },
@@ -219,7 +224,8 @@
           "tests/test_db_connection_options.py",
           "tests/test_migrations.py",
           "tests/test_quality_system.py",
-          "tests/test_quality_runner.py"
+          "tests/test_quality_runner.py",
+          "tests/test_workflow_flows.py"
         ]
       },
       "dependencies": [
@@ -252,6 +258,7 @@
         ],
         "tests": [
           "tests/test_map_templates.py",
+          "tests/test_template_js_contracts.py",
           "tests/test_navbar_navigation.py",
           "tests/js/pipeline-status.test.ts",
           "tests/js/theme.test.ts"

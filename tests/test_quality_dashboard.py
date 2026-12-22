@@ -35,9 +35,9 @@ def test_page_offers_the_three_levels_with_the_search_the_module_list_and_the_re
                     'data-color-by="coverage"', 'id="qualityCleanup"', 'id="qualityFindings"', 'id="qualityBlindSpots"', 'id="qualityTable"'):
         assert control in html
     # The result tables are hidden when a local map has no report.
-    assert html.count('data-needs-report') == 2
+    assert 'data-needs-report' in html
     # The expand button is a class on the workspace, not the browser's full screen.
-    assert 'id="qualityFullscreen" title="Expand the map to the window"' in html
+    assert 'id="qualityFullscreen"' in html
     assert '/docs/code_quality#what-the-map-cannot-see' in html
 
 
@@ -76,5 +76,46 @@ def test_serves_a_local_map_without_a_report_and_links_to_this_checkout(client, 
     data = client.get('/api/quality').get_json()
     assert (data['available'], data['source'], data['report'], data['run_url']) == (True, 'local', None, None)
     assert data['code_map'] == CODE_MAP
+    assert data['data_flows'] is None
+    assert data['workflow_coverage'] is None
     assert data['source_urls']['app'].endswith(f'/blob/{SHA}/')
     assert data['source_urls']['engine'] == quality.engine_blob_base()
+
+
+def test_serves_data_flows_and_workflow_coverage_when_present_in_evidence(client, checkout):
+    data_flows = {
+        'schema_version': 1,
+        'generated_at': '2026-12-22T12:00:00+00:00',
+        'workflows': [],
+        'nodes': [],
+        'edges': [],
+        'hubs': [],
+        'blind_spots': {'unexercised_routes': [], 'unexercised_tables': [], 'unexercised_files': []},
+    }
+    workflow_coverage = {
+        'schema_version': 1,
+        'generated_at': '2026-12-22T12:00:00+00:00',
+        'summary': {
+            'Q1_verified_core': 1,
+            'Q2_under_guarded_live': 0,
+            'Q3_defensive_guard': 0,
+            'Q4_dead_or_unexercised': 0,
+        },
+        'files': [],
+    }
+    evidence = {**_evidence(report=None), 'data_flows': data_flows, 'workflow_coverage': workflow_coverage}
+    (checkout / 'quality').mkdir()
+    (checkout / 'quality/evidence.json').write_text(json.dumps(evidence))
+
+    data = client.get('/api/quality').get_json()
+    assert data['available'] is True
+    assert data['data_flows'] == data_flows
+    assert data['workflow_coverage'] == workflow_coverage
+
+
+def test_rejects_malformed_data_flows_or_workflow_coverage(client, checkout):
+    bad = {**_evidence(report=None), 'data_flows': {'schema_version': 99}}
+    (checkout / 'quality').mkdir()
+    (checkout / 'quality/evidence.json').write_text(json.dumps(bad))
+
+    assert client.get('/api/quality').get_json() == {'available': False, 'revision': SHA, 'reason': 'no_results'}

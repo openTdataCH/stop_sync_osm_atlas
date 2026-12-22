@@ -100,6 +100,20 @@ def main() -> int:
     e2e_results = os.getenv("E2E_RESULTS")
     if full and e2e_results and Path(e2e_results).is_file():
         shutil.copyfile(e2e_results, RAW / "e2e-tests.xml")
+    e2e_trace_dir = os.getenv("E2E_TRACE_DIR")
+    if full and e2e_trace_dir and Path(e2e_trace_dir).is_dir():
+        target = RAW / "e2e-trace"
+        if Path(e2e_trace_dir).resolve() != target.resolve():
+            shutil.copytree(e2e_trace_dir, target, dirs_exist_ok=True)
+    for env_name, dest_name in (
+        ("E2E_FRONTEND_COVERAGE", "e2e-frontend-coverage.json"),
+        ("E2E_BACKEND_COVERAGE", "e2e-backend-coverage.json"),
+    ):
+        source = os.getenv(env_name)
+        if full and source and Path(source).is_file():
+            target = RAW / dest_name
+            if Path(source).resolve() != target.resolve():
+                shutil.copyfile(source, target)
     from quality import repository_fingerprint
 
     manifest = {
@@ -182,7 +196,16 @@ def main() -> int:
         run("quality-report", [python, "scripts/quality.py", "report", *engine_option])
     else:
         focused_tests = [str(path.relative_to(ROOT)) for path in sorted((ROOT / "tests").glob("test_quality_*.py"))]
-        run("quality-and-contract-unit-tests", [python, "-m", "pytest", "tests/test_result_bundle.py", "tests/test_api_contracts.py", *focused_tests, "-q"])
+        invariant_tests = [
+            "tests/test_result_bundle.py",
+            "tests/test_api_contracts.py",
+            "tests/test_stop_popup_invariants.py",
+            "tests/test_popup_cross_boundary.py",
+            "tests/test_template_js_contracts.py",
+            "tests/test_e2e_trace.py",
+            "tests/test_workflow_flows.py",
+        ]
+        run("quality-and-contract-unit-tests", [python, "-m", "pytest", *invariant_tests, *focused_tests, "-q"])
         print("\nDeeper verification: make quality (Python 3.13 + Node 22 + disposable PostGIS in Docker).")
     failed = [item["name"] for item in manifest["checks"] if item["status"] == "fail"]
     print("\n" + (f"Failed checks: {', '.join(failed)}" if failed else "All requested checks passed."))

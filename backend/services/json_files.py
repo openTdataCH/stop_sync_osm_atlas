@@ -6,6 +6,8 @@ import tempfile
 from contextlib import contextmanager
 from typing import Any, Dict, Iterator
 
+from backend.services.e2e_trace import record_file_io
+
 DEFAULT_STATE_DIR = os.path.join("data", "runtime")
 
 
@@ -27,6 +29,7 @@ def read_json_object(path: str) -> Dict[str, Any]:
             payload = json.load(handle)
     except (FileNotFoundError, json.JSONDecodeError, OSError):
         return {}
+    record_file_io("read", path)
     return payload if isinstance(payload, dict) else {}
 
 
@@ -40,6 +43,7 @@ def write_json_atomic(path: str, payload: Any, **dump_options: Any) -> str:
         os.fsync(handle.fileno())
         temp_path = handle.name
     os.replace(temp_path, path)
+    record_file_io("write", path)
     return path
 
 

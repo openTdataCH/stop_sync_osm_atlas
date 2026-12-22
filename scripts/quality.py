@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 import fnmatch
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -18,6 +19,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from backend.version import engine_dir  # noqa: E402
+from scripts import build_workflow_flows  # noqa: E402
 
 CODE_SUFFIXES = {'.py', '.ts', '.js', '.mjs', '.cjs', '.css', '.html', '.sql', '.sh', '.yml', '.yaml', '.json', '.toml'}
 
@@ -382,9 +384,71 @@ def report(roots, catalogs, ownership):
     return artifact
 
 
-def write_evidence(report, code_map):
+def write_evidence(report, code_map, data_flows=None, workflow_coverage=None):
     """The one generated file: what the dashboard shows. A map built alone has no report."""
-    write_json(ROOT / 'quality/evidence.json', dict(schema_version=1, report=report, code_map=code_map))
+    payload = dict(schema_version=1, report=report, code_map=code_map)
+    if data_flows is not None:
+        payload['data_flows'] = data_flows
+    if workflow_coverage is not None:
+        payload['workflow_coverage'] = workflow_coverage
+    write_json(ROOT / 'quality/evidence.json', payload)
+
+
+def _e2e_workflow_statuses(junit_path):
+    if not junit_path.is_file():
+        return {}
+    statuses = {}
+    for row in ET.parse(junit_path).iter('testcase'):
+        match = re.search(r'\b([PW]\d+)\b', row.attrib.get('name', ''))
+        if not match:
+            continue
+        wf_id = match.group(1)
+        failed = row.find('failure') is not None or row.find('error') is not None
+        skipped = row.find('skipped') is not None
+        if failed:
+            statuses[wf_id] = 'fail'
+        elif not skipped and statuses.get(wf_id) != 'fail':
+            statuses[wf_id] = 'pass'
+    return statuses
+
+
+def build_workflow_artifacts(code_map, ownership):
+    """Build optional ``data_flows`` and ``workflow_coverage`` when E2E artifacts exist."""
+    raw_dir = ROOT / 'quality/raw'
+    env_trace = os.getenv('E2E_TRACE_DIR')
+    trace_dir = Path(env_trace) if env_trace and Path(env_trace).is_dir() else raw_dir / 'e2e-trace'
+
+    def _raw_or_env(filename, env_name):
+        candidate = raw_dir / filename
+        if candidate.is_file():
+            return read_json(candidate)
+        env_path = os.getenv(env_name)
+        return read_json(Path(env_path)) if env_path and Path(env_path).is_file() else None
+
+    e2e_frontend = _raw_or_env('e2e-frontend-coverage.json', 'E2E_FRONTEND_COVERAGE')
+    e2e_backend = _raw_or_env('e2e-backend-coverage.json', 'E2E_BACKEND_COVERAGE')
+    data_flows = build_workflow_flows.build_data_flows(
+        trace_dir,
+        code_map=code_map,
+        ownership=ownership,
+        frontend_e2e_coverage=e2e_frontend,
+        backend_e2e_coverage=e2e_backend,
+        workflow_statuses=_e2e_workflow_statuses(raw_dir / 'e2e-tests.xml'),
+    )
+    trace_wfs_by_file = {}
+    for wf in (data_flows or {}).get('workflows', ()):
+        for fpath in wf.get('files', ()):
+            trace_wfs_by_file.setdefault(fpath, []).append(wf['id'])
+    workflow_coverage = build_workflow_flows.build_workflow_coverage(
+        ownership=ownership,
+        unit_python_coverage=read_json(raw_dir / 'app-python-coverage.json'),
+        unit_engine_coverage=read_json(raw_dir / 'engine-python-coverage.json'),
+        unit_js_coverage=read_json(raw_dir / 'javascript-coverage.json'),
+        e2e_python_coverage=e2e_backend,
+        e2e_frontend_coverage=e2e_frontend,
+        trace_workflows_by_file=trace_wfs_by_file,
+    )
+    return data_flows, workflow_coverage
 
 
 TS_FACTS = Path(__file__).resolve().parent / 'quality_ts_symbols.mjs'
@@ -816,9 +880,12 @@ def main():
         else:
             result = report(roots, catalogs, ownership) if args.command == 'report' else None
             code = build_map(roots, catalogs, ownership)
-            write_evidence(result, code)
+            data_flows, workflow_coverage = build_workflow_artifacts(code, ownership)
+            write_evidence(result, code, data_flows=data_flows, workflow_coverage=workflow_coverage)
+            flow_note = f"; {len(data_flows['workflows'])} data flows" if data_flows else ''
             print(f"quality/evidence.json: {len(code['files'])} files, {len(code['symbols'])} functions and classes"
-                  + (f"; evidence {result['completeness']}" if result else '; no report, the code map alone'))
+                  + (f"; evidence {result['completeness']}" if result else '; no report, the code map alone')
+                  + flow_note)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'Quality check failed: {error}\n')
 

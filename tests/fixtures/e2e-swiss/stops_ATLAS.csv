@@ -1,0 +1,31 @@
+sloid;number;designation;designationOfficial;wgs84North;wgs84East;servicePointBusinessOrganisation;servicePointBusinessOrganisationAbbreviationEn;servicePointBusinessOrganisationDescriptionEn
+ch:1:sloid:8503001:0:1;8503001;1;Zürich Nord;47.37000;8.54000;ch:1:sboid:100001;SBB;Swiss Federal Railways SBB
+ch:1:sloid:8503002:0:A;8503002;A;Zürich Mitte;47.38000;8.54000;ch:1:sboid:100002;VBZ;Verkehrsbetriebe Zürich
+ch:1:sloid:8503003:0:1;8503003;1;Zürich Ost;47.39000;8.54000;ch:1:sboid:100002;VBZ;Verkehrsbetriebe Zürich
+ch:1:sloid:8503004:0:1;8503004;1;Zürich Süd;47.40000;8.54000;ch:1:sboid:100002;VBZ;Verkehrsbetriebe Zürich
+ch:1:sloid:8503004:0:2;8503004;1;Zürich Süd;47.40002;8.54000;ch:1:sboid:100002;VBZ;Verkehrsbetriebe Zürich
+ch:1:sloid:8503005:0:1;8503005;2;Zürich West;47.41000;8.54000;ch:1:sboid:100003;POST;PostAuto Schweiz AG
+ch:1:sloid:8503005:0:2;8503005;2;Zürich West;47.41002;8.54000;ch:1:sboid:100003;POST;PostAuto Schweiz AG
+ch:1:sloid:8503006:0:A;8503006;A;Oerlikon Park;47.42000;8.54000;ch:1:sboid:100002;VBZ;Verkehrsbetriebe Zürich
+ch:1:sloid:8503006:0:B;8503006;B;Oerlikon Park;47.42010;8.54000;ch:1:sboid:100002;VBZ;Verkehrsbetriebe Zürich
+ch:1:sloid:8503007:0:1;8503007;1;Waldegg Einsam;47.43000;8.54000;ch:1:sboid:100003;POST;PostAuto Schweiz AG
+ch:1:sloid:8503010:0:1;8503010;1;Altstetten Nord;47.46000;8.54000;ch:1:sboid:100002;VBZ;Verkehrsbetriebe Zürich
+ch:1:sloid:8503011:0:1;8503011;1;Seefeld;47.47000;8.54000;ch:1:sboid:100002;VBZ;Verkehrsbetriebe Zürich
+ch:1:sloid:8503012:0:1;8503012;1;Hardbrücke Gleis;47.48000;8.54000;ch:1:sboid:100001;SBB;Swiss Federal Railways SBB
+ch:1:sloid:8503013:0:3;8503013;3;Stadelhofen;47.49000;8.54000;ch:1:sboid:100002;VBZ;Verkehrsbetriebe Zürich
+ch:1:sloid:8503014:0:1;8503014;1;Kloten Dorf;47.50000;8.54000;ch:1:sboid:100003;POST;PostAuto Schweiz AG
+ch:1:sloid:8503015:0:1;8503015;1;Bellevue;47.51000;8.54000;ch:1:sboid:100001;SBB;Swiss Federal Railways SBB
+ch:1:sloid:8503016:0:1;8503016;1;Limmatplatz;47.52000;8.54000;ch:1:sboid:100001;SBB;Swiss Federal Railways SBB
+ch:1:sloid:8503016:0:2;8503016;2;Limmatplatz;47.52004;8.54000;ch:1:sboid:100001;SBB;Swiss Federal Railways SBB
+ch:1:sloid:8503016:0:3;8503016;3;Limmatplatz;47.52008;8.54000;ch:1:sboid:100001;SBB;Swiss Federal Railways SBB
+ch:1:sloid:8503017:0:A;8503017;A;Paradeplatz;47.53000;8.54000;ch:1:sboid:100002;VBZ;Verkehrsbetriebe Zürich
+ch:1:sloid:8503018:0:1;8503018;1;Enge Bahnhof;47.54000;8.54000;ch:1:sboid:100002;VBZ;Verkehrsbetriebe Zürich
+ch:1:sloid:8503019:0:1;8503019;1;Wiedikon;47.55000;8.54000;ch:1:sboid:100001;SBB;Swiss Federal Railways SBB
+ch:1:sloid:8503020:0:1;8503020;1;Winterthur Tor;47.56000;8.54000;ch:1:sboid:100002;VBZ;Verkehrsbetriebe Zürich
+ch:1:sloid:8503021:0:1;8503021;1;Bülach Ost;47.57000;8.54000;ch:1:sboid:100003;POST;PostAuto Schweiz AG
+ch:1:sloid:8503022:0:1;8503022;1;Bülach Nord;47.57000;8.55000;ch:1:sboid:100001;SBB;Swiss Federal Railways SBB
+ch:1:sloid:8503023:0:1;8503023;1;Thalwil;47.58000;8.54000;ch:1:sboid:100003;POST;PostAuto Schweiz AG
+ch:1:sloid:8503023:0:2;8503023;2;Thalwil;47.58004;8.54000;ch:1:sboid:100003;POST;PostAuto Schweiz AG
+ch:1:sloid:8503023:0:3;8503023;3;Thalwil;47.58008;8.54000;ch:1:sboid:100001;SBB;Swiss Federal Railways SBB
+ch:1:sloid:8503024:0:1;8503024;1;Uster Mitte;47.59000;8.54000;ch:1:sboid:100002;VBZ;Verkehrsbetriebe Zürich
+ch:1:sloid:8503024:0:2;8503024;2;Uster Mitte;47.59004;8.54000;ch:1:sboid:100002;VBZ;Verkehrsbetriebe Zürich

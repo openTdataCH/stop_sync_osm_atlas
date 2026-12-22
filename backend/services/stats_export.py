@@ -18,6 +18,7 @@ from typing import Dict, Any, List, Optional
 
 from backend.services.data_meta import load_data_meta
 from backend.services.dataset_stats import add_dataset_stats
+from backend.services.e2e_trace import record_file_io
 from backend.services.json_files import write_json_atomic
 from backend.services.matching_rules import MATCHING_RULES, PROPAGATION_MATCH_TYPES
 from backend.services.time_utils import (
@@ -259,6 +260,7 @@ def load_stats_from_file(filepath: str = None) -> Optional[Dict[str, Any]]:
         logger.warning("Could not load stats file %s: %s", filepath, exc)
         return None
 
+    record_file_io('read', filepath)
     return payload if isinstance(payload, dict) else None
 
 
@@ -471,5 +473,6 @@ def generate_stats_summary_pdf(stats: Dict[str, Any], output_path: str = None) -
     
     # Render PDF using WeasyPrint
     HTML(string=report_html, base_url=base_dir).write_pdf(output_path)
+    record_file_io('write', output_path)
     
     return output_path

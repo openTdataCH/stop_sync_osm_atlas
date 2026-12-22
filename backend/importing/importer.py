@@ -43,6 +43,7 @@ from backend.models import (
     ItineraryMatch,
     ItineraryBestOverlap,
 )
+from backend.services.e2e_trace import record_file_io
 from backend.services.route_comparison import compute_best_overlaps
 from backend.services.stats_export import export_pipeline_stats, save_stats_to_file
 
@@ -145,6 +146,7 @@ def _write_gtfs_atlas_stats(stats_payload: dict[str, object]) -> None:
     os.makedirs(os.path.dirname(stats_path), exist_ok=True)
     with open(stats_path, 'w', encoding='utf-8') as handle:
         json.dump(stats_payload, handle, indent=2)
+    record_file_io('write', stats_path)
 
 
 def _filter_gtfs_identity_rows_to_known_sloids(

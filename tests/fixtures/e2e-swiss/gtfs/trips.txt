@@ -1,0 +1,7 @@
+route_id,service_id,trip_id,direction_id,trip_headsign,trip_short_name
+91-1-j25,weekday,T_R1_H1,0,Zürich Süd,101
+91-1-j25,weekday,T_R1_H2,0,Zürich Süd,102
+91-1-j25,weekday,T_R1_R1,1,Zürich Nord,103
+91-2-j25,weekday,T_R2_H1,0,Bellevue,201
+91-3-j25,weekday,T_R3_H1,0,Waldegg Einsam,301
+91-4-j25,weekday,T_R4_H1,0,Limmatplatz,401

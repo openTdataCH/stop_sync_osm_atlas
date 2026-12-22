@@ -51,17 +51,23 @@
         <h2 class="c-section-title" id="qualityMapTitle">Code map</h2>
         <div class="quality-workspace">
           <div class="quality-toolbar">
-            <div class="quality-segmented" role="group" aria-label="Map level">
-              <button type="button" class="quality-segmented__option is-active" data-level="modules" aria-pressed="true">Modules</button>
-              <button type="button" class="quality-segmented__option" data-level="files" aria-pressed="false">Files</button>
-              <button type="button" class="quality-segmented__option" data-level="symbols" aria-pressed="false">Functions</button>
+            <div class="quality-segmented" role="group" aria-label="View mode" id="qualityViewMode">
+              <button type="button" class="quality-segmented__option" data-view-mode="flows" aria-pressed="false">Data flows</button>
+              <button type="button" class="quality-segmented__option is-active" data-view-mode="code" aria-pressed="true">Code map</button>
             </div>
-            <div class="quality-toolbar__group">
-              <span class="quality-toolbar__label" id="qualityColorByLabel">Colour by</span>
-              <div class="quality-segmented" role="group" aria-labelledby="qualityColorByLabel" id="qualityColorBy">
-                <button type="button" class="quality-segmented__option is-active" data-color-by="module" aria-pressed="true">Module</button>
-                <button type="button" class="quality-segmented__option" data-color-by="coverage" aria-pressed="false">Branch coverage</button>
-                <button type="button" class="quality-segmented__option" data-color-by="repository" aria-pressed="false">Repository</button>
+            <div class="quality-toolbar__code-controls" id="qualityCodeControls">
+              <div class="quality-segmented" role="group" aria-label="Map level">
+                <button type="button" class="quality-segmented__option is-active" data-level="modules" aria-pressed="true">Modules</button>
+                <button type="button" class="quality-segmented__option" data-level="files" aria-pressed="false">Files</button>
+                <button type="button" class="quality-segmented__option" data-level="symbols" aria-pressed="false">Functions</button>
+              </div>
+              <div class="quality-toolbar__group">
+                <span class="quality-toolbar__label" id="qualityColorByLabel">Colour by</span>
+                <div class="quality-segmented" role="group" aria-labelledby="qualityColorByLabel" id="qualityColorBy">
+                  <button type="button" class="quality-segmented__option is-active" data-color-by="module" aria-pressed="true">Module</button>
+                  <button type="button" class="quality-segmented__option" data-color-by="coverage" aria-pressed="false">Branch coverage</button>
+                  <button type="button" class="quality-segmented__option" data-color-by="repository" aria-pressed="false">Repository</button>
+                </div>
               </div>
             </div>
             <div class="quality-toolbar__actions">
@@ -76,32 +82,36 @@
           <div class="quality-workspace__body">
             <div class="quality-map-wrap" data-bs-theme="light">
               <aside class="quality-explorer" id="qualityExplorer" data-shows="modules" aria-label="Search and modules">
-                <div class="quality-search">
-                  <i class="fas fa-search quality-search__icon" aria-hidden="true"></i>
-                  <input type="search" class="quality-search__input" id="qualitySearch" placeholder="Search functions and files" autocomplete="off" spellcheck="false"
-                         role="combobox" aria-label="Search functions, classes and files" aria-expanded="false" aria-controls="qualitySearchResults" aria-autocomplete="list">
-                  <ul class="quality-search__results" id="qualitySearchResults" role="listbox" aria-label="Matches" hidden></ul>
+                <div class="quality-explorer__code" id="qualityCodeExplorer">
+                  <div class="quality-search">
+                    <i class="fas fa-search quality-search__icon" aria-hidden="true"></i>
+                    <input type="search" class="quality-search__input" id="qualitySearch" placeholder="Search functions and files" autocomplete="off" spellcheck="false"
+                           role="combobox" aria-label="Search functions, classes and files" aria-expanded="false" aria-controls="qualitySearchResults" aria-autocomplete="list">
+                    <ul class="quality-search__results" id="qualitySearchResults" role="listbox" aria-label="Matches" hidden></ul>
+                  </div>
+                  <div class="quality-explorer__switches">
+                    <label class="quality-switch">
+                      <input type="checkbox" id="qualityEdgesToggle" checked>
+                      <span class="quality-switch__track" aria-hidden="true"></span>
+                      Edges
+                    </label>
+                    <label class="quality-switch">
+                      <input type="checkbox" id="qualityLabelsToggle" checked>
+                      <span class="quality-switch__track" aria-hidden="true"></span>
+                      Labels
+                    </label>
+                  </div>
+                  <div class="quality-explorer__head">
+                    <h3 class="quality-explorer__title">Modules <span class="quality-explorer__unit" id="qualityExplorerUnit"></span></h3>
+                    <button type="button" class="c-link-button quality-explorer__reset" id="qualityExplorerReset" data-reset>Reset</button>
+                  </div>
+                  <ul class="quality-explorer__modules" id="qualityExplorerModules"></ul>
                 </div>
-                <div class="quality-explorer__switches">
-                  <label class="quality-switch">
-                    <input type="checkbox" id="qualityEdgesToggle" checked>
-                    <span class="quality-switch__track" aria-hidden="true"></span>
-                    Edges
-                  </label>
-                  <label class="quality-switch">
-                    <input type="checkbox" id="qualityLabelsToggle" checked>
-                    <span class="quality-switch__track" aria-hidden="true"></span>
-                    Labels
-                  </label>
-                </div>
-                <div class="quality-explorer__head">
-                  <h3 class="quality-explorer__title">Modules <span class="quality-explorer__unit" id="qualityExplorerUnit"></span></h3>
-                  <button type="button" class="c-link-button quality-explorer__reset" id="qualityExplorerReset" data-reset>Reset</button>
-                </div>
-                <ul class="quality-explorer__modules" id="qualityExplorerModules"></ul>
+                <div class="quality-explorer__flows" id="qualityFlowExplorer" hidden></div>
               </aside>
               <div class="quality-map-stage">
                 <div class="quality-map" id="qualityMap" role="img" aria-label="Code map. The sections below list the module dependencies and the cleanup candidates as text."></div>
+                <div class="quality-flow-empty" id="qualityFlowEmpty" hidden></div>
                 <nav class="quality-crumbs" id="qualityBreadcrumb" aria-label="Module in focus"></nav>
                 <div class="quality-zoom" role="group" aria-label="Zoom">
                   <button type="button" data-zoom="in" title="Zoom in" aria-label="Zoom in"><i class="fas fa-plus" aria-hidden="true"></i></button>
@@ -116,6 +126,16 @@
           </div>
           <ul class="quality-legend" id="qualityLegend"></ul>
         </div>
+      </section>
+
+      <section id="qualityWorkflowCoverageSection" aria-labelledby="qualityWorkflowCoverageTitle" hidden>
+        <h2 class="c-section-title" id="qualityWorkflowCoverageTitle">Workflow coverage matrix</h2>
+        <p class="c-lead">
+          Every executable file classified by whether real end-to-end workflows and unit tests exercise it.
+          Click a quadrant to filter, or click any workflow chip to trace it on the data flow map.
+        </p>
+        <div id="qualityWorkflowCoverage"></div>
+        <div id="qualityFlowBlindSpots"></div>
       </section>
 
       <section id="qualityCleanupSection" aria-labelledby="qualityCleanupTitle">

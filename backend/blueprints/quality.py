@@ -42,4 +42,6 @@ def quality_data():
         },
         report=evidence['report'],
         code_map=evidence['code_map'],
+        data_flows=evidence.get('data_flows'),
+        workflow_coverage=evidence.get('workflow_coverage'),
     )

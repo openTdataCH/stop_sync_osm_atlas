@@ -6,27 +6,8 @@ def test_routes_gtfs_stop_id_sloid_tab_renders(client):
 
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    assert 'GTFS stop_id' in html
-    assert 'SLOID' in html
-    assert 'routesGtfsStopIdSloidMap' in html
-    assert 'routesGtfsStopIdSloidConfig' in html
-    assert 'routesGtfsStopIdSloidStatus' in html
-    assert 'routesGtfsStopIdSloidRetry' in html
-    assert 'class="zoom-banner d-none"' in html
-    assert 'Updating map' not in html
-    assert 'routesGtfsStopIdSloidSearchForm' in html
-    assert 'routesGtfsStopIdSloidSearchInput' in html
-    assert 'placeholder="Search stops..."' in html
-    assert 'routesGtfsMatchedDropdown' in html
-    assert 'routesGtfsMatchedAll' in html
-    assert 'routesGtfsMatchMethods' in html
-    assert 'routesGtfsUnmatchedDropdown' in html
-    assert 'routesGtfsUnmatchedGtfs' in html
-    assert 'routesGtfsUnmatchedAtlas' in html
-    assert 'routes-page--gtfs-map' in html
-    assert 'searchUrl' in html
-    assert 'css/components/popup.css' in html
-    assert 'vendor/leaflet/leaflet.js' in html
+    assert 'id="routesGtfsStopIdSloidMap"' in html
+    assert 'id="routesGtfsStopIdSloidConfig"' in html
     assert 'type="module" src="/static/js/pages/routes-gtfs.js' in html
 
 

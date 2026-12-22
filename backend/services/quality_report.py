@@ -40,6 +40,17 @@ def _validated(evidence):
             raise ValueError('unsupported report')
         if any(not isinstance(row, dict) for row in report['modules'].values()) or any(not isinstance(check, dict) for check in report.get('checks', [])):
             raise ValueError('unsupported report')
+    data_flows = evidence.get('data_flows')
+    if data_flows is not None:
+        if (not isinstance(data_flows, dict) or data_flows.get('schema_version') != 1
+                or any(not isinstance(data_flows.get(key), list) for key in ('workflows', 'nodes', 'edges'))):
+            raise ValueError('unsupported data flows')
+    workflow_coverage = evidence.get('workflow_coverage')
+    if workflow_coverage is not None:
+        if (not isinstance(workflow_coverage, dict) or workflow_coverage.get('schema_version') != 1
+                or not isinstance(workflow_coverage.get('summary'), dict)
+                or not isinstance(workflow_coverage.get('files'), list)):
+            raise ValueError('unsupported workflow coverage')
     return evidence
 
 

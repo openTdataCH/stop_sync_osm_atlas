@@ -6,7 +6,11 @@ from sqlalchemy.orm import joinedload
 from backend.models import AtlasOperator, StopsMatched, AtlasStop, OsmNode, OsmStop, OsmStopMember, OsmRouteRelation
 from backend.extensions import db, limiter
 from backend.serializers.stops import format_stop_data
-from backend.services.transport_routes import get_osm_routes_for_node, get_gtfs_routes_for_sloid
+from backend.services.transport_routes import (
+    get_gtfs_routes_for_sloids,
+    get_osm_routes_for_node,
+    get_osm_routes_for_nodes,
+)
 from backend.queries.helpers import filtered_stops_query
 from geoalchemy2.functions import ST_Intersects, ST_MakeEnvelope
 
@@ -216,7 +220,7 @@ def get_data():
         return jsonify({"error": str(e)}), 500
 
 
-def _serialize_osm_match_row(row):
+def _serialize_osm_match_row(row, routes_osm=None):
     osm_details = row.osm_node_details
     return {
         "osm_id": row.id,
@@ -240,11 +244,11 @@ def _serialize_osm_match_row(row):
         "has_osm_duplicate": bool(osm_details and osm_details.duplicate_group_node_ids),
         "osm_node_type": osm_details.osm_node_type if osm_details else None,
         "osm_tags": osm_details.osm_tags if osm_details else None,
-        "routes_osm": get_osm_routes_for_node(row.osm_node_id),
+        "routes_osm": routes_osm if routes_osm is not None else get_osm_routes_for_node(row.osm_node_id),
     }
 
 
-def _serialize_atlas_match_row(row):
+def _serialize_atlas_match_row(row, routes_gtfs=None):
     atlas = row.atlas_stop_details
     return {
         "id": row.id,
@@ -257,7 +261,7 @@ def _serialize_atlas_match_row(row):
         "atlas_lon": row.atlas_lon,
         "distance_m": row.distance_m,
         "match_type": row.match_type,
-        "routes_gtfs": get_gtfs_routes_for_sloid(row.sloid) if row.sloid else [],
+        "routes_gtfs": routes_gtfs if routes_gtfs is not None else [],
     }
 
 
@@ -280,6 +284,7 @@ def build_stop_popup_payload(stop, view_type=None):
                 StopsMatched.id.asc(),
             ).all() or [stop]
 
+            gtfs_routes_by_sloid = get_gtfs_routes_for_sloids([r.sloid for r in same_osm_rows if r.sloid])
             osm_centric = {
                 "id": stop.id,
                 "stop_type": 'matched',
@@ -308,7 +313,13 @@ def build_stop_popup_payload(stop, view_type=None):
                 "osm_tags": osm_details.osm_tags if osm_details else None,
                 "uic_ref": osm_details.osm_uic_ref if osm_details else None,
                 "routes_osm": get_osm_routes_for_node(stop.osm_node_id),
-                "atlas_matches": [_serialize_atlas_match_row(r) for r in same_osm_rows],
+                "atlas_matches": [
+                    _serialize_atlas_match_row(
+                        r,
+                        routes_gtfs=gtfs_routes_by_sloid.get(str(r.sloid).strip(), []) if r.sloid else [],
+                    )
+                    for r in same_osm_rows
+                ],
             }
             osm_centric.update(group_links)
             return osm_centric
@@ -338,10 +349,18 @@ def build_stop_popup_payload(stop, view_type=None):
         enriched["atlas_lat"] = atlas_lat
         enriched["atlas_lon"] = atlas_lon
 
-        osm_matches = [
-            _serialize_osm_match_row(r)
+        osm_match_rows = [
+            r
             for r in matched_rows
             if r.osm_node_id and r.osm_lat is not None and r.osm_lon is not None
+        ]
+        osm_routes_by_node = get_osm_routes_for_nodes([r.osm_node_id for r in osm_match_rows])
+        osm_matches = [
+            _serialize_osm_match_row(
+                r,
+                routes_osm=osm_routes_by_node.get(str(r.osm_node_id).strip(), []),
+            )
+            for r in osm_match_rows
         ]
         if osm_matches:
             enriched["osm_matches"] = osm_matches

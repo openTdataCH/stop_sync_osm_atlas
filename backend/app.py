@@ -19,7 +19,7 @@ from backend.blueprints.seo import seo_bp, seo_template_context
 from backend.pages.main import pages_bp
 from backend.pages.operators import operators_bp
 from backend.pages.routes import route_pages_bp
-from backend.services import pipeline_status
+from backend.services import e2e_trace, pipeline_status
 from backend.services.time_utils import format_zurich_display_timestamp
 from backend.version import APP_VERSION, engine_dir
 
@@ -94,6 +94,8 @@ def create_app():
     if engine_options:
         app.config['SQLALCHEMY_ENGINE_OPTIONS'] = engine_options
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+    if os.getenv('RATELIMIT_ENABLED', '').strip().lower() in ('0', 'false', 'no'):
+        app.config['RATELIMIT_ENABLED'] = False
 
     logging.getLogger('werkzeug').setLevel(logging.WARNING)
     engine_docs = engine_dir() / 'documentation'
@@ -129,6 +131,9 @@ def create_app():
     app.register_blueprint(seo_bp)
     app.register_blueprint(pages_bp)
     app.register_blueprint(route_pages_bp)
+
+    if e2e_trace.is_enabled():
+        e2e_trace.install_flask_trace(app, db.Model.metadata.tables.keys())
 
     @app.before_request
     def enforce_https():

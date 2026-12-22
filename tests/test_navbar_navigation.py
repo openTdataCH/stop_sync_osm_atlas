@@ -1,36 +1,32 @@
-import re
+from bs4 import BeautifulSoup
 
 
-def test_routes_subpages_use_page_tabs_and_keep_mobile_version(client):
+def test_routes_subpages_mark_current_page_tab(client):
     response = client.get('/routes/gtfs-stop-id-sloid')
 
     assert response.status_code == 200
-    html = response.get_data(as_text=True)
-
-    assert '<nav class="c-page-tabs" aria-label="Routes pages" style="--page-tabs-count: 3">' in html
-    assert html.count('c-page-tabs__tab') == 3
-    assert 'SLOID <span aria-hidden="true">↔</span> GTFS stop_id' in html
-    assert 'c-page-tabs__tab is-active' in html
-    assert 'aria-current="page"' in html
-    assert 'navbar-section__toggle' not in html
-    assert 'routesNavbarMenu' not in html
-    assert 'class="navbar-version navbar-version--brand"' in html
-    assert 'class="nav-item navbar-mobile-version d-lg-none"' in html
-    assert html.index('>Docs</a>') < html.index('navbar-mobile-version') < html.index('navbarDataUpdated')
+    soup = BeautifulSoup(response.get_data(as_text=True), 'html.parser')
+    tabs_nav = soup.find('nav', attrs={'aria-label': 'Routes pages'})
+    assert tabs_nav is not None
+    tabs = tabs_nav.find_all('a')
+    assert len(tabs) == 3
+    active = [tab for tab in tabs if tab.get('aria-current') == 'page']
+    assert len(active) == 1
+    assert active[0].get('href') == '/routes/gtfs-stop-id-sloid'
 
 
-def test_data_subpages_use_page_tabs_without_navbar_dropdown(client):
+def test_data_subpages_mark_current_page_tab(client):
     response = client.get('/data/export')
 
     assert response.status_code == 200
-    html = response.get_data(as_text=True)
-
-    assert '<nav class="c-page-tabs c-page-tabs--sticky" aria-label="Data pages" style="--page-tabs-count: 2">' in html
-    assert html.count('c-page-tabs__tab') == 2
-    assert 'c-page-tabs__tab is-active' in html
-    assert 'aria-current="page"' in html
-    assert 'navbar-section__toggle' not in html
-    assert 'dataNavbarMenu' not in html
+    soup = BeautifulSoup(response.get_data(as_text=True), 'html.parser')
+    tabs_nav = soup.find('nav', attrs={'aria-label': 'Data pages'})
+    assert tabs_nav is not None
+    tabs = tabs_nav.find_all('a')
+    assert len(tabs) == 2
+    active = [tab for tab in tabs if tab.get('aria-current') == 'page']
+    assert len(active) == 1
+    assert active[0].get('href') == '/data/export'
 
 
 def test_navbar_renders_next_run_metadata(client, monkeypatch):
@@ -51,21 +47,21 @@ def test_navbar_renders_next_run_metadata(client, monkeypatch):
     )
 
     response = client.get("/")
-    html = response.get_data(as_text=True)
-
     assert response.status_code == 200
-    assert 'id="navbarDataUpdated"' in html
-    assert 'id="navbarDataUpdatedText"' in html
-    assert 'data-data-updated-at="2026-05-02T19:31:00+02:00"' in html
-    assert 'data-pipeline-next-run-at="2026-05-03T08:00:00+00:00"' in html
-    assert 'data-running-label="Pipeline running in the background"' in html
-    assert 'id="navbarNextRunInfo"' in html
-    assert 'data-bs-toggle="tooltip"' in html
-    assert 'title="Next update starts: 2026-05-03 10:00"' in html
-    navbar_fragment = re.search(r'<span[^>]*id="navbarDataUpdated"[\s\S]*?<\/span>\s*<\/li>', html)
-    assert navbar_fragment is not None
-    assert 'far fa-clock' not in navbar_fragment.group(0)
-    assert re.search(r'<span[^>]*id="navbarDataUpdated"[^>]*title=', html) is None
+    soup = BeautifulSoup(response.get_data(as_text=True), "html.parser")
+
+    updated = soup.find(id="navbarDataUpdated")
+    assert updated is not None
+    assert updated.get("data-data-updated-at") == "2026-05-02T19:31:00+02:00"
+    assert updated.get("data-pipeline-next-run-at") == "2026-05-03T08:00:00+00:00"
+    assert updated.get("data-running-label") == "Pipeline running in the background"
+    assert updated.get("title") is None
+    assert soup.find(id="navbarDataUpdatedText") is not None
+
+    next_run = soup.find(id="navbarNextRunInfo")
+    assert next_run is not None
+    assert next_run.get("data-bs-toggle") == "tooltip"
+    assert next_run.get("title") == "Next update starts: 2026-05-03 10:00"
 
 
 def test_navbar_renders_next_run_without_import_timestamp(client, monkeypatch):
@@ -82,14 +78,17 @@ def test_navbar_renders_next_run_without_import_timestamp(client, monkeypatch):
     )
 
     response = client.get("/")
-    html = response.get_data(as_text=True)
-
     assert response.status_code == 200
-    assert 'id="navbarDataUpdated"' in html
-    assert 'data-data-updated-at=""' in html
-    assert 'data-pipeline-next-run-at="2026-05-03T08:00:00+00:00"' in html
-    assert "Data not imported yet" in html
-    assert 'title="Next update starts: 2026-05-03 10:00"' in html
+    soup = BeautifulSoup(response.get_data(as_text=True), "html.parser")
+
+    updated = soup.find(id="navbarDataUpdated")
+    assert updated is not None
+    assert updated.get("data-data-updated-at") == ""
+    assert updated.get("data-pipeline-next-run-at") == "2026-05-03T08:00:00+00:00"
+    assert "Data not imported yet" in updated.get_text(" ", strip=True)
+    next_run = soup.find(id="navbarNextRunInfo")
+    assert next_run is not None
+    assert next_run.get("title") == "Next update starts: 2026-05-03 10:00"
 
 
 def test_running_pipeline_is_present_in_server_rendered_navbar_and_bootstrap_state(client, monkeypatch):
@@ -108,9 +107,14 @@ def test_running_pipeline_is_present_in_server_rendered_navbar_and_bootstrap_sta
         },
     )
 
-    html = client.get("/").get_data(as_text=True)
+    response = client.get("/")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    soup = BeautifulSoup(html, "html.parser")
 
-    assert '<span id="navbarDataUpdatedText">Pipeline running in the background</span>' in html
-    assert 'window.initialPipelineStatus = {' in html
+    text_el = soup.find(id="navbarDataUpdatedText")
+    assert text_el is not None
+    assert text_el.get_text(strip=True) == "Pipeline running in the background"
+    assert "window.initialPipelineStatus = {" in html
     assert '"phase": "matching"' in html
     assert '"status": "running"' in html

@@ -5,7 +5,11 @@
  * answers clicks, the search and the keyboard, and asks code-map.ts for positions and rendering.ts for what to show.
  */
 import type cytoscape from 'cytoscape';
-import type { QualityApiResponse } from '../../types/api';
+import type {
+  DataFlowReport,
+  QualityApiResponse,
+  WorkflowCoverageReport,
+} from '../../types/api';
 import { fetchApi } from '../shared/api';
 import { replayAnimation } from '../shared/dom';
 import { escapeHtml, fetchJson, isAbortError } from '../shared/utils';
@@ -37,6 +41,21 @@ import {
   type NameMatch,
 } from './code-map';
 import {
+  DATA_FLOW_STYLE,
+  computeNodeImpact,
+  dataFlowElements,
+  edgeDetailPanelHtml,
+  flowEmptyStateHtml,
+  flowExplorerHtml,
+  flowLegendHtml,
+  flowOverviewPanelHtml,
+  flowTooltipHtml,
+  nodeDetailPanelHtml,
+  workflowDetailPanelHtml,
+  type DataFlowState,
+  type FlowSourceContext,
+} from './data-flow';
+import {
   GRAPH_STYLE,
   kindsText,
   legendHtml,
@@ -67,6 +86,13 @@ import {
   tableHtml,
   unavailableHtml,
 } from './panels';
+import {
+  workflowBlindSpotsHtml,
+  workflowCoverageHtml,
+  workflowCoverageTableHtml,
+  type QuadrantFilter,
+  type WorkflowCoverageViewState,
+} from './workflow-coverage';
 
 export interface QualityDashboardHandle extends Promise<void> {
   ready: Promise<void>;
@@ -104,12 +130,29 @@ const MODULE_MAX_ZOOM = 3;
 // Names are placed again once a zoom has rested this long: placing them on every frame made zooming stutter.
 const NAME_DELAY = 120;
 
+type ViewMode = 'flows' | 'code';
+
 function isMapLevel(value: string | undefined): value is MapLevel {
   return value === 'modules' || value === 'files' || value === 'symbols';
 }
 
 function isColorBy(value: string | undefined): value is ColorBy {
   return value === 'module' || value === 'coverage' || value === 'repository';
+}
+
+function isViewMode(value: string | undefined): value is ViewMode {
+  return value === 'flows' || value === 'code';
+}
+
+function isQuadrantFilter(value: string | undefined): value is QuadrantFilter {
+  return (
+    value === 'all' ||
+    value === 'priority' ||
+    value === 'Q1_verified_core' ||
+    value === 'Q2_under_guarded_live' ||
+    value === 'Q3_defensive_guard' ||
+    value === 'Q4_dead_or_unexercised'
+  );
 }
 
 function isCyCore(
@@ -177,11 +220,24 @@ export function init(root: HTMLElement): QualityDashboardHandle {
   const expandButton = query<HTMLButtonElement>('#qualityFullscreen');
   const panelToggle = query<HTMLButtonElement>('#qualityPanelToggle');
   const panelElement = query('#qualityPanel');
+  const mapTitle = query('#qualityMapTitle');
+  const codeControls = query('#qualityCodeControls');
+  const codeExplorer = query('#qualityCodeExplorer');
+  const flowExplorer = query('#qualityFlowExplorer');
+  const flowEmpty = query('#qualityFlowEmpty');
+  const covSection = query('#qualityWorkflowCoverageSection');
+  const covHost = query('#qualityWorkflowCoverage');
+  const flowBlindSpotsHost = query('#qualityFlowBlindSpots');
   const wheelHost = mapElement?.parentElement ?? null;
 
   const abortController = new AbortController();
   let destroyed = false;
   let context: QualityContext | null = null;
+  let dataFlows: DataFlowReport | null = null;
+  let workflowCoverage: WorkflowCoverageReport | null = null;
+  let viewMode: ViewMode = 'code';
+  const flowState: DataFlowState = { selectedWorkflow: null, selectedNode: null };
+  const covState: WorkflowCoverageViewState = { quadrant: 'all', query: '', module: '', showAll: false };
   let cy: cytoscape.Core | null = null;
   let hintTimer: ReturnType<typeof setTimeout> | null = null;
   let tooltipTimer: ReturnType<typeof setTimeout> | null = null;
@@ -225,7 +281,230 @@ export function init(root: HTMLElement): QualityDashboardHandle {
 
   /** Space around the map when it is fitted. The cloud of every function is round and can go closer to the edges. */
   function fitPadding(): number {
+    if (viewMode === 'flows') return 36;
     return state.level === 'symbols' && !state.module ? 24 : 56;
+  }
+
+  function flowSourceCtx(): FlowSourceContext {
+    return {
+      sourceUrls: context?.data.source_urls,
+      codeMapFiles: context?.files,
+      modules: context?.modules,
+    };
+  }
+
+  function hasFlowData(): boolean {
+    return Boolean(dataFlows && dataFlows.workflows.length > 0);
+  }
+
+  function syncModeChrome(): void {
+    setPressed('[data-view-mode]', (button) => button.dataset.viewMode === viewMode);
+    if (codeControls) codeControls.hidden = viewMode === 'flows';
+    if (codeExplorer) codeExplorer.hidden = viewMode === 'flows';
+    if (flowExplorer) flowExplorer.hidden = viewMode !== 'flows';
+    if (mapTitle) mapTitle.textContent = viewMode === 'flows' ? 'Data flows' : 'Code map';
+    if (workspace) workspace.dataset.viewMode = viewMode;
+    if (flowEmpty) {
+      const showEmpty = viewMode === 'flows' && !hasFlowData();
+      flowEmpty.hidden = !showEmpty;
+      if (showEmpty) flowEmpty.innerHTML = flowEmptyStateHtml();
+    }
+  }
+
+  function flowCrumbsHtml(): string {
+    if (!dataFlows || (!flowState.selectedWorkflow && !flowState.selectedNode)) {
+      return '<i class="fas fa-project-diagram" aria-hidden="true"></i> All data flows';
+    }
+    const parts = [
+      '<button type="button" data-flow-clear title="All data flows (Esc)"><i class="fas fa-arrow-left" aria-hidden="true"></i> All data flows</button>',
+    ];
+    const sep = '<span class="quality-crumbs__sep" aria-hidden="true"><i class="fas fa-chevron-right"></i></span>';
+    if (flowState.selectedWorkflow) {
+      const wf = dataFlows.workflows.find((item) => item.id === flowState.selectedWorkflow);
+      const label = wf ? `${wf.id}: ${wf.title}` : flowState.selectedWorkflow;
+      parts.push(
+        sep,
+        flowState.selectedNode
+          ? `<button type="button" data-flow-workflow="${escapeHtml(flowState.selectedWorkflow)}">${escapeHtml(label)}</button>`
+          : `<span>${escapeHtml(label)}</span>`,
+      );
+    }
+    if (flowState.selectedNode) {
+      const node = dataFlows.nodes.find((item) => item.id === flowState.selectedNode);
+      parts.push(sep, `<span>${escapeHtml(node?.label ?? flowState.selectedNode)}</span>`);
+    }
+    return parts.join('');
+  }
+
+  function flowChrome(): void {
+    syncModeChrome();
+    const legend = query('#qualityLegend');
+    if (legend) legend.innerHTML = flowLegendHtml();
+    const breadcrumb = query('#qualityBreadcrumb');
+    if (breadcrumb) breadcrumb.innerHTML = flowCrumbsHtml();
+    if (flowExplorer && dataFlows && dataFlows.workflows.length) {
+      flowExplorer.innerHTML = flowExplorerHtml(dataFlows, flowState);
+    }
+  }
+
+  function applyFlowNodeSelection(nodeId: string): void {
+    if (!cy || !dataFlows) return;
+    const activeCy = cy;
+    const impact = computeNodeImpact(dataFlows, nodeId, flowState.selectedWorkflow);
+    activeCy.elements().unselect();
+    const focusEl = activeCy.getElementById(nodeId);
+    if (focusEl.length) focusEl.select();
+    activeCy.batch(() => {
+      activeCy.elements().removeClass('df-dim df-upstream df-downstream df-edge-lit');
+      activeCy.nodes('.df-node').forEach((node) => {
+        if (node.id() === nodeId) return;
+        if (impact.upstreamNodes.has(node.id())) node.addClass('df-upstream');
+        else if (impact.downstreamNodes.has(node.id())) node.addClass('df-downstream');
+        else node.addClass('df-dim');
+      });
+      activeCy.edges('.df-edge').forEach((edge) => {
+        if (impact.allEdges.has(edge.id())) edge.addClass('df-edge-lit');
+        else edge.addClass('df-dim');
+      });
+    });
+    if (!state.panelOpen) setPanelOpen(true);
+    setPanel(nodeDetailPanelHtml(dataFlows, nodeId, flowSourceCtx(), flowState.selectedWorkflow));
+    flowChrome();
+  }
+
+  function selectFlowEdge(edgeId: string): void {
+    if (!cy || !dataFlows) return;
+    const activeCy = cy;
+    const edgeEl = activeCy.getElementById(edgeId);
+    if (!edgeEl.length) return;
+    flowState.selectedNode = null;
+    activeCy.elements().unselect();
+    edgeEl.select();
+    const srcId = String(edgeEl.data('source') ?? '');
+    const dstId = String(edgeEl.data('target') ?? '');
+    activeCy.batch(() => {
+      activeCy.elements().removeClass('df-dim df-upstream df-downstream df-edge-lit');
+      activeCy.nodes('.df-node').forEach((node) => {
+        if (node.id() !== srcId && node.id() !== dstId) node.addClass('df-dim');
+      });
+      activeCy.edges('.df-edge').forEach((edge) => {
+        if (edge.id() === edgeId) edge.addClass('df-edge-lit');
+        else edge.addClass('df-dim');
+      });
+    });
+    if (!state.panelOpen) setPanelOpen(true);
+    setPanel(edgeDetailPanelHtml(dataFlows, edgeId));
+    flowChrome();
+  }
+
+  function renderFlows(): void {
+    if (!cy || !context) return;
+    cy.elements().remove();
+    bounds = null;
+    if (!dataFlows || !dataFlows.workflows.length) {
+      if (flowExplorer) flowExplorer.innerHTML = '';
+      setPanel(flowEmptyStateHtml());
+      flowChrome();
+      return;
+    }
+    cy.add(
+      dataFlowElements(dataFlows, context.colors, flowState.selectedWorkflow) as unknown as cytoscape.ElementDefinition[],
+    );
+    cy.layout({ name: 'preset', fit: true, padding: fitPadding() }).run();
+    bounds = cy.elements().boundingBox();
+    if (flowState.selectedNode && cy.getElementById(flowState.selectedNode).length) {
+      applyFlowNodeSelection(flowState.selectedNode);
+      return;
+    }
+    flowState.selectedNode = null;
+    setPanel(
+      flowState.selectedWorkflow
+        ? workflowDetailPanelHtml(dataFlows, flowState.selectedWorkflow, flowSourceCtx())
+        : flowOverviewPanelHtml(dataFlows),
+    );
+    flowChrome();
+  }
+
+  function selectFlowWorkflow(workflowId: string | null): void {
+    const normalized = workflowId && workflowId.length ? workflowId : null;
+    flowState.selectedWorkflow = normalized;
+    flowState.selectedNode = null;
+    viewMode = 'flows';
+    if (normalized && !state.panelOpen) setPanelOpen(true);
+    switchView();
+  }
+
+  function selectFlowNode(nodeId: string, clearWorkflow = false): void {
+    if (!dataFlows) return;
+    const hadWorkflow = Boolean(flowState.selectedWorkflow);
+    const activeWf =
+      !clearWorkflow && flowState.selectedWorkflow
+        ? dataFlows.workflows.find((wf) => wf.id === flowState.selectedWorkflow)
+        : null;
+    const dropsWorkflow =
+      (clearWorkflow && hadWorkflow) || Boolean(activeWf && !activeWf.nodes.includes(nodeId));
+    if (dropsWorkflow) {
+      flowState.selectedWorkflow = null;
+    }
+    const needsRedraw = viewMode !== 'flows' || dropsWorkflow;
+    viewMode = 'flows';
+    flowState.selectedNode = nodeId;
+    if (needsRedraw) {
+      switchView();
+      return;
+    }
+    applyFlowNodeSelection(nodeId);
+  }
+
+  function clearFlow(leave: boolean): void {
+    if (!cy || !dataFlows) return;
+    if (flowState.selectedNode || (cy.$(':selected').length > 0 && viewMode === 'flows')) {
+      flowState.selectedNode = null;
+      cy.elements().unselect();
+      cy.batch(() => {
+        cy?.elements().removeClass('df-dim df-upstream df-downstream df-edge-lit');
+        if (flowState.selectedWorkflow) cy?.edges('.df-edge').addClass('df-edge-lit');
+      });
+      setPanel(
+        flowState.selectedWorkflow
+          ? workflowDetailPanelHtml(dataFlows, flowState.selectedWorkflow, flowSourceCtx())
+          : flowOverviewPanelHtml(dataFlows),
+      );
+      flowChrome();
+    } else if (flowState.selectedWorkflow && leave) {
+      flowState.selectedWorkflow = null;
+      switchView();
+    }
+  }
+
+  function setViewMode(mode: ViewMode): void {
+    if (viewMode === mode) return;
+    viewMode = mode;
+    hideTooltip();
+    switchView();
+  }
+
+  function renderWorkflowCoverage(full = true): void {
+    if (!covSection) return;
+    const hasCov = Boolean(workflowCoverage);
+    const hasBlindSpots = Boolean(dataFlows?.blind_spots);
+    covSection.hidden = !hasCov && !hasBlindSpots;
+    if (covHost) {
+      if (!workflowCoverage) {
+        covHost.innerHTML = '';
+      } else if (full) {
+        covHost.innerHTML = workflowCoverageHtml(workflowCoverage, covState, flowSourceCtx());
+      } else {
+        const wrap = query('#qualityCoverageTableWrap');
+        if (wrap) wrap.innerHTML = workflowCoverageTableHtml(workflowCoverage, covState, flowSourceCtx());
+        setPressed('[data-cov-quadrant]', (btn) => btn.dataset.covQuadrant === covState.quadrant);
+      }
+    }
+    if (flowBlindSpotsHost) {
+      flowBlindSpotsHost.innerHTML = dataFlows?.blind_spots
+        ? workflowBlindSpotsHtml(dataFlows.blind_spots)
+        : '';
+    }
   }
 
   /**
@@ -454,6 +733,7 @@ export function init(root: HTMLElement): QualityDashboardHandle {
 
   /** Everything around the map that names the level, the module in focus and the colours. */
   function chrome(): void {
+    syncModeChrome();
     const legend = query('#qualityLegend');
     if (legend) legend.innerHTML = legendHtml(state);
     const breadcrumb = query('#qualityBreadcrumb');
@@ -469,7 +749,7 @@ export function init(root: HTMLElement): QualityDashboardHandle {
    * Only what changes is restyled.
    */
   function nameDots(): void {
-    if (!cy || !context) return;
+    if (!cy || !context || viewMode === 'flows') return;
     const activeCy = cy;
     const zoom = activeCy.zoom();
     namedZoom = zoom;
@@ -498,7 +778,7 @@ export function init(root: HTMLElement): QualityDashboardHandle {
   // While a zoom runs the names scale with the map; they are placed for the new zoom once it rests, or at once
   // when the zoom has doubled or halved since, so a long zoom never shows names more than twice their size.
   function scheduleNames(): void {
-    if (!cy || destroyed) return;
+    if (!cy || destroyed || viewMode === 'flows') return;
     if (namingTimer !== null) {
       clearTimeout(namingTimer);
       namingTimer = null;
@@ -525,6 +805,11 @@ export function init(root: HTMLElement): QualityDashboardHandle {
 
   function render(): void {
     if (!cy || !context) return;
+    syncModeChrome();
+    if (viewMode === 'flows') {
+      renderFlows();
+      return;
+    }
     cy.elements().remove();
     cy.add(mapElements(context, state, view()) as cytoscape.ElementDefinition[]);
     bounds = null;
@@ -569,12 +854,14 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     after?: () => void,
   ): void {
     if (!cy) return;
+    const modeChanged = viewMode !== 'code';
+    viewMode = 'code';
     const before = state.module;
     const levelChanged = level !== state.level;
     state.level = level;
     setModules(moduleId);
     // On Functions one module is drawn alone; none or several are shown among every function.
-    const redraw = levelChanged || (level === 'symbols' && state.module !== before);
+    const redraw = modeChanged || levelChanged || (level === 'symbols' && state.module !== before);
     if (redraw) {
       switchView(after);
       return;
@@ -588,6 +875,7 @@ export function init(root: HTMLElement): QualityDashboardHandle {
   /** What the viewport should frame: a selected dot and its neighbours, the modules in focus, or the whole map. */
   function fitTarget(): cytoscape.CollectionReturnValue | cytoscape.NodeCollection {
     if (!cy) throw new Error('Cytoscape instance is not initialized');
+    if (viewMode === 'flows') return cy.elements();
     const chosen = selected();
     if (state.level !== 'modules' && chosen && chosen.length) {
       return neighborhoodOf(chosen);
@@ -775,6 +1063,9 @@ export function init(root: HTMLElement): QualityDashboardHandle {
   function tooltipHtml(target: cytoscape.CollectionReturnValue): string {
     if (!context) return '';
     const data = target.data() as ElementDataRecord;
+    if (viewMode === 'flows' && dataFlows) {
+      return flowTooltipHtml(dataFlows, data);
+    }
     const report = context.report;
     const count = (number: number): string =>
       plural(number, 'function or class', 'functions and classes');
@@ -946,14 +1237,37 @@ export function init(root: HTMLElement): QualityDashboardHandle {
   const onRootClick = (event: MouseEvent): void => {
     if (!(event.target instanceof Element)) return;
     const target = event.target.closest<HTMLElement>(
-      '[data-select-module], [data-select-link], [data-select-function], [data-select-file], [data-select-clone], [data-show-functions], [data-go-level], [data-panel-level], [data-explorer-module], [data-explorer-pick], [data-level], [data-color-by], [data-zoom], [data-clear-selection], [data-hide-panel], [data-reset]',
+      '[data-view-mode], [data-flow-workflow], [data-flow-node], [data-flow-clear], [data-cov-quadrant], [data-cov-show-all], [data-select-module], [data-select-link], [data-select-function], [data-select-file], [data-select-clone], [data-show-functions], [data-go-level], [data-panel-level], [data-explorer-module], [data-explorer-pick], [data-level], [data-color-by], [data-zoom], [data-clear-selection], [data-hide-panel], [data-reset]',
     );
     if (!target || !cy || !context) return;
     event.preventDefault();
     const data = target.dataset;
     const inPanel = Boolean(target.closest('#qualityPanel'));
-    if (data.selectModule) {
-      go(inPanel ? state.level : 'modules', data.selectModule, frame);
+    const inMapSection = Boolean(target.closest('#qualityMapSection'));
+    if (isViewMode(data.viewMode)) {
+      setViewMode(data.viewMode);
+    } else if ('flowWorkflow' in data) {
+      selectFlowWorkflow(data.flowWorkflow ?? null);
+      if (!inMapSection) scrollToMap();
+    } else if (data.flowNode) {
+      selectFlowNode(data.flowNode, data.flowScope === 'all');
+      if (!inMapSection) scrollToMap();
+    } else if ('flowClear' in data) {
+      flowState.selectedWorkflow = null;
+      flowState.selectedNode = null;
+      viewMode = 'flows';
+      switchView();
+    } else if (isQuadrantFilter(data.covQuadrant)) {
+      const next = data.covQuadrant;
+      covState.quadrant =
+        next !== 'all' && next !== 'priority' && covState.quadrant === next ? 'all' : next;
+      covState.showAll = false;
+      renderWorkflowCoverage(false);
+    } else if ('covShowAll' in data) {
+      covState.showAll = true;
+      renderWorkflowCoverage(false);
+    } else if (data.selectModule) {
+      go(inPanel && viewMode === 'code' ? state.level : 'modules', data.selectModule, frame);
       if (!state.panelOpen) setPanelOpen(true);
     } else if (data.selectLink) {
       showEdge('modules', `link:${data.selectLink}`);
@@ -1037,6 +1351,25 @@ export function init(root: HTMLElement): QualityDashboardHandle {
   };
   root.addEventListener('click', onRootClick);
 
+  const onCovInput = (event: Event): void => {
+    if (!(event.target instanceof HTMLInputElement) || event.target.id !== 'qualityCoverageSearch') {
+      return;
+    }
+    covState.query = event.target.value;
+    covState.showAll = false;
+    renderWorkflowCoverage(false);
+  };
+  const onCovChange = (event: Event): void => {
+    if (!(event.target instanceof HTMLSelectElement) || event.target.id !== 'qualityCoverageModule') {
+      return;
+    }
+    covState.module = event.target.value;
+    covState.showAll = false;
+    renderWorkflowCoverage(false);
+  };
+  root.addEventListener('input', onCovInput);
+  root.addEventListener('change', onCovChange);
+
   const onEdgesToggleChange = (): void => {
     if (!edgesToggle) return;
     state.showEdges = edgesToggle.checked;
@@ -1091,7 +1424,7 @@ export function init(root: HTMLElement): QualityDashboardHandle {
       cy.resize();
       const target = fitTarget();
       cy.fit(target, fitPadding());
-      if (state.level === 'symbols' && cy.zoom() > MODULE_MAX_ZOOM) {
+      if (viewMode === 'code' && state.level === 'symbols' && cy.zoom() > MODULE_MAX_ZOOM) {
         cy.zoom(MODULE_MAX_ZOOM);
         cy.center(target);
       }
@@ -1160,6 +1493,7 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     const typing = target?.closest('select, textarea, input:not([type="checkbox"])');
     if (typing && typing !== search) return;
     if (state.expanded) setExpanded(false);
+    else if (viewMode === 'flows') clearFlow(true);
     else clear(true);
   };
   document.addEventListener('keydown', onDocumentKeydown);
@@ -1202,6 +1536,8 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     searchResults?.removeEventListener('mousedown', onSearchResultsMousedown);
     searchResults?.removeEventListener('click', onSearchResultsClick);
     root.removeEventListener('click', onRootClick);
+    root.removeEventListener('input', onCovInput);
+    root.removeEventListener('change', onCovChange);
     edgesToggle?.removeEventListener('change', onEdgesToggleChange);
     labelsToggle?.removeEventListener('change', onLabelsToggleChange);
     fitButton?.removeEventListener('click', onFitClick);
@@ -1248,6 +1584,9 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     const content = query('#qualityContent');
     if (content) content.hidden = false;
     context = createContext(data, state);
+    dataFlows = data.data_flows ?? null;
+    workflowCoverage = data.workflow_coverage ?? null;
+    viewMode = hasFlowData() ? 'flows' : 'code';
     // Without a report there is still a map: a local `quality.py map` measures nothing.
     const local = data.source === 'local';
     const commit = data.revision
@@ -1292,6 +1631,7 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     if (cleanupEl) cleanupEl.innerHTML = cleanupHtml(context);
     const blindSpotsEl = query('#qualityBlindSpots');
     if (blindSpotsEl) blindSpotsEl.innerHTML = blindSpotsHtml(context);
+    renderWorkflowCoverage(true);
 
     const cytoscapeFactory = window.cytoscape;
     if (!cytoscapeFactory || !mapElement) {
@@ -1299,7 +1639,7 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     }
     const activeCy = cytoscapeFactory({
       container: mapElement,
-      style: GRAPH_STYLE,
+      style: [...GRAPH_STYLE, ...DATA_FLOW_STYLE],
       minZoom: 0.15,
       maxZoom: 10,
       wheelSensitivity: 0.4,
@@ -1311,22 +1651,42 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     // background to a click; double-clicking it goes into it.
     activeCy.on('tap', (event) => {
       const target = event.target as cytoscape.Core | cytoscape.CollectionReturnValue;
+      if (viewMode === 'flows') {
+        if (isCyCore(target, activeCy) || target.data('kind') === 'df-col-header') {
+          clearFlow(false);
+        } else if (target.data('kind') === 'df-node') {
+          selectFlowNode(target.id());
+        } else if (target.data('kind') === 'df-edge') {
+          selectFlowEdge(target.id());
+        }
+        return;
+      }
       if (isCyCore(target, activeCy) || target.data('kind') === 'region') clear(false);
       else select(target);
     });
     activeCy.on('dbltap', 'node.module', (event) => {
+      if (viewMode !== 'code') return;
       const target = event.target as cytoscape.NodeSingular;
       go('files', target.id());
     });
     activeCy.on('dbltap', 'node.region', (event) => {
+      if (viewMode !== 'code') return;
       const target = event.target as cytoscape.NodeSingular;
       const regionId = String(target.data('region') ?? '');
       if (target.data('of') === 'file') showFunctionsOf(regionId);
       else go('symbols', regionId);
     });
     activeCy.on('dbltap', 'node.dot', (event) => {
+      if (viewMode !== 'code') return;
       const target = event.target as cytoscape.NodeSingular;
       if (target.data('kind') === 'file') showFunctionsOf(target.id());
+    });
+    activeCy.on('dbltap', 'node.df-node', (event) => {
+      if (viewMode !== 'flows') return;
+      const target = event.target as cytoscape.NodeSingular;
+      if (target.data('nodeKind') === 'workflow' && target.id().startsWith('trigger:')) {
+        selectFlowWorkflow(target.id().slice('trigger:'.length));
+      }
     });
     const hoverable = 'node.module, node.contract, node.dot, node.region, edge';
     activeCy.on('mouseover', hoverable, (event) => {
@@ -1334,6 +1694,14 @@ export function init(root: HTMLElement): QualityDashboardHandle {
       hoverStart(event.target as cytoscape.CollectionReturnValue);
     });
     activeCy.on('mouseout', hoverable, () => {
+      mapElement.style.cursor = '';
+      hoverEnd();
+    });
+    activeCy.on('mouseover', 'node.df-node', (event) => {
+      mapElement.style.cursor = 'pointer';
+      hoverStart(event.target as cytoscape.CollectionReturnValue);
+    });
+    activeCy.on('mouseout', 'node.df-node', () => {
       mapElement.style.cursor = '';
       hoverEnd();
     });

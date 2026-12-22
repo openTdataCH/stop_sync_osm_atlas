@@ -288,6 +288,89 @@ export interface CodeMap {
   links: CodeMapLink[];
 }
 
+export interface DataFlowNode {
+  id: string;
+  label: string;
+  column: "trigger" | "ui_engine" | "contract" | "service" | "store";
+  kind: "workflow" | "ui_module" | "engine_stage" | "http_route" | "cli_contract" | "service" | "table" | "file" | "export";
+  module?: string | null;
+  files?: string[];
+  queries?: string[];
+  guardrails?: string[];
+  hits?: number;
+}
+
+export interface DataFlowEdge {
+  id: string;
+  source: string;
+  target: string;
+  label: string;
+  kind: "ui_request" | "handler" | "db_read" | "db_write" | "file_read" | "file_write" | "async_task" | "pipeline_contract";
+  workflows: string[];
+  count: number;
+}
+
+export interface DataFlowStep {
+  id: string;
+  label: string;
+  nodes: string[];
+  edges: string[];
+}
+
+export interface DataFlowWorkflow {
+  id: string;
+  title: string;
+  group: "pipeline" | "ui";
+  steps: DataFlowStep[];
+  nodes: string[];
+  edges: string[];
+  files: string[];
+  duration_ms?: number | null;
+  status?: "pass" | "fail" | "unknown";
+}
+
+export interface DataFlowBlindSpots {
+  unexercised_routes: string[];
+  unexercised_tables: string[];
+  unexercised_files: string[];
+}
+
+export interface DataFlowReport {
+  schema_version: 1;
+  generated_at: string;
+  workflows: DataFlowWorkflow[];
+  nodes: DataFlowNode[];
+  edges: DataFlowEdge[];
+  hubs: string[];
+  blind_spots: DataFlowBlindSpots;
+}
+
+export interface WorkflowCoverageFile {
+  file: string;
+  module: string;
+  quadrant: "Q1_verified_core" | "Q2_under_guarded_live" | "Q3_defensive_guard" | "Q4_dead_or_unexercised";
+  e2e_lines_hit: number;
+  unit_lines_hit: number;
+  total_lines: number;
+  e2e_pct: number | null;
+  unit_pct: number | null;
+  workflows: string[];
+}
+
+export interface WorkflowCoverageSummary {
+  Q1_verified_core: number;
+  Q2_under_guarded_live: number;
+  Q3_defensive_guard: number;
+  Q4_dead_or_unexercised: number;
+}
+
+export interface WorkflowCoverageReport {
+  schema_version: 1;
+  generated_at: string;
+  summary: WorkflowCoverageSummary;
+  files: WorkflowCoverageFile[];
+}
+
 export type QualityApiResponse = ({
   available: false;
   revision: string | null;
@@ -305,6 +388,8 @@ export type QualityApiResponse = ({
   };
   report: QualityReport | null;
   code_map: CodeMap;
+  data_flows?: DataFlowReport | null;
+  workflow_coverage?: WorkflowCoverageReport | null;
 });
 
 // --- routes.schema.json ---
@@ -694,8 +779,106 @@ export interface StopData {
   lon?: number | null;
 }
 
+export interface OsmStopPopupData {
+  id: number | string;
+  sloid?: string | null;
+  stop_type: string;
+  match_type?: string | null;
+  is_osm_node: true;
+  atlas_lat?: number | null;
+  atlas_lon?: number | null;
+  atlas_business_org_abbr?: string | null;
+  atlas_operator?: string | null;
+  osm_lat?: number | null;
+  osm_lon?: number | null;
+  osm_network?: string | null;
+  osm_operator?: string | null;
+  osm_operator_wikidata?: string | null;
+  osm_network_wikidata?: string | null;
+  osm_public_transport?: string | null;
+  osm_railway?: string | null;
+  osm_amenity?: string | null;
+  osm_aerialway?: string | null;
+  distance_m?: number | null;
+  atlas_designation?: string | null;
+  atlas_designation_official?: string | null;
+  uic_ref?: string | null;
+  osm_node_id?: string | null;
+  osm_local_ref?: string | null;
+  osm_name?: string | null;
+  osm_uic_name?: string | null;
+  osm_uic_ref?: string | null;
+  has_atlas_duplicate?: boolean;
+  has_osm_duplicate?: boolean;
+  representative_sloid?: string | null;
+  duplicate_group_sloids?: string[] | null;
+  duplicate_group_node_ids?: string[] | null;
+  osm_node_type?: string | null;
+  osm_lifecycle?: string | null;
+  osm_tags?: Record<string, string | number | boolean | null> | null;
+  routes_gtfs?: RouteSummary[];
+  routes_osm?: RouteSummary[];
+  atlas_matches?: AtlasMatchRow[];
+  osm_group_partner?: OsmGroupPartner;
+  osm_two_sided_links?: OsmTwoSidedLink[];
+  problem?: string | null;
+  priority?: number | null;
+  stop_id?: number | null;
+  lat?: number | null;
+  lon?: number | null;
+}
+
+export interface AtlasStopPopupData {
+  id: number | string;
+  sloid?: string | null;
+  stop_type: string;
+  match_type?: string | null;
+  is_osm_node?: false;
+  atlas_lat?: number | null;
+  atlas_lon?: number | null;
+  atlas_business_org_abbr?: string | null;
+  atlas_operator?: string | null;
+  osm_lat?: number | null;
+  osm_lon?: number | null;
+  osm_network?: string | null;
+  osm_operator?: string | null;
+  osm_operator_wikidata?: string | null;
+  osm_network_wikidata?: string | null;
+  osm_public_transport?: string | null;
+  osm_railway?: string | null;
+  osm_amenity?: string | null;
+  osm_aerialway?: string | null;
+  distance_m?: number | null;
+  atlas_designation?: string | null;
+  atlas_designation_official?: string | null;
+  uic_ref?: string | null;
+  osm_node_id?: string | null;
+  osm_local_ref?: string | null;
+  osm_name?: string | null;
+  osm_uic_name?: string | null;
+  osm_uic_ref?: string | null;
+  has_atlas_duplicate?: boolean;
+  has_osm_duplicate?: boolean;
+  representative_sloid?: string | null;
+  duplicate_group_sloids?: string[] | null;
+  duplicate_group_node_ids?: string[] | null;
+  osm_node_type?: string | null;
+  osm_lifecycle?: string | null;
+  osm_tags?: Record<string, string | number | boolean | null> | null;
+  routes_gtfs?: RouteSummary[];
+  routes_osm?: RouteSummary[];
+  osm_matches?: OsmMatchRow[];
+  osm_group_partner?: OsmGroupPartner;
+  osm_two_sided_links?: OsmTwoSidedLink[];
+  problem?: string | null;
+  priority?: number | null;
+  stop_id?: number | null;
+  lat?: number | null;
+  lon?: number | null;
+}
+
 export interface StopPopupResponse {
-  stop: StopData;
+  stop: OsmStopPopupData | AtlasStopPopupData;
 }
 
 export interface FocusedStopResponse {

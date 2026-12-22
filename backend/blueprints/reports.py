@@ -3,6 +3,7 @@ from backend.models import StopsMatched, Problem, AtlasStop
 from backend.extensions import db, limiter
 from sqlalchemy.orm import joinedload
 from backend.queries.helpers import optimize_query_for_endpoint
+from backend.services.e2e_trace import record_file_io
 from backend.services.problem_filters import VISIBLE_PROBLEM_TYPES
 from backend.services.request_payload import read_request_payload
 from backend.services.time_utils import get_zurich_now
@@ -402,6 +403,7 @@ def export_download(task_id):
     task_info = get_completed_file(task_id)
     if not task_info or not os.path.exists(task_info['file_path']):
         return jsonify({"error": "File not found"}), 404
+    record_file_io('read', task_info['file_path'])
     # The type follows the name: .pdf or .csv.
     return send_file(task_info['file_path'], as_attachment=True, download_name=task_info['filename'])
 

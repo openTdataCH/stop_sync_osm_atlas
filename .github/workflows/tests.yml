@@ -1,17 +1,38 @@
 name: Quality
 on:
   push:
-    branches: [main]
-  pull_request:
+    tags:
+      - 'v*'
   workflow_dispatch:
+    inputs:
+      run_e2e:
+        description: 'Run Playwright E2E + pipeline workflow trace/coverage job'
+        type: boolean
+        default: true
+      run_quality:
+        description: 'Run full quality suite (pytest, Jest, PostGIS, coverage, flows, report)'
+        type: boolean
+        default: true
+      e2e_spec:
+        description: 'Optional Playwright spec filter (e.g. 02-main-map.spec.mjs) for fast targeted reruns'
+        type: string
+        default: ''
+      publish_evidence:
+        description: 'Publish quality/evidence.json and diagrams to quality-data release'
+        type: boolean
+        default: false
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   quality:
     name: Required quality
-    # The report counts the browser tests of the E2E job, also when they failed.
+    # Runs after E2E (even when E2E failed so both sets of diagnostics are visible in one run),
+    # and can also be dispatched on its own via workflow_dispatch (run_e2e=false).
     needs: e2e
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.run_quality) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -31,8 +52,8 @@ jobs:
           repository: openTdataCH/osm-public-transport-matcher
           ref: ${{ steps.engine.outputs.ref }}
           path: engine
-      - name: Download the browser test results
-        # Missing when the E2E job stopped before its tests ran; the report then says they have no results.
+      - name: Download the browser test results and E2E workflow traces
+        # Missing when the E2E job was skipped or stopped before its tests ran.
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
@@ -42,6 +63,9 @@ jobs:
         # The image and disposable PostGIS database of a local `make quality`.
         env:
           E2E_RESULTS: test-results/e2e-tests.xml
+          E2E_TRACE_DIR: test-results/e2e-trace
+          E2E_FRONTEND_COVERAGE: test-results/e2e-frontend-coverage.json
+          E2E_BACKEND_COVERAGE: test-results/e2e-backend-coverage.json
         run: make quality ENGINE_DIR="$GITHUB_WORKSPACE/engine"
       - name: Publish evidence, including failures
         if: always()
@@ -52,7 +76,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Set up Node for the documentation diagrams
-        if: always()
+        if: always() && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.publish_evidence))
         uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -61,7 +85,7 @@ jobs:
         # The documentation PDF needs the Mermaid diagrams as SVG files, and rendering them needs Node and a
         # browser. A site without them downloads the set of its commit, published below.
         id: diagrams
-        if: always()
+        if: always() && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.publish_evidence))
         run: |
           # The quality container mounts its own node_modules here, which leaves an empty folder owned by root.
           sudo rm -rf node_modules
@@ -70,14 +94,14 @@ jobs:
       - name: Publish the evidence and the diagrams for a site running this commit
         # A site running this commit downloads its files by the commit's ID. A release asset is public; a CI
         # artifact needs a token. Failed runs publish their evidence too: the dashboard shows what was measured.
-        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: always() && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.publish_evidence))
         env:
           GH_TOKEN: ${{ github.token }}
           DIAGRAMS_RENDERED: ${{ steps.diagrams.outcome == 'success' }}
         run: |
           gh release view quality-data > /dev/null 2>&1 || gh release create quality-data --prerelease \
             --title "Code quality evidence" \
-            --notes "Files for each commit of main, written by the Quality workflow: the evidence the code quality dashboard reads and the rendered diagrams of the documentation PDF. Not a software release."
+            --notes "Files written by the Quality workflow: the evidence (including auto-generated data flows and 4-quadrant coverage) the code quality dashboard reads, and the rendered diagrams of the documentation PDF. Not a software release."
           if [ -f quality/evidence.json ]; then
             cp quality/evidence.json "quality-$GITHUB_SHA.json"
             gh release upload quality-data "quality-$GITHUB_SHA.json" --clobber
@@ -86,9 +110,8 @@ jobs:
             (cd documentation/generated/diagrams && tar -czf "$GITHUB_WORKSPACE/diagrams-$GITHUB_SHA.tar.gz" mermaid-*.svg)
             gh release upload quality-data "diagrams-$GITHUB_SHA.tar.gz" --clobber
           fi
-          # Keep, of each kind, the newest 60 commits and every tagged commit: a release deployed later still finds
-          # its files.
-          git for-each-ref refs/tags --format='%(if)%(*objectname)%(then)%(*objectname)%(else)%(objectname)%(end)' \
+          # Keep, of each kind, the newest 60 commits and every release tag (v[0-9]*); temporary v_* tags prune normally.
+          git for-each-ref 'refs/tags/v[0-9]*' --format='%(if)%(*objectname)%(then)%(*objectname)%(else)%(objectname)%(end)' \
             | awk '{ print "quality-" $0 ".json"; print "diagrams-" $0 ".tar.gz" }' > "$RUNNER_TEMP/tagged.txt"
           gh release view quality-data --json assets \
             --jq '.assets | group_by(.name | split("-")[0]) | map(sort_by(.createdAt) | reverse | .[60:]) | flatten | .[].name' \
@@ -97,6 +120,7 @@ jobs:
 
   e2e:
     name: Playwright E2E
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_e2e }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The Playwright image already holds the browsers and the system libraries they need, so the job
@@ -178,21 +202,77 @@ jobs:
             fi
           done
           exit $missing
-      - name: Seed database and build quality map
-        # The pinned engine matches its Swiss example with the example's own GTFS feed. Unlike
-        # tests/fixtures/result-v1, the bundle has GTFS stop identities and a matched route (R-j25 with OSM
-        # relation 100), so every page, including a route map, has data.
+      - name: Seed database via traced Pipeline Workflows (P1–P3) and build initial quality map
+        # Runs the pinned engine on tests/fixtures/e2e-swiss (covering every stop topology, all 7 visible
+        # problem types, multi-stop & non-GTFS routes, and multiple operators), imports into PostGIS, and
+        # captures P1–P3 traces + backend pipeline coverage.
         run: |
-          examples="$GITHUB_WORKSPACE/engine/examples"
-          "$RUNNER_TEMP/engine-venv/bin/osm-public-transport-matcher" swiss \
-            --source "$examples/swiss/stops_ATLAS.csv" --osm "$examples/swiss/osm.xml" \
-            --processed "$examples/swiss/processed" --gtfs "$examples/swiss/gtfs" \
-            --output "$RUNNER_TEMP/e2e-bundle"
+          mkdir -p test-results/e2e-trace
           python backend/importing/init.py
           flask db upgrade
-          python -c "import sys; from pathlib import Path; from backend.importing.importer import import_bundle; import_bundle(Path(sys.argv[1]))" "$RUNNER_TEMP/e2e-bundle"
-          python scripts/quality.py map --engine-dir "$GITHUB_WORKSPACE/engine"
-      - name: Run Playwright E2E suite
+          python scripts/run_pipeline_workflows.py \
+            --engine-python "$RUNNER_TEMP/engine-venv/bin/python" \
+            --fixture "$GITHUB_WORKSPACE/tests/fixtures/e2e-swiss" \
+            --bundle-out "$RUNNER_TEMP/e2e-bundle" \
+            --trace-dir "$GITHUB_WORKSPACE/test-results/e2e-trace" \
+            --coverage-file "$GITHUB_WORKSPACE/test-results/.coverage-e2e.pipeline"
+          E2E_TRACE_DIR="$GITHUB_WORKSPACE/test-results/e2e-trace" \
+            python scripts/quality.py map --engine-dir "$GITHUB_WORKSPACE/engine"
+      - name: Run traced Playwright desktop workflows (W1–W11) and capture coverage
+        env:
+          E2E_TRACE: '1'
+          E2E_TRACE_DIR: test-results/e2e-trace
+          RATELIMIT_ENABLED: 'false'
+          E2E_SPEC: ${{ inputs.e2e_spec }}
+        run: |
+          python scripts/serve_traced.py \
+            --host 127.0.0.1 --port 5001 \
+            --trace-dir "$GITHUB_WORKSPACE/test-results/e2e-trace" \
+            --coverage-file "$GITHUB_WORKSPACE/test-results/.coverage-e2e.server" &
+          SERVER_PID=$!
+          stop_server() {
+            if kill -0 "$SERVER_PID" 2>/dev/null; then
+              kill -TERM "$SERVER_PID" 2>/dev/null || true
+              wait "$SERVER_PID" 2>/dev/null || true
+            fi
+          }
+          trap stop_server EXIT
+          for _ in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5001/ > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:5001/ > /dev/null
+          set +e
+          if [ -n "$E2E_SPEC" ]; then
+            npx playwright test --project=chromium-desktop "$E2E_SPEC"
+          else
+            npx playwright test --project=chromium-desktop
+          fi
+          DESKTOP_EXIT=$?
+          set -e
+          stop_server
+          node scripts/remap_e2e_coverage.mjs \
+            --trace-dir "$GITHUB_WORKSPACE/test-results/e2e-trace" \
+            --output "$GITHUB_WORKSPACE/test-results/e2e-frontend-coverage.json" || true
+          COV_FILES=()
+          for f in "$GITHUB_WORKSPACE/test-results/.coverage-e2e.pipeline" "$GITHUB_WORKSPACE/test-results/.coverage-e2e.server"; do
+            [ -f "$f" ] && COV_FILES+=("$f")
+          done
+          if [ "${#COV_FILES[@]}" -gt 0 ]; then
+            coverage combine --data-file="$GITHUB_WORKSPACE/test-results/.coverage-e2e" "${COV_FILES[@]}" || true
+            if [ -f "$GITHUB_WORKSPACE/test-results/.coverage-e2e" ]; then
+              coverage json --data-file="$GITHUB_WORKSPACE/test-results/.coverage-e2e" \
+                --show-contexts -o "$GITHUB_WORKSPACE/test-results/e2e-backend-coverage.json" || true
+            fi
+          fi
+          exit "$DESKTOP_EXIT"
+      - name: Run mobile layout smoke suite (Chromium + WebKit)
+        if: ${{ !cancelled() && !inputs.e2e_spec }}
+        env:
+          RATELIMIT_ENABLED: 'false'
+          PLAYWRIGHT_JUNIT_OUTPUT: test-results/e2e-mobile.xml
         run: |
           gunicorn -w 2 -b 127.0.0.1:5001 backend.app:app &
           SERVER_PID=$!
@@ -204,13 +284,17 @@ jobs:
             sleep 1
           done
           curl -sf http://127.0.0.1:5001/ > /dev/null
-          npm run test:e2e:all
-      - name: Keep the test results for the quality report
+          npx playwright test --project=chromium-mobile --project=webkit-mobile
+      - name: Keep the test results, traces and E2E coverage for the quality report
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: e2e-tests-${{ github.sha }}
-          path: test-results/e2e-tests.xml
+          path: |
+            test-results/e2e-tests.xml
+            test-results/e2e-trace/
+            test-results/e2e-frontend-coverage.json
+            test-results/e2e-backend-coverage.json
           if-no-files-found: ignore
           retention-days: 1
       - name: Upload Playwright report on failure

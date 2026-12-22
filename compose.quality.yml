@@ -28,6 +28,9 @@ services:
       ENGINE_DIR: /workspace/engine
       # The Playwright JUnit file, relative to the app checkout; CI sets it.
       E2E_RESULTS: ${E2E_RESULTS:-}
+      E2E_TRACE_DIR: ${E2E_TRACE_DIR:-}
+      E2E_FRONTEND_COVERAGE: ${E2E_FRONTEND_COVERAGE:-}
+      E2E_BACKEND_COVERAGE: ${E2E_BACKEND_COVERAGE:-}
       GIT_CONFIG_COUNT: '2'
       GIT_CONFIG_KEY_0: safe.directory
       GIT_CONFIG_VALUE_0: /workspace/app

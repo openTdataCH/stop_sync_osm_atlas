@@ -36,7 +36,19 @@
             { "type": "null" }
           ]
         },
-        "code_map": { "$ref": "#/$defs/CodeMap" }
+        "code_map": { "$ref": "#/$defs/CodeMap" },
+        "data_flows": {
+          "oneOf": [
+            { "$ref": "#/$defs/DataFlowReport" },
+            { "type": "null" }
+          ]
+        },
+        "workflow_coverage": {
+          "oneOf": [
+            { "$ref": "#/$defs/WorkflowCoverageReport" },
+            { "type": "null" }
+          ]
+        }
       },
       "additionalProperties": false
     }
@@ -293,6 +305,116 @@
         "symbol_links": { "type": "array", "items": { "$ref": "#/$defs/CodeMapLink" } },
         "blind_spots": { "$ref": "#/$defs/CodeMapBlindSpots" },
         "links": { "type": "array", "items": { "$ref": "#/$defs/CodeMapLink" } }
+      }
+    },
+    "DataFlowNode": {
+      "type": "object",
+      "required": ["id", "label", "column", "kind"],
+      "properties": {
+        "id": { "type": "string" },
+        "label": { "type": "string" },
+        "column": { "enum": ["trigger", "ui_engine", "contract", "service", "store"] },
+        "kind": { "enum": ["workflow", "ui_module", "engine_stage", "http_route", "cli_contract", "service", "table", "file", "export"] },
+        "module": { "type": ["string", "null"] },
+        "files": { "type": "array", "items": { "type": "string" } },
+        "queries": { "type": "array", "items": { "type": "string" } },
+        "guardrails": { "type": "array", "items": { "type": "string" } },
+        "hits": { "type": "integer" }
+      }
+    },
+    "DataFlowEdge": {
+      "type": "object",
+      "required": ["id", "source", "target", "label", "kind", "workflows", "count"],
+      "properties": {
+        "id": { "type": "string" },
+        "source": { "type": "string" },
+        "target": { "type": "string" },
+        "label": { "type": "string" },
+        "kind": { "enum": ["ui_request", "handler", "db_read", "db_write", "file_read", "file_write", "async_task", "pipeline_contract"] },
+        "workflows": { "type": "array", "items": { "type": "string" } },
+        "count": { "type": "integer" }
+      }
+    },
+    "DataFlowStep": {
+      "type": "object",
+      "required": ["id", "label", "nodes", "edges"],
+      "properties": {
+        "id": { "type": "string" },
+        "label": { "type": "string" },
+        "nodes": { "type": "array", "items": { "type": "string" } },
+        "edges": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "DataFlowWorkflow": {
+      "type": "object",
+      "required": ["id", "title", "group", "steps", "nodes", "edges", "files"],
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "group": { "enum": ["pipeline", "ui"] },
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/DataFlowStep" } },
+        "nodes": { "type": "array", "items": { "type": "string" } },
+        "edges": { "type": "array", "items": { "type": "string" } },
+        "files": { "type": "array", "items": { "type": "string" } },
+        "duration_ms": { "type": ["number", "null"] },
+        "status": { "enum": ["pass", "fail", "unknown"] }
+      }
+    },
+    "DataFlowBlindSpots": {
+      "type": "object",
+      "required": ["unexercised_routes", "unexercised_tables", "unexercised_files"],
+      "properties": {
+        "unexercised_routes": { "type": "array", "items": { "type": "string" } },
+        "unexercised_tables": { "type": "array", "items": { "type": "string" } },
+        "unexercised_files": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "DataFlowReport": {
+      "type": "object",
+      "required": ["schema_version", "generated_at", "workflows", "nodes", "edges", "hubs", "blind_spots"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "generated_at": { "type": "string" },
+        "workflows": { "type": "array", "items": { "$ref": "#/$defs/DataFlowWorkflow" } },
+        "nodes": { "type": "array", "items": { "$ref": "#/$defs/DataFlowNode" } },
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/DataFlowEdge" } },
+        "hubs": { "type": "array", "items": { "type": "string" } },
+        "blind_spots": { "$ref": "#/$defs/DataFlowBlindSpots" }
+      }
+    },
+    "WorkflowCoverageFile": {
+      "type": "object",
+      "required": ["file", "module", "quadrant", "e2e_lines_hit", "unit_lines_hit", "total_lines", "e2e_pct", "unit_pct", "workflows"],
+      "properties": {
+        "file": { "type": "string" },
+        "module": { "type": "string" },
+        "quadrant": { "enum": ["Q1_verified_core", "Q2_under_guarded_live", "Q3_defensive_guard", "Q4_dead_or_unexercised"] },
+        "e2e_lines_hit": { "type": "integer" },
+        "unit_lines_hit": { "type": "integer" },
+        "total_lines": { "type": "integer" },
+        "e2e_pct": { "type": ["number", "null"] },
+        "unit_pct": { "type": ["number", "null"] },
+        "workflows": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "WorkflowCoverageSummary": {
+      "type": "object",
+      "required": ["Q1_verified_core", "Q2_under_guarded_live", "Q3_defensive_guard", "Q4_dead_or_unexercised"],
+      "properties": {
+        "Q1_verified_core": { "type": "integer" },
+        "Q2_under_guarded_live": { "type": "integer" },
+        "Q3_defensive_guard": { "type": "integer" },
+        "Q4_dead_or_unexercised": { "type": "integer" }
+      }
+    },
+    "WorkflowCoverageReport": {
+      "type": "object",
+      "required": ["schema_version", "generated_at", "summary", "files"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "generated_at": { "type": "string" },
+        "summary": { "$ref": "#/$defs/WorkflowCoverageSummary" },
+        "files": { "type": "array", "items": { "$ref": "#/$defs/WorkflowCoverageFile" } }
       }
     }
   }
