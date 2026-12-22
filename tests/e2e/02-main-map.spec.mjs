@@ -3,6 +3,7 @@ import {
   attachRuntimeGuards,
   assertOpenOverlaysUnobstructed,
   assertPopupMatchesLookup,
+  clickInViewportMarker,
   discoverTopologySamples,
   fetchLookup,
   publicOsmParam,
@@ -80,16 +81,25 @@ test.describe('W2 & W3: Main map filters, search, permalinks & multi-stop popup 
 
           await page.locator('#problemsDropdown').click();
           const distanceBox = page.locator('#problemType-distance');
+          const attributesBox = page.locator('#problemType-attributes');
+          const priority1Box = page.locator('#problemPriority-1');
           await expect(distanceBox).toBeVisible();
           await assertOpenOverlaysUnobstructed(page, 'main map problems dropdown');
+          // Select 3 filters (> inlineLimit of 2) so the collapsible summary row & #clearAllFilters appear.
           await distanceBox.check();
+          await attributesBox.check();
+          await priority1Box.check();
           await expect(page).toHaveURL(/problem_type=distance/);
+          await expect(page).toHaveURL(/priority=1/);
 
           const clearAll = page.locator('#clearAllFilters');
           await expect(clearAll).toBeVisible();
           await clearAll.click();
           await expect(distanceBox).not.toBeChecked();
+          await expect(attributesBox).not.toBeChecked();
+          await expect(priority1Box).not.toBeChecked();
           await expect(page).not.toHaveURL(/problem_type=distance/);
+          await expect(page).not.toHaveURL(/priority=1/);
           await page.keyboard.press('Escape');
         });
 
@@ -262,14 +272,14 @@ test.describe('W2 & W3: Main map filters, search, permalinks & multi-stop popup 
           expect(atlasPopup.seeMatchesCount).toBeGreaterThanOrEqual(2);
 
           // Also verify direct zoom-19 map marker clicking opens a valid popup matching /api/lookup.
+          // OSM markers display 'P' (platform), 'S' (railway_station), or 'O' (stop_position/other).
           const anchor = inspected[0];
           if (anchor.osm_lat != null && anchor.osm_lon != null) {
             await page.goto(`/#map=19/${anchor.osm_lat}/${anchor.osm_lon}`, { waitUntil: 'load' });
-            const osmMarker = page
-              .locator('#map .leaflet-marker-icon.custom-div-icon', { hasText: 'O' })
-              .first();
-            await expect(osmMarker).toBeVisible({ timeout: 15_000 });
-            await osmMarker.click();
+            const osmMarkers = page.locator('#map .leaflet-marker-icon.custom-div-icon', {
+              hasText: /^[POS]$/,
+            });
+            await clickInViewportMarker(page, page.locator('#map'), osmMarkers);
             const markerPopup = await readOpenPopup(page);
             expect(markerPopup.rows['Node ID']).toBeTruthy();
             const markerLookup = await fetchLookup(

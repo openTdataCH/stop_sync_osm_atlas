@@ -291,10 +291,12 @@ test.describe('W7–W11: Operators, Analytics, Exports, Docs & Quality dashboard
       await workflowStep(page, 'W10', 'W10.2', 'Partial page navigation updates slug and content', async () => {
         const docsRoot = page.locator('#docsPage');
         const initialSlug = await docsRoot.getAttribute('data-active-slug');
+        const initialPath = new URL(page.url()).pathname;
         const nextLink = page.locator('#docs-next');
         if (await nextLink.isVisible().catch(() => false)) {
           await nextLink.click();
           await expect(docsRoot).not.toHaveAttribute('data-active-slug', initialSlug || '');
+          await expect.poll(() => new URL(page.url()).pathname).not.toBe(initialPath);
           await expect(page.locator('#docs-content-html')).not.toBeEmpty();
         }
       });

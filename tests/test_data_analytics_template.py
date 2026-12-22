@@ -222,7 +222,7 @@ def test_sections_follow_the_navigation_and_name_their_units():
         assert soup.find(id=anchor) is not None
     assert "4 unmatched elements" in html
     assert "2 stop units have no matched element." in html
-    assert html.count("Linked line pairs") == 1
+    assert html.count(">Linked line pairs<") == 1
     assert "linked to several" not in html
     assert "2 / 4 public transport lines" in html
     assert "Route problems" not in html

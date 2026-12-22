@@ -323,11 +323,61 @@ export async function assertLayoutInvariants(page, contextLabel = '') {
 }
 
 /**
+ * Finds and clicks a Leaflet marker whose bounding box lies inside both its map container
+ * and the browser viewport (Leaflet keeps off-screen markers in the DOM inside overflow:hidden panes).
+ */
+export async function clickInViewportMarker(page, containerLocator, markerLocator, timeout = 15_000) {
+  await containerLocator.scrollIntoViewIfNeeded();
+  let chosenIndex = -1;
+  await expect
+    .poll(
+      async () => {
+        const containerBox = await containerLocator.boundingBox();
+        if (!containerBox) return -1;
+        const viewport = page.viewportSize() || { width: 1280, height: 800 };
+        const minX = Math.max(containerBox.x + 4, 4);
+        const maxX = Math.min(containerBox.x + containerBox.width - 4, viewport.width - 4);
+        const minY = Math.max(containerBox.y + 4, 4);
+        const maxY = Math.min(containerBox.y + containerBox.height - 4, viewport.height - 4);
+
+        const count = await markerLocator.count();
+        for (let i = 0; i < count; i += 1) {
+          const box = await markerLocator.nth(i).boundingBox().catch(() => null);
+          if (!box || box.width <= 0 || box.height <= 0) continue;
+          const cx = box.x + box.width / 2;
+          const cy = box.y + box.height / 2;
+          if (cx >= minX && cx <= maxX && cy >= minY && cy <= maxY) {
+            chosenIndex = i;
+            return i;
+          }
+        }
+        return -1;
+      },
+      { timeout, message: 'Expected at least one Leaflet marker inside the visible map container' },
+    )
+    .toBeGreaterThanOrEqual(0);
+
+  await markerLocator.nth(chosenIndex).click();
+}
+
+/**
  * Parses the currently visible `.leaflet-popup-content` into structured fields for bijection checks.
  */
 export async function readOpenPopup(page, scopeSelector = '.leaflet-popup-content') {
   const popup = page.locator(scopeSelector).first();
   await expect(popup).toBeVisible({ timeout: 15_000 });
+  await expect
+    .poll(
+      async () =>
+        popup.evaluate((root) => {
+          const text = (root.textContent || '').trim();
+          return Boolean(
+            root.querySelector('table.popup-table tr, h5') && !/^Loading\b/i.test(text),
+          );
+        }),
+      { timeout: 15_000, message: `Timed out waiting for popup content in ${scopeSelector}` },
+    )
+    .toBe(true);
   return popup.evaluate((root) => {
     const initialView = root.querySelector('.popup-initial-view');
     const unifiedView = root.querySelector('.popup-unified-view');

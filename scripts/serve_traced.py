@@ -38,11 +38,14 @@ def main() -> None:
         import coverage
 
         args.coverage_file.parent.mkdir(parents=True, exist_ok=True)
+        if args.coverage_file.exists():
+            args.coverage_file.unlink()
         cov = coverage.Coverage(
             branch=True,
             source=['backend'],
             data_file=str(args.coverage_file),
         )
+        cov.erase()
         cov.start()
 
     from werkzeug.serving import make_server

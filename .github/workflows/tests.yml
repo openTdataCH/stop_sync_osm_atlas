@@ -58,14 +58,14 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: e2e-tests-${{ github.sha }}
-          path: test-results
+          path: e2e-artifacts
       - name: Run required checks and generate evidence
         # The image and disposable PostGIS database of a local `make quality`.
         env:
-          E2E_RESULTS: test-results/e2e-tests.xml
-          E2E_TRACE_DIR: test-results/e2e-trace
-          E2E_FRONTEND_COVERAGE: test-results/e2e-frontend-coverage.json
-          E2E_BACKEND_COVERAGE: test-results/e2e-backend-coverage.json
+          E2E_RESULTS: e2e-artifacts/e2e-tests.xml
+          E2E_TRACE_DIR: e2e-artifacts/e2e-trace
+          E2E_FRONTEND_COVERAGE: e2e-artifacts/e2e-frontend-coverage.json
+          E2E_BACKEND_COVERAGE: e2e-artifacts/e2e-backend-coverage.json
         run: make quality ENGINE_DIR="$GITHUB_WORKSPACE/engine"
       - name: Publish evidence, including failures
         if: always()
@@ -205,30 +205,32 @@ jobs:
       - name: Seed database via traced Pipeline Workflows (P1–P3) and build initial quality map
         # Runs the pinned engine on tests/fixtures/e2e-swiss (covering every stop topology, all 7 visible
         # problem types, multi-stop & non-GTFS routes, and multiple operators), imports into PostGIS, and
-        # captures P1–P3 traces + backend pipeline coverage.
+        # captures P1–P3 traces + backend pipeline coverage in e2e-artifacts/ (outside Playwright's
+        # test-results/ outputDir, which Playwright wipes at the start of every invocation).
         run: |
-          mkdir -p test-results/e2e-trace
+          mkdir -p e2e-artifacts/e2e-trace
           python backend/importing/init.py
           flask db upgrade
           python scripts/run_pipeline_workflows.py \
             --engine-python "$RUNNER_TEMP/engine-venv/bin/python" \
             --fixture "$GITHUB_WORKSPACE/tests/fixtures/e2e-swiss" \
             --bundle-out "$RUNNER_TEMP/e2e-bundle" \
-            --trace-dir "$GITHUB_WORKSPACE/test-results/e2e-trace" \
-            --coverage-file "$GITHUB_WORKSPACE/test-results/.coverage-e2e.pipeline"
-          E2E_TRACE_DIR="$GITHUB_WORKSPACE/test-results/e2e-trace" \
+            --trace-dir "$GITHUB_WORKSPACE/e2e-artifacts/e2e-trace" \
+            --coverage-file "$GITHUB_WORKSPACE/e2e-artifacts/.coverage-e2e.pipeline"
+          E2E_TRACE_DIR="$GITHUB_WORKSPACE/e2e-artifacts/e2e-trace" \
             python scripts/quality.py map --engine-dir "$GITHUB_WORKSPACE/engine"
       - name: Run traced Playwright desktop workflows (W1–W11) and capture coverage
         env:
           E2E_TRACE: '1'
-          E2E_TRACE_DIR: test-results/e2e-trace
+          E2E_TRACE_DIR: e2e-artifacts/e2e-trace
+          PLAYWRIGHT_JUNIT_OUTPUT: e2e-artifacts/e2e-tests.xml
           RATELIMIT_ENABLED: 'false'
           E2E_SPEC: ${{ inputs.e2e_spec }}
         run: |
           python scripts/serve_traced.py \
             --host 127.0.0.1 --port 5001 \
-            --trace-dir "$GITHUB_WORKSPACE/test-results/e2e-trace" \
-            --coverage-file "$GITHUB_WORKSPACE/test-results/.coverage-e2e.server" &
+            --trace-dir "$GITHUB_WORKSPACE/e2e-artifacts/e2e-trace" \
+            --coverage-file "$GITHUB_WORKSPACE/e2e-artifacts/.coverage-e2e.server" &
           SERVER_PID=$!
           stop_server() {
             if kill -0 "$SERVER_PID" 2>/dev/null; then
@@ -254,17 +256,17 @@ jobs:
           set -e
           stop_server
           node scripts/remap_e2e_coverage.mjs \
-            --trace-dir "$GITHUB_WORKSPACE/test-results/e2e-trace" \
-            --output "$GITHUB_WORKSPACE/test-results/e2e-frontend-coverage.json" || true
-          COV_FILES=()
-          for f in "$GITHUB_WORKSPACE/test-results/.coverage-e2e.pipeline" "$GITHUB_WORKSPACE/test-results/.coverage-e2e.server"; do
-            [ -f "$f" ] && COV_FILES+=("$f")
+            --trace-dir "$GITHUB_WORKSPACE/e2e-artifacts/e2e-trace" \
+            --output "$GITHUB_WORKSPACE/e2e-artifacts/e2e-frontend-coverage.json" || true
+          set --
+          for f in "$GITHUB_WORKSPACE/e2e-artifacts/.coverage-e2e.pipeline" "$GITHUB_WORKSPACE/e2e-artifacts/.coverage-e2e.server"; do
+            [ -f "$f" ] && set -- "$@" "$f"
           done
-          if [ "${#COV_FILES[@]}" -gt 0 ]; then
-            coverage combine --data-file="$GITHUB_WORKSPACE/test-results/.coverage-e2e" "${COV_FILES[@]}" || true
-            if [ -f "$GITHUB_WORKSPACE/test-results/.coverage-e2e" ]; then
-              coverage json --data-file="$GITHUB_WORKSPACE/test-results/.coverage-e2e" \
-                --show-contexts -o "$GITHUB_WORKSPACE/test-results/e2e-backend-coverage.json" || true
+          if [ "$#" -gt 0 ]; then
+            coverage combine --data-file="$GITHUB_WORKSPACE/e2e-artifacts/.coverage-e2e" "$@" || true
+            if [ -f "$GITHUB_WORKSPACE/e2e-artifacts/.coverage-e2e" ]; then
+              coverage json --data-file="$GITHUB_WORKSPACE/e2e-artifacts/.coverage-e2e" \
+                --show-contexts -o "$GITHUB_WORKSPACE/e2e-artifacts/e2e-backend-coverage.json" || true
             fi
           fi
           exit "$DESKTOP_EXIT"
@@ -272,7 +274,7 @@ jobs:
         if: ${{ !cancelled() && !inputs.e2e_spec }}
         env:
           RATELIMIT_ENABLED: 'false'
-          PLAYWRIGHT_JUNIT_OUTPUT: test-results/e2e-mobile.xml
+          PLAYWRIGHT_JUNIT_OUTPUT: e2e-artifacts/e2e-mobile.xml
         run: |
           gunicorn -w 2 -b 127.0.0.1:5001 backend.app:app &
           SERVER_PID=$!
@@ -291,10 +293,10 @@ jobs:
         with:
           name: e2e-tests-${{ github.sha }}
           path: |
-            test-results/e2e-tests.xml
-            test-results/e2e-trace/
-            test-results/e2e-frontend-coverage.json
-            test-results/e2e-backend-coverage.json
+            e2e-artifacts/e2e-tests.xml
+            e2e-artifacts/e2e-trace/
+            e2e-artifacts/e2e-frontend-coverage.json
+            e2e-artifacts/e2e-backend-coverage.json
           if-no-files-found: ignore
           retention-days: 1
       - name: Upload Playwright report on failure
@@ -305,4 +307,5 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            e2e-artifacts/
           if-no-files-found: ignore

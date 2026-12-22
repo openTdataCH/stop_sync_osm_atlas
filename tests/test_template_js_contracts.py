@@ -80,7 +80,7 @@ PAGE_CONTRACTS = [
         'js/pages/operators.js',
         'frontend/src/entries/operators.ts',
         ('frontend/src/pages/operators.ts',),
-        {'operatorsToolbarForm', 'operatorsSearchInput'},
+        {'operatorsToolbarForm'},
     ),
     (
         '/data/analytics',

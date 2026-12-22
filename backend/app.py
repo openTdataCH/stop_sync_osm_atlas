@@ -94,8 +94,11 @@ def create_app():
     if engine_options:
         app.config['SQLALCHEMY_ENGINE_OPTIONS'] = engine_options
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-    if os.getenv('RATELIMIT_ENABLED', '').strip().lower() in ('0', 'false', 'no'):
-        app.config['RATELIMIT_ENABLED'] = False
+    # Always set explicitly because Flask-Limiter's singleton init_app() falls
+    # back to its previous `self.enabled` value when the config key is omitted.
+    app.config['RATELIMIT_ENABLED'] = (
+        os.getenv('RATELIMIT_ENABLED', '').strip().lower() not in ('0', 'false', 'no')
+    )
 
     logging.getLogger('werkzeug').setLevel(logging.WARNING)
     engine_docs = engine_dir() / 'documentation'
@@ -106,6 +109,7 @@ def create_app():
         )
 
     db.init_app(app)
+    limiter.enabled = app.config['RATELIMIT_ENABLED']
     limiter.init_app(app)
     migrate.init_app(app, db)
 

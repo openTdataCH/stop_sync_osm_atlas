@@ -138,6 +138,20 @@ def test_flask_request_tracing_propagates_headers_and_resets_context(monkeypatch
     app.config['TESTING'] = True
     assert app.config['RATELIMIT_ENABLED'] is False
 
+    # Confirm a subsequent app without RATELIMIT_ENABLED=false re-enables rate limiting
+    # on the module-global Flask-Limiter singleton.
+    from backend.extensions import limiter
+
+    assert limiter.enabled is False
+    monkeypatch.delenv('RATELIMIT_ENABLED', raising=False)
+    re_enabled_app = create_app()
+    assert re_enabled_app.config['RATELIMIT_ENABLED'] is True
+    assert limiter.enabled is True
+
+    monkeypatch.setenv('RATELIMIT_ENABLED', 'false')
+    app = create_app()
+    app.config['TESTING'] = True
+
     client = app.test_client()
     response = client.get(
         '/api/exports/task-99/progress',

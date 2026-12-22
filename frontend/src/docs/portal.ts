@@ -723,6 +723,8 @@ export function initDocsPortal(rootEl?: HTMLElement | null): DocsPortalHandle {
       if (header && typeof payload.header_html === 'string') {
         header.innerHTML = payload.header_html;
       }
+      root.dataset.activeSlug = payload.active_slug || '';
+      root.dataset.activeSection = payload.active_section || '';
       sidebar.markActive(payload.active_slug || '', payload.active_section || '');
       if (nav) renderNav(nav, payload.prev_page, payload.next_page, docsRoot);
       toc.build();

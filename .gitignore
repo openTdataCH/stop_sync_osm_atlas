@@ -55,6 +55,7 @@ npm-debug.log
 coverage/
 playwright-report/
 test-results/
+e2e-artifacts/
 
 # Compiled frontend TypeScript bundles (built by esbuild from frontend/src/)
 static/js/

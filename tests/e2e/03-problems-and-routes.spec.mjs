@@ -4,6 +4,7 @@ import {
   attachRuntimeGuards,
   assertOpenOverlaysUnobstructed,
   assertPopupMatchesLookup,
+  clickInViewportMarker,
   fetchLookup,
   publicOsmParam,
   readOpenPopup,
@@ -12,17 +13,40 @@ import {
   workflowStep,
 } from './helpers.mjs';
 
-function assertPopupMatchesUrl(popup, currentUrl) {
-  const params = new URL(currentUrl).searchParams;
-  const urlSloid = params.get('sloid');
-  const urlOsm = params.get('osm');
-  if (popup.rows['Node ID'] && urlOsm) {
-    expect(popup.rows['Node ID']).toBe(storedOsmId(urlOsm));
-  } else if (popup.rows.SLOID && urlSloid) {
-    expect(popup.rows.SLOID).toBe(urlSloid);
-  } else {
-    expect(urlSloid || urlOsm, 'Problems URL should carry sloid or osm focus param').toBeTruthy();
-  }
+async function waitForPopupMatchingUrl(page, scopeSelector = '#problemMap .leaflet-popup-content') {
+  await expect
+    .poll(
+      async () => {
+        const params = new URL(page.url()).searchParams;
+        const urlSloid = params.get('sloid');
+        const urlOsm = params.get('osm');
+        if (!urlSloid && !urlOsm) return false;
+        const expectedNode = urlOsm ? storedOsmId(urlOsm) : null;
+        return page.locator(scopeSelector).evaluateAll(
+          (roots, expected) =>
+            roots.some((root) => {
+              const text = (root.textContent || '').trim();
+              if (!text || /^Loading\b/i.test(text)) return false;
+              const rows = {};
+              for (const tr of root.querySelectorAll('table.popup-table tr')) {
+                const th = tr.querySelector('th');
+                const tds = Array.from(tr.querySelectorAll('td'));
+                if (th && tds.length > 0) {
+                  rows[th.textContent.replace(/:$/, '').trim()] = tds.map((td) => td.textContent.trim()).join(' | ');
+                } else if (tds.length >= 2) {
+                  rows[tds[0].textContent.replace(/:$/, '').trim()] = tds[1].textContent.trim();
+                }
+              }
+              if (expected.nodeId && rows['Node ID'] === expected.nodeId) return true;
+              if (expected.sloid && rows.SLOID === expected.sloid) return true;
+              return false;
+            }),
+          { sloid: urlSloid, nodeId: expectedNode },
+        );
+      },
+      { timeout: 15_000, message: 'Timed out waiting for /problems popup to sync with URL focus stop' },
+    )
+    .toBe(true);
 }
 
 test.describe('W4, W5 & W6: Problems triage, Route browser & GTFS-SLOID map', () => {
@@ -80,8 +104,8 @@ test.describe('W4, W5 & W6: Problems triage, Route browser & GTFS-SLOID map', ()
             timeout: 15_000,
           });
           const entry1Display = (await page.locator('#problemTypeDisplay').textContent())?.trim() || '';
-          const entry1Popup = await readOpenPopup(page, '#problemMap .leaflet-popup-content');
-          assertPopupMatchesUrl(entry1Popup, page.url());
+          const entry1Url = page.url();
+          await waitForPopupMatchingUrl(page);
 
           const nextBtn = page.locator('#nextProblemBtn');
           if (await nextBtn.isEnabled()) {
@@ -89,13 +113,14 @@ test.describe('W4, W5 & W6: Problems triage, Route browser & GTFS-SLOID map', ()
             await expect(page.locator('#problemTypeDisplay')).not.toHaveText(entry1Display, {
               timeout: 10_000,
             });
-            const entry2Popup = await readOpenPopup(page, '#problemMap .leaflet-popup-content');
-            assertPopupMatchesUrl(entry2Popup, page.url());
+            await expect.poll(() => page.url(), { timeout: 10_000 }).not.toBe(entry1Url);
+            await waitForPopupMatchingUrl(page);
 
             await page.locator('#prevProblemBtn').click();
             await expect(page.locator('#problemTypeDisplay')).toHaveText(entry1Display, {
               timeout: 10_000,
             });
+            await waitForPopupMatchingUrl(page);
           }
         });
 
@@ -224,11 +249,13 @@ test.describe('W4, W5 & W6: Problems triage, Route browser & GTFS-SLOID map', ()
             await page.waitForTimeout(250);
           }
 
-          // Zoom in until labeled DOM markers appear (zoom >= 18) so we can click a real stop marker.
+          // Zoom in until labeled DOM markers appear (zoom >= 18), then re-center on the first
+          // comparison row (if present) and click a marker that is actually inside routeMap's viewport.
+          await routeMap.scrollIntoViewIfNeeded();
           const markers = routeMap.locator('.leaflet-marker-icon.custom-div-icon');
           const zoomIn = routeMap.locator('.leaflet-control-zoom-in');
           for (let clicks = 0; clicks < 7; clicks += 1) {
-            if ((await markers.count()) > 0 && (await markers.first().isVisible().catch(() => false))) {
+            if ((await markers.count()) > 0) {
               break;
             }
             if (await zoomIn.isVisible().catch(() => false)) {
@@ -236,9 +263,12 @@ test.describe('W4, W5 & W6: Problems triage, Route browser & GTFS-SLOID map', ()
               await page.waitForTimeout(200);
             }
           }
+          if (await firstRow.isVisible().catch(() => false)) {
+            await firstRow.click();
+            await page.waitForTimeout(250);
+          }
 
-          await expect(markers.first()).toBeVisible({ timeout: 10_000 });
-          await markers.first().click();
+          await clickInViewportMarker(page, routeMap, markers, 15_000);
 
           routePopup = await readOpenPopup(page, '.route-card__map .leaflet-popup-content');
           routeViewType = routePopup.rows['Node ID'] ? 'osm' : 'atlas';
@@ -317,7 +347,9 @@ test.describe('W4, W5 & W6: Problems triage, Route browser & GTFS-SLOID map', ()
 
           await page.locator('#routesGtfsStopIdSloidSearchInput').fill(queryValue);
           await page.locator('#routesGtfsStopIdSloidSearchButton').click();
-          await expect(page.locator('#activeFilters .remove-filter').first()).toBeVisible({
+          await expect(
+            page.locator('#activeFilters .remove-gtfs-identifier-search').first(),
+          ).toBeVisible({
             timeout: 10_000,
           });
 

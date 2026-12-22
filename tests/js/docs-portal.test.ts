@@ -684,6 +684,8 @@ describe('DocsPage navigation and lifecycle (initDocsPortal)', () => {
     await flush();
 
     expect(document.getElementById('docs-content-html')?.textContent).toContain('Name matching');
+    expect(document.getElementById('docsPage')?.dataset.activeSlug).toBe('name_matching');
+    expect(document.getElementById('docsPage')?.dataset.activeSection).toBe('engine-2');
     expect(document.title).toBe('Name matching | OSM & ATLAS Documentation');
     expect(window.location.pathname).toBe('/docs/name_matching');
 

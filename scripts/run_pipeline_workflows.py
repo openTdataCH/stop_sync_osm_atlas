@@ -36,7 +36,10 @@ def _start_coverage(coverage_file: Path | None) -> Any | None:
     except ImportError:
         return None
     coverage_file.parent.mkdir(parents=True, exist_ok=True)
+    if coverage_file.exists():
+        coverage_file.unlink()
     cov = coverage.Coverage(branch=True, source=['backend'], data_file=str(coverage_file))
+    cov.erase()
     cov.start()
     return cov
 
