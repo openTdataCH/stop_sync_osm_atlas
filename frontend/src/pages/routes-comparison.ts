@@ -52,7 +52,21 @@ export interface ComparisonController {
   destroy(): void;
 }
 
-type RowKind = 'platform' | 'matched' | 'unlinked' | 'gtfs-only' | 'osm-only';
+export type ComparisonRowKind = 'platform' | 'matched' | 'unlinked' | 'gtfs-only' | 'osm-only';
+
+interface LinkPresentation {
+  modifier: 'stop' | 'uic' | 'platform' | 'unlinked';
+  title: string;
+  srText: string;
+  mark?: string;
+}
+
+interface ComparisonRowCounts {
+  platform: number;
+  unlinked: number;
+  gtfsOnly: number;
+  osmOnly: number;
+}
 
 interface CounterpartLink {
   route: ComparisonCandidate;
@@ -79,6 +93,56 @@ const DIRECTION_LABELS: Readonly<Record<string, string>> = {
   conflict: 'Direction conflict',
   unknown: 'Direction unknown',
 };
+
+const LINK_PRESENTATIONS: Readonly<Record<LinkPresentation['modifier'], LinkPresentation>> = {
+  stop: {
+    modifier: 'stop',
+    title: 'Same stop',
+    srText: 'matched by stop',
+    mark: '',
+  },
+  uic: {
+    modifier: 'uic',
+    title: 'Same UIC number',
+    srText: 'matched by UIC',
+    mark: 'UIC',
+  },
+  platform: {
+    modifier: 'platform',
+    title: 'Same station, different platform: counted as a shared stop',
+    srText: 'same station, different platform',
+  },
+  unlinked: {
+    modifier: 'unlinked',
+    title: 'Different stops: not matched to the same stop or station',
+    srText: 'different stops',
+    mark: '≠',
+  },
+};
+
+const ROW_NOTES: Readonly<Partial<Record<ComparisonRowKind, string>>> = {
+  platform: 'Same station, other platform',
+  unlinked: 'Different stops',
+};
+
+const MISSING_VARIANT_LABELS: Readonly<Record<ComparisonSource, string>> = {
+  gtfs: 'Not in GTFS variant',
+  osm: 'Not in OSM variant',
+};
+
+/**
+ * Single classification of a comparison row shared by the stop table,
+ * score strip and variant map.
+ */
+export function classifyComparisonRow(row: ComparisonRow): ComparisonRowKind {
+  if (row.same_station || row.match_type === 'same_station') return 'platform';
+  if (row.gtfs && row.osm) return row.match_type ? 'matched' : 'unlinked';
+  return row.gtfs ? 'gtfs-only' : 'osm-only';
+}
+
+export function isSharedComparisonRow(kind: ComparisonRowKind): boolean {
+  return kind === 'matched' || kind === 'platform';
+}
 
 const controllers = new Map<HTMLElement, ComparisonController>();
 // Panels of the route card highlighted by a score strip, to release on re-render.
@@ -260,32 +324,69 @@ function renderStop(
   return cell;
 }
 
-function renderLink(row: ComparisonRow): HTMLSpanElement {
-  const link = element('span', 'comparison-link');
-  if (row.same_station) {
-    link.classList.add('comparison-link--platform');
-    link.title = 'Same station, different platform: counted as a shared stop';
-    link.appendChild(element('span', 'visually-hidden', 'same station, different platform'));
-    return link;
+function linkPresentation(row: ComparisonRow, kind: ComparisonRowKind): LinkPresentation | null {
+  if (kind === 'platform') return LINK_PRESENTATIONS.platform;
+  if (kind === 'unlinked') return LINK_PRESENTATIONS.unlinked;
+  if (kind === 'matched') {
+    return row.match_type === 'uic_match' ? LINK_PRESENTATIONS.uic : LINK_PRESENTATIONS.stop;
   }
-  if (!row.match_type || !row.gtfs || !row.osm) {
+  return null;
+}
+
+function renderLink(row: ComparisonRow, kind: ComparisonRowKind): HTMLSpanElement {
+  const link = element('span', 'comparison-link');
+  const presentation = linkPresentation(row, kind);
+  if (!presentation) {
     link.setAttribute('aria-hidden', 'true');
     return link;
   }
-  const uic = row.match_type === 'uic_match';
-  link.classList.add(uic ? 'comparison-link--uic' : 'comparison-link--stop');
-  link.title = uic ? 'Same UIC number' : 'Same stop';
-  const mark = element('span', 'comparison-link__mark', uic ? 'UIC' : '');
-  mark.setAttribute('aria-hidden', 'true');
-  link.appendChild(mark);
-  link.appendChild(element('span', 'visually-hidden', uic ? 'matched by UIC' : 'matched by stop'));
+  link.classList.add(`comparison-link--${presentation.modifier}`);
+  link.title = presentation.title;
+  if (presentation.mark !== undefined) {
+    const mark = element('span', 'comparison-link__mark', presentation.mark);
+    mark.setAttribute('aria-hidden', 'true');
+    link.appendChild(mark);
+  }
+  link.appendChild(element('span', 'visually-hidden', presentation.srText));
   return link;
 }
 
-function rowKind(row: ComparisonRow): RowKind {
-  if (row.same_station) return 'platform';
-  if (row.gtfs && row.osm) return row.match_type ? 'matched' : 'unlinked';
-  return row.gtfs ? 'gtfs-only' : 'osm-only';
+function summarizeComparisonRows(rows: readonly ComparisonRow[]): ComparisonRowCounts {
+  const counts: ComparisonRowCounts = { platform: 0, unlinked: 0, gtfsOnly: 0, osmOnly: 0 };
+  for (const row of rows) {
+    switch (classifyComparisonRow(row)) {
+      case 'platform':
+        counts.platform += 1;
+        break;
+      case 'unlinked':
+        counts.unlinked += 1;
+        break;
+      case 'gtfs-only':
+        counts.gtfsOnly += 1;
+        break;
+      case 'osm-only':
+        counts.osmOnly += 1;
+        break;
+      case 'matched':
+        break;
+    }
+  }
+  return counts;
+}
+
+function formatScoreDetails(rows: readonly ComparisonRow[]): string {
+  const counts = summarizeComparisonRows(rows);
+  const details: string[] = [];
+  if (counts.unlinked) {
+    details.push(`${counts.unlinked} different stop${counts.unlinked === 1 ? '' : 's'}`);
+  }
+  if (counts.gtfsOnly || counts.osmOnly || !counts.unlinked) {
+    details.push(`${counts.gtfsOnly} only in GTFS`, `${counts.osmOnly} only in OSM`);
+  }
+  if (counts.platform) {
+    details.push(`${counts.platform} at another platform`);
+  }
+  return details.join(' · ');
 }
 
 function foldRows(list: HTMLElement, nodes: HTMLElement[]): void {
@@ -313,7 +414,7 @@ function foldRows(list: HTMLElement, nodes: HTMLElement[]): void {
 
 function foldMatchedRuns(
   list: HTMLElement,
-  items: readonly { kind: RowKind; node: HTMLElement }[],
+  items: readonly { kind: ComparisonRowKind; node: HTMLElement }[],
 ): void {
   let start = 0;
   while (start < items.length) {
@@ -348,13 +449,14 @@ function renderRows(
   list.replaceChildren();
   list.classList.toggle('comparison-rows--single', single);
   const items = (rows ?? []).map((row) => {
-    const kind = rowKind(row);
+    const kind = classifyComparisonRow(row);
     const node = element('li', `comparison-row comparison-row--${kind}`);
-    node.appendChild(renderStop(row.gtfs, 'gtfs', single ? '' : 'Not in GTFS'));
-    node.appendChild(renderLink(row));
-    node.appendChild(renderStop(row.osm, 'osm', single ? '' : 'Not in OSM'));
-    if (kind === 'platform') {
-      node.appendChild(element('span', 'comparison-row__note', 'Same station, other platform'));
+    node.appendChild(renderStop(row.gtfs, 'gtfs', single ? '' : MISSING_VARIANT_LABELS.gtfs));
+    node.appendChild(renderLink(row, kind));
+    node.appendChild(renderStop(row.osm, 'osm', single ? '' : MISSING_VARIANT_LABELS.osm));
+    const note = ROW_NOTES[kind];
+    if (note) {
+      node.appendChild(element('span', 'comparison-row__note', note));
     }
 
     const points: [number, number][] = [];
@@ -392,17 +494,8 @@ function renderScore(
   const longer = Math.max(gtfsStopCount, osmStopCount);
 
   text.appendChild(element('strong', '', `${matchedStopCount} of ${longer} stops match in order`));
-  // A stop at another platform of the same station counts as shared.
-  const platforms = (data.rows ?? []).filter((row) => row.same_station).length;
-  text.appendChild(
-    element(
-      'span',
-      '',
-      `${gtfsStopCount - matchedStopCount} only in GTFS` +
-        ` · ${osmStopCount - matchedStopCount} only in OSM` +
-        (platforms ? ` · ${platforms} at another platform` : ''),
-    ),
-  );
+  // Count row categories directly so the summary agrees with the table below.
+  text.appendChild(element('span', '', formatScoreDetails(data.rows ?? [])));
   container.appendChild(text);
 
   const badges = element('span', 'comparison-score__badges');

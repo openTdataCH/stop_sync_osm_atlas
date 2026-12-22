@@ -10,7 +10,7 @@ import json
 from bisect import bisect_left
 from collections import Counter, defaultdict
 from heapq import heappush, heapreplace
-from itertools import islice
+from itertools import islice, zip_longest
 
 from sqlalchemy import String, and_, cast, exists, func, or_, select
 from sqlalchemy.orm import aliased
@@ -136,6 +136,33 @@ def _align(gtfs_items, osm_items, match):
     return steps, previous[-1]
 
 
+def _pair_gap_hunks(steps):
+    """Pair opposing unmatched stops between matched anchors side by side.
+
+    Between matched rows (or at a route boundary), ``_align`` emits one side's
+    unmatched stops and then the other's. Zipping each gap hunk into
+    ``(i, j, None)`` steps puts substitutions on one row while leaving extra
+    stops on the longer side as one-sided rows.
+    """
+    paired, gtfs_gap, osm_gap = [], [], []
+
+    def flush():
+        paired.extend((i, j, None) for i, j in zip_longest(gtfs_gap, osm_gap))
+        gtfs_gap.clear()
+        osm_gap.clear()
+
+    for i, j, match_type in steps:
+        if match_type is not None:
+            flush()
+            paired.append((i, j, match_type))
+        elif i is not None:
+            gtfs_gap.append(i)
+        else:
+            osm_gap.append(j)
+    flush()
+    return paired
+
+
 def compare_stop_calls(gtfs_calls, osm_calls, gtfs_itinerary=None, osm_itinerary=None):
     """Align two ordered call sequences; preserve gaps and repeated visits."""
     gtfs_identities = [_identity(call) for call in gtfs_calls]
@@ -145,7 +172,7 @@ def compare_stop_calls(gtfs_calls, osm_calls, gtfs_itinerary=None, osm_itinerary
     steps, matched_stop_count = _align(gtfs_identities, osm_identities, _match_type)
 
     rows = []
-    for i, j, match_type in steps:
+    for i, j, match_type in _pair_gap_hunks(steps):
         row = {'gtfs': gtfs_stops[i] if i is not None else None,
                'osm': osm_stops[j] if j is not None else None, 'match_type': match_type}
         if match_type == 'same_station':

@@ -315,7 +315,7 @@ describe('Route variant comparisons', () => {
       'matched by stop',
     );
     expect(all[12]!.classList).toContain('comparison-row--gtfs-only');
-    expect(all[12]!.querySelector('.comparison-stop--osm')!.textContent).toBe('Not in OSM');
+    expect(all[12]!.querySelector('.comparison-stop--osm')!.textContent).toBe('Not in OSM variant');
 
     // Rows 3 to 10 fold; two matching stops stay visible at each end of the run.
     const fold = node('savedPanel', 'results').querySelector<HTMLButtonElement>(
@@ -798,6 +798,95 @@ describe('Route variant comparisons', () => {
     const summary = node('atlasPanel', 'summary').textContent;
     expect(summary).toContain('2 of 2 stops match in order');
     expect(summary).toContain('0 only in GTFS · 0 only in OSM · 1 at another platform');
+  });
+
+  test('renders paired different stops with a not-equal link, accurate counts, and dual map hover points', async () => {
+    const luganoGtfs: ComparisonStopCall = { ...stop('5300:2:2', 5, 'Lugano'), lat: 46.005, lon: 8.947 };
+    const luganoOsm: ComparisonStopCall = { ...stop('8146240365', 5, 'Lugano'), lat: 46.006, lon: 8.948 };
+    const original = resolveRequest;
+    resolveRequest = (url) => {
+      if (!url.pathname.endsWith('/comparison')) return original(url);
+      if (url.searchParams.get('osm_itinerary_id') === '302') {
+        return result('101', '302', {
+          matched_stop_count: 2,
+          gtfs_stop_count: 4,
+          osm_stop_count: 5,
+          stop_ratio: 0.4,
+          percentage: 40,
+          rows: [
+            pair(1),
+            { gtfs: luganoGtfs, osm: luganoOsm, match_type: null },
+            { gtfs: stop('gtfs-alt', 3, 'Thusis, Spital'), osm: stop('osm-alt', 3, 'Thusis, Dorf'), match_type: null },
+            { gtfs: null, osm: stop('osm-extra', 4, 'Chiasso'), match_type: null },
+            { gtfs: stop('p2', 4, 'Selnau'), osm: stop('p1', 5, 'Selnau'), match_type: 'same_station' },
+          ],
+        });
+      }
+      return result('101', '301', {
+        matched_stop_count: 2,
+        gtfs_stop_count: 3,
+        osm_stop_count: 3,
+        stop_ratio: 2 / 3,
+        percentage: 66.7,
+        rows: [
+          pair(1),
+          { gtfs: luganoGtfs, osm: luganoOsm, match_type: null },
+          pair(3),
+        ],
+      });
+    };
+
+    const events: Array<[string, unknown]> = [];
+    const record = (event: Event): void => {
+      events.push([event.type, (event as CustomEvent<unknown>).detail]);
+    };
+    document.addEventListener('routecomparisonhover', record);
+    document.addEventListener('routecomparisonfocus', record);
+
+    setOpen('atlasPanel');
+    await flush();
+
+    const diffRow = rows('atlasPanel')[1]!;
+    expect(diffRow.classList).toContain('comparison-row--unlinked');
+    const link = diffRow.querySelector<HTMLElement>('.comparison-link--unlinked')!;
+    expect(link.title).toBe('Different stops: not matched to the same stop or station');
+    const mark = link.querySelector<HTMLElement>('.comparison-link__mark')!;
+    expect(mark.textContent).toBe('≠');
+    expect(mark.getAttribute('aria-hidden')).toBe('true');
+    expect(link.querySelector('.visually-hidden')!.textContent).toBe('different stops');
+    expect(diffRow.querySelector('.comparison-row__note')!.textContent).toBe('Different stops');
+    expect(diffRow.textContent).not.toContain('Not in');
+
+    // Pure substitution omits the redundant "0 only in GTFS · 0 only in OSM" suffix.
+    const singleDiffSummary = node('atlasPanel', 'summary').textContent!;
+    expect(singleDiffSummary).toContain('2 of 3 stops match in order');
+    expect(singleDiffSummary).toContain('1 different stop');
+    expect(singleDiffSummary).not.toContain('only in GTFS');
+
+    // Hovering and clicking the paired row highlights both stops on the map.
+    diffRow.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    diffRow.click();
+    expect(events).toEqual([
+      ['routecomparisonhover', [[46.005, 8.947], [46.006, 8.948]]],
+      ['routecomparisonfocus', [[46.005, 8.947], [46.006, 8.948]]],
+    ]);
+
+    // Mixed comparison: plural different stops + one-sided OSM gap + same_station platform.
+    node('atlasPanel', 'next').click();
+    await flush();
+    const mixedRows = rows('atlasPanel');
+    expect(mixedRows[3]!.classList).toContain('comparison-row--osm-only');
+    expect(mixedRows[3]!.querySelector('.comparison-stop--gtfs')!.textContent).toBe(
+      'Not in GTFS variant',
+    );
+    expect(mixedRows[4]!.classList).toContain('comparison-row--platform');
+    const mixedSummary = node('atlasPanel', 'summary').textContent!;
+    expect(mixedSummary).toContain(
+      '2 different stops · 0 only in GTFS · 1 only in OSM · 1 at another platform',
+    );
+
+    document.removeEventListener('routecomparisonhover', record);
+    document.removeEventListener('routecomparisonfocus', record);
   });
 
   test('row hover and click send stop positions via WeakMap without serializing dataset.points', () => {

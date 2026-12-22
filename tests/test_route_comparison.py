@@ -43,8 +43,55 @@ def test_alignment_preserves_order_gaps_and_every_stop_occurrence():
     assert result['percentage'] == 60
     assert [row['gtfs']['id'] for row in result['rows'] if row['gtfs']] == [1, 2, 3, 4]
     assert [row['osm']['id'] for row in result['rows'] if row['osm']] == [1, 2, 3, 4, 5]
-    assert sum(row['match_type'] is not None for row in result['rows']) == 3
-    assert all(row['match_type'] is not None for row in result['rows'] if row['gtfs'] and row['osm'])
+    assert [((row['gtfs'] or {}).get('id'), (row['osm'] or {}).get('id'), row['match_type'])
+            for row in result['rows']] == [
+        (1, 1, 'resolved_sloid_match'),
+        (2, 2, None),
+        (3, 3, 'resolved_sloid_match'),
+        (4, 4, 'resolved_sloid_match'),
+        (None, 5, None),
+    ]
+
+
+@pytest.mark.parametrize(('gtfs_names', 'osm_names', 'expected_rows', 'expected_matched'), [
+    # 1:1 interior substitution (e.g. Lugano on S10)
+    (['A', 'B', 'C'], ['A', 'X', 'C'],
+     [(1, 1, 'resolved_sloid_match'), (2, 2, None), (3, 3, 'resolved_sloid_match')], 2),
+    # 2:2 equal substitution hunk
+    (['A', 'B1', 'B2', 'C'], ['A', 'X1', 'X2', 'C'],
+     [(1, 1, 'resolved_sloid_match'), (2, 2, None), (3, 3, None), (4, 4, 'resolved_sloid_match')], 2),
+    # 1:3 asymmetric hunk: pair first stop, keep extra OSM stops one-sided
+    (['A', 'B', 'C'], ['A', 'X1', 'X2', 'X3', 'C'],
+     [(1, 1, 'resolved_sloid_match'), (2, 2, None), (None, 3, None), (None, 4, None),
+      (3, 5, 'resolved_sloid_match')], 2),
+    # 3:1 asymmetric hunk: pair first stop, keep extra GTFS stops one-sided
+    (['A', 'B1', 'B2', 'B3', 'C'], ['A', 'X', 'C'],
+     [(1, 1, 'resolved_sloid_match'), (2, 2, None), (3, None, None), (4, None, None),
+      (5, 3, 'resolved_sloid_match')], 2),
+    # Boundary substitutions at start and end
+    (['B', 'C', 'D'], ['X', 'C', 'Y'],
+     [(1, 1, None), (2, 2, 'resolved_sloid_match'), (3, 3, None)], 1),
+    # Pure GTFS-only (N:0) and pure OSM-only (0:N) gaps stay one-sided
+    (['A', 'B1', 'B2', 'C'], ['A', 'C'],
+     [(1, 1, 'resolved_sloid_match'), (2, None, None), (3, None, None), (4, 2, 'resolved_sloid_match')], 2),
+    (['A', 'C'], ['A', 'X1', 'X2', 'C'],
+     [(1, 1, 'resolved_sloid_match'), (None, 2, None), (None, 3, None), (2, 4, 'resolved_sloid_match')], 2),
+    # 0% overlap zips side by side without changing score
+    (['A', 'B'], ['X', 'Y', 'Z'],
+     [(1, 1, None), (2, 2, None), (None, 3, None)], 0),
+])
+def test_alignment_pairs_opposing_gap_hunks_and_keeps_one_sided_tails(
+    gtfs_names, osm_names, expected_rows, expected_matched,
+):
+    gtfs = [_call(index, name) for index, name in enumerate(gtfs_names, 1)]
+    osm = [_call(index, name) for index, name in enumerate(osm_names, 1)]
+    result = _compare(gtfs, osm)
+
+    assert result['matched_stop_count'] == expected_matched
+    assert [row['gtfs']['id'] for row in result['rows'] if row['gtfs']] == list(range(1, len(gtfs) + 1))
+    assert [row['osm']['id'] for row in result['rows'] if row['osm']] == list(range(1, len(osm) + 1))
+    assert [((row['gtfs'] or {}).get('id'), (row['osm'] or {}).get('id'), row['match_type'])
+            for row in result['rows']] == expected_rows
 
 
 def test_alignment_numbers_stops_by_position_not_raw_sequence():
@@ -214,6 +261,32 @@ def test_api_compares_arbitrary_unmatched_pair(comparison_db):
     assert first['gtfs']['partners'] == [{'stop_id': '1', 'lat': 47.001, 'lon': 8.001}]
     assert first['osm']['partners'] == [{'stop_id': 'A', 'lat': 47.0, 'lon': 8.0}]
     assert result['rows'][1]['gtfs']['partners'] == []
+
+
+def test_api_attaches_stop_matches_to_both_sides_of_paired_different_stops(comparison_db):
+    with comparison_db.application.app_context():
+        # Itinerary 103 serves A -> B -> C; itinerary 203 serves A -> X -> C (paired B vs X).
+        for itinerary_id, stops in [(103, [('A', None), ('B', None), ('C', None)]),
+                                    (203, [('A', '1'), ('X', '9'), ('C', '3')])]:
+            for seq, (sloid, node_id) in enumerate(stops, 1):
+                db.session.add(StopCall(
+                    itinerary_id=itinerary_id, stop_sequence=seq, source_sloid=sloid,
+                    source_node_id=node_id, stop_label=f'Stop {sloid}', stop_lat=47.0, stop_lon=8.0,
+                ))
+        db.session.add(StopsMatched(id=3, sloid='X', osm_node_id='9', stop_type='matched',
+                                    atlas_lat=47.002, atlas_lon=8.002, osm_lat=47.003, osm_lon=8.003))
+        db.session.commit()
+
+    result = comparison_db.get('/api/routes/comparison?gtfs_itinerary_id=103&osm_itinerary_id=203').json
+    assert result['matched_stop_count'] == 2
+    assert len(result['rows']) == 3
+    paired_diff = result['rows'][1]
+    assert paired_diff['match_type'] is None
+    assert paired_diff['gtfs']['source_id'] == 'B'
+    assert paired_diff['gtfs']['stop_type'] == 'atlas_unmatched'
+    assert paired_diff['osm']['source_id'] == '9'
+    assert paired_diff['osm']['stop_type'] == 'matched'
+    assert paired_diff['osm']['partners'] == [{'stop_id': 'X', 'lat': 47.002, 'lon': 8.002}]
 
 
 def test_api_distinguishes_saved_match_from_preview_and_supports_one_side(comparison_db):

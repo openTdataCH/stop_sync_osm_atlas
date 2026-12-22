@@ -346,7 +346,7 @@ describe('Routes preview maps', () => {
           osm: { id: 5, stop_ids: ['osm:5'], lat: null, lon: null },
           match_type: 'uic_match',
         },
-        // Zürich Selnau: each platform is matched to a stop that only the other variants call at.
+        // Zürich Selnau: same station at another platform (counted as shared).
         {
           gtfs: {
             id: 6,
@@ -365,8 +365,30 @@ describe('Routes preview maps', () => {
             lon: 8.2001,
             partners: [{ stop_id: 'platform-1', lat: 47.4, lon: 8.4 }],
           },
-          match_type: null,
+          match_type: 'same_station',
           same_station: true,
+        },
+        // Paired different stops (Lugano-style): no connecting line, rings on both stops.
+        {
+          gtfs: {
+            id: 8,
+            stop_ids: ['diff-gtfs'],
+            source_id: 'diff-gtfs',
+            lat: 47.5,
+            lon: 8.5,
+            stop_type: 'matched',
+            partners: [{ stop_id: 'osm:99', lat: 47.501, lon: 8.501 }],
+          },
+          osm: {
+            id: 9,
+            stop_ids: ['osm:9'],
+            source_id: 'osm:9',
+            lat: 47.6,
+            lon: 8.6,
+            stop_type: 'osm_unmatched',
+            partners: [],
+          },
+          match_type: null,
         },
       ],
     };
@@ -378,37 +400,47 @@ describe('Routes preview maps', () => {
     expect(markers.map((marker) => marker.position)).toEqual([
       [47, 8],
       [47.2, 8.2],
+      [47.5, 8.5],
       [47.0001, 8.0001],
       [47.1, 8.1],
       [47.2001, 8.2001],
+      [47.6, 8.6],
       [47.3, 8.3],
       [47.4, 8.4],
+      [47.501, 8.501],
     ]);
     // Colours are stop matching, as on the main map, whatever the comparison says.
     expect(markers.map((marker) => marker.options.color)).toEqual([
       '#DC3545',
       '#174092',
+      '#174092',
       '#6C757D',
       '#4CAF50',
+      '#6C757D',
       '#6C757D',
       '#4CAF50',
       '#174092',
+      '#4CAF50',
     ]);
     // The partners neither variant calls at are faded.
-    expect(markers.map((marker) => marker.options.opacity)).toEqual([1, 1, 1, 1, 1, 0.4, 0.4]);
+    expect(markers.map((marker) => marker.options.opacity)).toEqual([
+      1, 1, 1, 1, 1, 1, 1, 0.4, 0.4, 0.4,
+    ]);
 
     // A solid line joins the same stop, a dashed line the same station at
-    // another platform, and a dashed ring circles each stop the other lacks.
+    // another platform, and a dashed ring circles each stop without a match
+    // in the other variant (including both sides of a Different stops row).
     // A thin line joins each stop to its own matches, unless the solid line already does.
     const marks = maps[0]!.layers.lines.markers;
     expect(marks.map((mark) => ('positions' in mark ? mark.positions : mark.position))).toEqual([
       [[47, 8], [47.0001, 8.0001]],
       [47.1, 8.1],
       [[47.2, 8.2], [47.2001, 8.2001]],
-      [47.2, 8.2],
-      [47.2001, 8.2001],
+      [47.5, 8.5],
+      [47.6, 8.6],
       [[47.2, 8.2], [47.3, 8.3]],
       [[47.2001, 8.2001], [47.4, 8.4]],
+      [[47.5, 8.5], [47.501, 8.501]],
     ]);
     expect(marks.map((mark) => mark.options.dashArray || null)).toEqual([
       null,
@@ -418,9 +450,11 @@ describe('Routes preview maps', () => {
       '3,3',
       null,
       null,
+      null,
     ]);
-    expect(marks.slice(5).map((mark) => mark.options.weight)).toEqual([1.5, 1.5]);
+    expect(marks.slice(5).map((mark) => mark.options.weight)).toEqual([1.5, 1.5, 1.5]);
     expect(marks[0]!.options.color).toBe('#174092');
+    expect(marks[2]!.options.color).toBe('#D97706');
     // Drawn over the stops: a click on a stop must reach its popup.
     expect(marks.every((mark) => mark.options.interactive === false)).toBe(true);
     expect((maps[1]!.layers.markers.markers as FakeMarker[]).map((marker) => marker.position)).toEqual([

@@ -68,7 +68,12 @@ import {
   showTemporaryMessage,
   type QueryParams,
 } from '../shared/utils';
-import type { RouteVariantPayload, VariantStopComparison } from './routes-comparison';
+import {
+  classifyComparisonRow,
+  isSharedComparisonRow,
+  type RouteVariantPayload,
+  type VariantStopComparison,
+} from './routes-comparison';
 
 export interface RoutesPageConfig {
   selectedAtlasOperators?: string[];
@@ -696,11 +701,12 @@ function drawComparisonMarks(
     stop: { lat?: number | null; lon?: number | null } | null | undefined,
   ): LatLngTuple | null => (stop ? finitePosition(stop.lat, stop.lon) : null);
 
+  const classified = rows.map((row) => ({ row, kind: classifyComparisonRow(row) }));
   // A variant listed on its own has nothing to compare with.
   const compared = rows.some((row) => Boolean(row.gtfs)) && rows.some((row) => Boolean(row.osm));
   const shared = new Set<string>();
-  for (const row of rows) {
-    if (row.match_type) {
+  for (const { row, kind } of classified) {
+    if (isSharedComparisonRow(kind)) {
       if (row.gtfs) shared.add(comparisonStopKey('gtfs', row.gtfs));
       if (row.osm) shared.add(comparisonStopKey('osm', row.osm));
     }
@@ -713,10 +719,10 @@ function drawComparisonMarks(
     mapState.linesLayer.addLayer(layer);
   };
 
-  for (const row of rows) {
+  for (const { row, kind } of classified) {
     const gtfs = positionOf(row.gtfs);
     const osm = positionOf(row.osm);
-    if ((row.match_type || row.same_station) && gtfs && osm) {
+    if (isSharedComparisonRow(kind) && gtfs && osm) {
       draw(
         `line:${gtfs.join(',')}:${osm.join(',')}`,
         leaflet.polyline(
@@ -724,7 +730,7 @@ function drawComparisonMarks(
             [gtfs[0], gtfs[1]],
             [osm[0], osm[1]],
           ],
-          row.match_type
+          kind === 'matched'
             ? { color: colors.LINE_ATLAS_OSM, weight: 2, opacity: 0.8, interactive: false }
             : {
                 color: colors.NOT_SHARED,
@@ -736,7 +742,7 @@ function drawComparisonMarks(
         ),
       );
     }
-    if (!compared || row.match_type) continue;
+    if (!compared || isSharedComparisonRow(kind)) continue;
 
     const sides: readonly (readonly ['gtfs' | 'osm', LatLngTuple | null])[] = [
       ['gtfs', gtfs],
@@ -770,7 +776,7 @@ function drawComparisonMarks(
   }
 
   const faded = new Map<string, MapEntity>();
-  for (const row of rows) {
+  for (const { row, kind } of classified) {
     for (const side of ['gtfs', 'osm'] as const) {
       const stop = row[side];
       const from = positionOf(stop);
@@ -781,7 +787,7 @@ function drawComparisonMarks(
       for (const partner of stop.partners ?? []) {
         const to = positionOf(partner);
         // The same stop in both variants: its solid line already joins them.
-        if (!to || (row.match_type && row[otherSide]?.source_id === partner.stop_id)) continue;
+        if (!to || (kind === 'matched' && row[otherSide]?.source_id === partner.stop_id)) continue;
 
         const partnerKey = `${other}:${partner.stop_id}`;
         const stopKey = `${STOP_TYPE[side]}:${stop.source_id ?? ''}`;
