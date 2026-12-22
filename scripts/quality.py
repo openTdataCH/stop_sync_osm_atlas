@@ -395,11 +395,15 @@ def write_evidence(report, code_map, data_flows=None, workflow_coverage=None):
 
 
 def _e2e_workflow_statuses(junit_path):
-    if not junit_path.is_file():
-        return {}
     statuses = {}
+    if not junit_path.is_file():
+        return statuses
     for row in ET.parse(junit_path).iter('testcase'):
-        match = re.search(r'\b([PW]\d+)\b', row.attrib.get('name', ''))
+        name = row.attrib.get('name', '')
+        # Playwright formats testcase names as "<describe> › <test>"; prefer the leaf test title
+        # so multi-workflow describe blocks ("W2 & W3 ... › W3: ...") credit the exact workflow.
+        leaf = name.rsplit('›', 1)[-1]
+        match = re.search(r'\b([PW]\d+)\b', leaf) or re.search(r'\b([PW]\d+)\b', name)
         if not match:
             continue
         wf_id = match.group(1)
@@ -427,13 +431,19 @@ def build_workflow_artifacts(code_map, ownership):
 
     e2e_frontend = _raw_or_env('e2e-frontend-coverage.json', 'E2E_FRONTEND_COVERAGE')
     e2e_backend = _raw_or_env('e2e-backend-coverage.json', 'E2E_BACKEND_COVERAGE')
+    workflow_statuses = _e2e_workflow_statuses(raw_dir / 'e2e-tests.xml')
+    # Pipeline workflows P1–P3 run in scripts/run_pipeline_workflows.py (which exits non-zero on
+    # failure before Playwright starts), so any traced P-workflow with E2E results passed.
+    if workflow_statuses:
+        for pid in ('P1', 'P2', 'P3'):
+            workflow_statuses.setdefault(pid, 'pass')
     data_flows = build_workflow_flows.build_data_flows(
         trace_dir,
         code_map=code_map,
         ownership=ownership,
         frontend_e2e_coverage=e2e_frontend,
         backend_e2e_coverage=e2e_backend,
-        workflow_statuses=_e2e_workflow_statuses(raw_dir / 'e2e-tests.xml'),
+        workflow_statuses=workflow_statuses,
     )
     trace_wfs_by_file = {}
     for wf in (data_flows or {}).get('workflows', ()):

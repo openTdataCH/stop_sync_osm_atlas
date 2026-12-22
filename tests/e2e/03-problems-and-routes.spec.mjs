@@ -27,8 +27,13 @@ async function waitForPopupMatchingUrl(page, scopeSelector = '#problemMap .leafl
             roots.some((root) => {
               const text = (root.textContent || '').trim();
               if (!text || /^Loading\b/i.test(text)) return false;
+              const initialView = root.querySelector('.popup-initial-view');
+              const view =
+                initialView && getComputedStyle(initialView).display !== 'none'
+                  ? initialView
+                  : root;
               const rows = {};
-              for (const tr of root.querySelectorAll('table.popup-table tr')) {
+              for (const tr of view.querySelectorAll('table.popup-table tr')) {
                 const th = tr.querySelector('th');
                 const tds = Array.from(tr.querySelectorAll('td'));
                 if (th && tds.length > 0) {

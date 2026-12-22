@@ -89,7 +89,7 @@ test.describe('W2 & W3: Main map filters, search, permalinks & multi-stop popup 
           await distanceBox.check();
           await attributesBox.check();
           await priority1Box.check();
-          await expect(page).toHaveURL(/problem_type=distance/);
+          await expect(page).toHaveURL(/problem_type=[^&]*distance/);
           await expect(page).toHaveURL(/priority=1/);
 
           const clearAll = page.locator('#clearAllFilters');
@@ -98,7 +98,7 @@ test.describe('W2 & W3: Main map filters, search, permalinks & multi-stop popup 
           await expect(distanceBox).not.toBeChecked();
           await expect(attributesBox).not.toBeChecked();
           await expect(priority1Box).not.toBeChecked();
-          await expect(page).not.toHaveURL(/problem_type=distance/);
+          await expect(page).not.toHaveURL(/problem_type=/);
           await expect(page).not.toHaveURL(/priority=1/);
           await page.keyboard.press('Escape');
         });

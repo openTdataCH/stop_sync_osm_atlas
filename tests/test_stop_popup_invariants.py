@@ -49,6 +49,7 @@ TAG_VALUES = st.sampled_from([
 
 @pytest.fixture(autouse=True)
 def _disable_rate_limit(monkeypatch):
+    monkeypatch.setenv('RATELIMIT_ENABLED', 'false')
     monkeypatch.setattr(limiter, 'enabled', False)
 
 
