@@ -184,7 +184,7 @@ def _run_p1(
 def _run_p2() -> None:
     from backend.importing.bundle import InvalidBundle
     from backend.importing.importer import check_against_published, import_bundle
-    from backend.services.e2e_trace import switch_coverage_context, trace_context
+    from backend.services.e2e_trace import record_pipeline_stage, switch_coverage_context, trace_context
 
     switch_coverage_context('P2')
     prev_workflow = os.environ.get('E2E_WORKFLOW')
@@ -208,6 +208,7 @@ def _run_p2() -> None:
                     raise RuntimeError('P2 expected InvalidBundle for malformed bundle')
 
         with trace_context(workflow='P2', step='drop-guard'):
+            record_pipeline_stage('database.validate', 'import')
             dropped = copy.deepcopy(published_manifest)
             dropped['files']['source_stops']['rows'] = 0
             try:

@@ -419,13 +419,17 @@
 
 .quality-map-canvas-wrap {
   position: relative;
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
 }
 
 /* A faint dot grid marks the map as a canvas that can be dragged. */
 .quality-map {
+  flex: 1;
   height: 100%;
+  min-height: 0;
   background-color: var(--color-bg);
   background-image: radial-gradient(circle, var(--color-border) 1px, transparent 1.2px);
   background-size: 22px 22px;
@@ -1491,6 +1495,17 @@
     border-bottom: 1px solid var(--color-border);
   }
 
+  /* Stacked in a column, flex: 1 would set height flex-basis to 0%. */
+  .quality-map-stage {
+    flex: none;
+    height: auto;
+  }
+
+  .quality-map-canvas-wrap {
+    flex: none;
+    height: var(--quality-map-height);
+  }
+
   /* Expanded on a phone the map needs the height: the list and the legend shrink and scroll. */
   .quality-workspace.is-expanded .quality-explorer {
     max-height: 9.5rem;
@@ -1498,6 +1513,13 @@
 
   .quality-workspace.is-expanded .quality-map-stage {
     flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+
+  .quality-workspace.is-expanded .quality-map-canvas-wrap {
+    flex: 1;
+    height: auto;
     min-height: 0;
   }
 
@@ -2070,8 +2092,10 @@
   }
 }
 
-.quality-workspace[data-view-mode="flows"] .quality-explorer {
-  width: 17.5rem;
+@media (min-width: 768px) {
+  .quality-workspace[data-view-mode="flows"] .quality-explorer {
+    width: 17.5rem;
+  }
 }
 
 .quality-flow-item--static {
