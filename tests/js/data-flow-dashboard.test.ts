@@ -26,6 +26,11 @@ import {
   type DataFlowElementDefinition,
 } from '../../frontend/src/quality/data-flow';
 import {
+  buildStepFlowChains,
+  flowOverviewBoardHtml,
+  flowSequentialBoardHtml,
+} from '../../frontend/src/quality/data-flow-boards';
+import {
   filterCoverageFiles,
   workflowBlindSpotsHtml,
   workflowCoverageHtml,
@@ -312,20 +317,82 @@ describe('data-flow.ts', () => {
     expect(byId['svc:backend/blueprints/stops.py']!.classes).toContain('df-shape-card');
   });
 
-  test('isolates a single workflow path and lights its edges', () => {
+  test('isolates a single workflow path, hides story counts inside a single story, and lights edges', () => {
     const report = sampleDataFlows();
+    // Make file:data/stats.json a hub appearing in both workflows without guardrails.
+    report.hubs.push('file:data/stats.json');
+    report.workflows[1]!.nodes.push('file:data/stats.json');
+
+    const overviewEls = dataFlowElements(report, {}, null);
+    const overviewStats = overviewEls.find((el) => el.data.id === 'file:data/stats.json');
+    expect(overviewStats?.data.label).toContain('2 stories');
+
     const els = dataFlowElements(report, {}, 'P1');
-    const nodeIds = els
-      .filter((el) => el.group === 'nodes' && el.data.kind === 'df-node')
-      .map((el) => el.data.id);
+    const nodes = els.filter((el) => el.group === 'nodes' && el.data.kind === 'df-node');
+    const nodeIds = nodes.map((el) => el.data.id);
     const edges = els.filter((el) => el.group === 'edges');
 
     expect(nodeIds).toContain('trigger:P1');
     expect(nodeIds).toContain('table:stops_matched');
     expect(nodeIds).not.toContain('trigger:W1');
     expect(nodeIds).not.toContain('ui:pages/main');
+    expect(nodes.every((n) => !/\bstor(?:y|ies)\b/i.test(n.data.label))).toBe(true);
     expect(edges).toHaveLength(5);
     expect(edges.every((e) => e.classes.includes('df-edge-lit'))).toBe(true);
+  });
+
+  test('renders clean Overview board and Sequential Full flow with collapsible page bootstrap', () => {
+    const report = sampleDataFlows();
+    report.nodes.push({
+      id: 'http:GET /api/atlas_operators',
+      label: 'GET /api/atlas_operators',
+      column: 'contract',
+      kind: 'http_route',
+      hits: 1,
+    });
+    report.edges.push({
+      id: 'e10',
+      source: 'http:GET /api/atlas_operators',
+      target: 'svc:backend/blueprints/stops.py',
+      label: 'atlas_operators',
+      kind: 'handler',
+      workflows: ['W1'],
+      count: 1,
+    });
+    report.workflows[1]!.nodes.push('http:GET /api/atlas_operators');
+    report.workflows[1]!.edges.push('e10');
+    report.workflows[1]!.steps[0]!.nodes.push('http:GET /api/atlas_operators');
+    report.workflows[1]!.steps[0]!.edges.push('e10');
+
+    const chains = buildStepFlowChains(report, report.workflows[1]!, report.workflows[1]!.steps[0]!);
+    expect(chains.primary.map((c) => c.entry.id)).toEqual(['http:GET /api/data']);
+    expect(chains.bootstrap.map((c) => c.entry.id)).toEqual(['http:GET /api/atlas_operators']);
+
+    const overviewHtml = flowOverviewBoardHtml(report, {
+      selectedWorkflow: null,
+      selectedNode: 'table:stops_matched',
+      selectedStep: 0,
+      displayMode: 'full',
+      playing: false,
+    });
+    expect(overviewHtml).toContain('1. Data pipeline');
+    expect(overviewHtml).toContain('2. Shared data stores');
+    expect(overviewHtml).toContain('3. Review app');
+    expect(overviewHtml).toContain('Highlighting <strong>2</strong> of 2 stories');
+    expect(overviewHtml).toContain('/api/quality/shot/W1.1.jpg');
+
+    const seqHtml = flowSequentialBoardHtml(report, report.workflows[1]!, {
+      selectedWorkflow: 'W1',
+      selectedNode: 'http:GET /api/data',
+      selectedStep: 0,
+      displayMode: 'full',
+      playing: false,
+    });
+    expect(seqHtml).toContain('id="qualityFlowTimeline"');
+    expect(seqHtml).toContain('GET /api/data');
+    expect(seqHtml).toContain('Page bootstrap (1 call');
+    expect(seqHtml).toContain('is-selected');
+    expect(seqHtml).toContain('/api/quality/shot/W1.1.jpg');
   });
 
   test('computes store impact separating upstream writers from downstream readers', () => {
@@ -475,6 +542,7 @@ describe('QualityDashboard Data Flows & 4-Quadrant page integration', () => {
               <div class="quality-map-stage">
                 <div id="qualityFlowStageHeader" hidden></div>
                 <div id="qualityFlowShotBar" hidden></div>
+                <div id="qualityFlowBoard" hidden></div>
                 <div class="quality-map-canvas-wrap">
                   <div id="qualityMap"></div><div id="qualityFlowEmpty" hidden></div>
                   <span id="qualityBreadcrumb"></span><div id="qualityTooltip" hidden></div><div id="qualityZoomHint"></div>
@@ -640,7 +708,7 @@ describe('QualityDashboard Data Flows & 4-Quadrant page integration', () => {
     el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   };
 
-  test('defaults to Data flows mode when data_flows is populated, supports workflow/hub focus and deep-links to Code map', async () => {
+  test('defaults to Data flows Overview board, opens Sequential Full flow & Step-by-step graph, and deep-links to Code map', async () => {
     const cy = await mount({
       available: true,
       revision: 'a'.repeat(40),
@@ -654,34 +722,44 @@ describe('QualityDashboard Data Flows & 4-Quadrant page integration', () => {
       workflow_coverage: sampleWorkflowCoverage(),
     });
 
+    const board = document.getElementById('qualityFlowBoard')!;
+    const canvasWrap = document.querySelector<HTMLElement>('.quality-map-canvas-wrap')!;
+
     expect(document.querySelector('[data-view-mode="flows"]')?.getAttribute('aria-pressed')).toBe('true');
     expect(document.getElementById('qualityCodeControls')!.hidden).toBe(true);
     expect(document.getElementById('qualityFlowExplorer')!.hidden).toBe(false);
     expect(document.getElementById('qualityWorkflowCoverageSection')!.hidden).toBe(false);
     expect(document.getElementById('qualityPanel')!.textContent).toContain('How to read data flows');
-    expect(cy.elements('.df-node').length).toBe(10);
+    expect(board.hidden).toBe(false);
+    expect(canvasWrap.hidden).toBe(true);
+    expect(board.textContent).toContain('Match & publish a dataset');
 
-    // Clicking a story defaults to Step-by-step storyboard mode (showing Step 1's isolated nodes).
+    // Clicking a story defaults to Sequential Full flow timeline.
     click('#qualityFlowExplorer [data-flow-workflow="P1"]');
     expect(document.getElementById('qualityFlowStageHeader')!.hidden).toBe(false);
+    expect(document.getElementById('qualityFlowShotBar')!.hidden).toBe(true);
+    expect(board.hidden).toBe(false);
+    expect(board.querySelector('#qualityFlowTimeline')).not.toBeNull();
+    expect(board.textContent).toContain('Validate & swap snapshot');
+    expect(board.textContent).toContain('Export stats.json');
+    expect(document.getElementById('qualityPanel')!.textContent).toContain('Validate & swap snapshot');
+
+    // Switching to Step-by-step shows the isolated Cytoscape step diagram & Prev/Next controls.
+    click('[data-flow-display="step"]');
+    expect(board.hidden).toBe(true);
+    expect(canvasWrap.hidden).toBe(false);
     expect(document.getElementById('qualityFlowShotBar')!.hidden).toBe(false);
     expect(cy.elements('.df-node').length).toBe(3);
-    expect(document.getElementById('qualityPanel')!.textContent).toContain('Validate & swap snapshot');
 
     // Stepping Next advances to Step 2 and updates the isolated step diagram.
     click('[data-flow-step-dir="next"]');
     expect(cy.elements('.df-node').length).toBe(2);
     expect(document.getElementById('qualityFlowShotBar')!.textContent).toContain('Export stats.json');
 
-    // Switching to Full flow shows all 6 nodes of P1.
-    click('[data-flow-display="full"]');
-    expect(document.getElementById('qualityFlowShotBar')!.hidden).toBe(true);
-    expect(cy.elements('.df-node').length).toBe(6);
-
-    // Clicking a shared hub highlights upstream writers & downstream readers.
+    // Clicking a shared hub returns to Overview board, highlights matching stories, and opens Writers/Readers panel.
     click('#qualityFlowExplorer [data-flow-node="table:stops_matched"]');
-    expect(cy.getElementById('svc:backend/importing/publication.py').hasClass('df-upstream')).toBe(true);
-    expect(cy.getElementById('svc:backend/blueprints/stops.py').hasClass('df-downstream')).toBe(true);
+    expect(board.hidden).toBe(false);
+    expect(board.textContent).toContain('Highlighting 2 of 2 stories');
     expect(document.getElementById('qualityPanel')!.textContent).toContain('Writers (upstream)');
 
     // Clicking a quadrant card filters the 4-Quadrant table cleanly.
@@ -689,18 +767,19 @@ describe('QualityDashboard Data Flows & 4-Quadrant page integration', () => {
     expect(document.querySelectorAll('#qualityCoverageTableWrap tbody tr')).toHaveLength(1);
     expect(document.getElementById('qualityCoverageTableWrap')!.textContent).toContain('legacy_dead.py');
 
-    // Deep-linking a file from the 4-Quadrant table switches to Code map -> Files.
+    // Deep-linking a file from the 4-Quadrant table switches to Code map -> Files and reveals the canvas.
     click('[data-cov-quadrant="all"]');
     click('#qualityCoverageTableWrap [data-select-file="app:backend/blueprints/stops.py"]');
     expect(document.querySelector('[data-view-mode="code"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(canvasWrap.hidden).toBe(false);
     expect(document.getElementById('qualityCodeControls')!.hidden).toBe(false);
     expect(document.querySelector('[data-level="files"]')?.getAttribute('aria-pressed')).toBe('true');
 
-    // Clicking a workflow chip in the 4-Quadrant table jumps back to Data flows and renders step screenshot preview.
+    // Clicking a workflow chip in the 4-Quadrant table jumps back to Data flows Sequential Full flow with screenshot.
     click('#qualityCoverageTableWrap [data-flow-workflow="W1"]');
     expect(document.querySelector('[data-view-mode="flows"]')?.getAttribute('aria-pressed')).toBe('true');
     expect(document.getElementById('qualityPanel')!.textContent).toContain('Load viewport stops');
-    expect(document.getElementById('qualityFlowShotBar')!.innerHTML).toContain('/api/quality/shot/W1.1.jpg');
+    expect(board.innerHTML).toContain('/api/quality/shot/W1.1.jpg');
     expect(document.getElementById('qualityFlowStageHeader')!.textContent).toContain('Multi-topology sweep (4 cases)');
   });
 

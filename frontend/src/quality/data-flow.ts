@@ -284,16 +284,22 @@ function nodeAccent(node: DataFlowNode, colors: Record<string, string>): string 
   return map[node.kind] ?? NAVY;
 }
 
-function formatNodeLabel(node: DataFlowNode, isHub: boolean, wfCount: number): string {
+function formatNodeLabel(
+  node: DataFlowNode,
+  isHub: boolean,
+  wfCount: number,
+  showStoryCount: boolean,
+): string {
   const title = node.label.length > 34 ? `${node.label.slice(0, 33)}…` : node.label;
   const tableCount = node.tables?.length ?? 0;
   if (node.kind === 'table' && tableCount > 1) {
     return `${title}\n${plural(tableCount, 'table')}`;
   }
   const guard = node.guardrails?.[0];
-  if (isHub && guard) return `${title}\n${guard}`;
-  if (isHub && wfCount > 1) return `${title}\n${plural(wfCount, 'story', 'stories')}`;
   if (guard) return `${title}\n${guard}`;
+  if (showStoryCount && isHub && wfCount > 1) {
+    return `${title}\n${plural(wfCount, 'story', 'stories')}`;
+  }
   return title;
 }
 
@@ -409,6 +415,7 @@ export function dataFlowElements(
     grabbable: false,
     data: { id: `df-col:${col.id}`, kind: 'df-col-header', label: col.title, column: col.id },
   }));
+  const showStoryCount = !workflowId;
   layout.nodes.forEach((node) => {
     const isHub = layout.hubs.has(node.id);
     const accent = nodeAccent(node, colors);
@@ -430,7 +437,7 @@ export function dataFlowElements(
         nodeKind: node.kind,
         column: node.column,
         module: node.module ?? null,
-        label: formatNodeLabel(node, isHub, wfCounts.get(node.id) ?? 0),
+        label: formatNodeLabel(node, isHub, wfCounts.get(node.id) ?? 0, showStoryCount),
         accent,
         fill: tint(accent, isHub ? 0.14 : 0.07),
         isHub,
@@ -702,8 +709,8 @@ export function flowStageHeaderHtml(report: DataFlowReport, state: DataFlowState
     '</div>' +
     (wf.steps.length > 0
       ? '<div class="quality-segmented quality-segmented--compact" role="group" aria-label="Story display mode">' +
-        `<button type="button" class="quality-segmented__option${isStepMode ? ' is-active' : ''}" data-flow-display="step" aria-pressed="${isStepMode}">Step-by-step</button>` +
         `<button type="button" class="quality-segmented__option${!isStepMode ? ' is-active' : ''}" data-flow-display="full" aria-pressed="${!isStepMode}">Full flow</button>` +
+        `<button type="button" class="quality-segmented__option${isStepMode ? ' is-active' : ''}" data-flow-display="step" aria-pressed="${isStepMode}">Step-by-step</button>` +
         '</div>'
       : '') +
     '</div>' +
@@ -773,27 +780,17 @@ export function flowOverviewPanelHtml(report: DataFlowReport): string {
     .filter(Boolean)
     .join('');
 
-  const quickStories = report.workflows
-    .slice(0, 6)
-    .map(
-      (wf) =>
-        `<li><div class="quality-rows__line"><button type="button" class="quality-link" data-flow-workflow="${escapeHtml(wf.id)}">${escapeHtml(wf.id)}: ${escapeHtml(wf.title)}</button><span>${plural(wf.steps.length, 'step')}</span></div></li>`,
-    )
-    .join('');
-
   return (
     flowPanelHeader('All stories overview', false) +
     '<h2 class="quality-panel__title">How to read data flows</h2><ul class="quality-steps">' +
-    '<li><strong>Pick any story on the left</strong> to open its guided step-by-step walkthrough with browser screenshots and a clean 4-column diagram for each step.</li>' +
-    '<li><strong>Verification sweeps</strong> (smoke + randomized multi-case tests) stay off the canvas so diagrams stay readable while still counting toward coverage.</li>' +
-    '<li><strong>Click any box</strong> (such as <em>Stops (PostGIS)</em>) to see its underlying tables, upstream writers, downstream readers, and source code links.</li></ul>' +
+    '<li><strong>Pick any story</strong> to view its sequential Step 1 → Step 2 → Step 3 flow with screenshots, API calls, Python modules, and database stores.</li>' +
+    '<li><strong>Switch to Step-by-step</strong> inside a story for Prev / Play / Next playback and a focused 4-column diagram of a single step.</li>' +
+    '<li><strong>Click any store or endpoint</strong> (such as <em>Stops (PostGIS)</em>) to highlight where it is used and inspect writers, readers, tables, and source links.</li></ul>' +
     '<h3 class="quality-panel__subtitle">Traced summary</h3><dl class="quality-kv">' +
     `<div><dt>System stories</dt><dd>${report.workflows.length}</dd></div>` +
     `<div><dt>Verification sweeps</dt><dd>${(report.sweeps ?? []).length}</dd></div>` +
-    `<div><dt>Nodes / edges</dt><dd>${report.nodes.length} / ${report.edges.length}</dd></div>` +
     `<div><dt>Unexercised routes</dt><dd>${report.blind_spots.unexercised_routes.length}</dd></div>` +
     `<div><dt>Unexercised tables</dt><dd>${report.blind_spots.unexercised_tables.length}</dd></div></dl>` +
-    (quickStories ? `<h3 class="quality-panel__subtitle">Start with a story</h3><ul class="quality-rows">${quickStories}</ul>` : '') +
     (hubsList ? `<h3 class="quality-panel__subtitle">Central data hubs</h3><ul class="quality-rows">${hubsList}</ul>` : '')
   );
 }
@@ -802,7 +799,7 @@ export function workflowDetailPanelHtml(
   report: DataFlowReport,
   workflowId: string,
   ctx?: FlowSourceContext,
-  activeStepIndex = 0,
+  activeStepIndex: number | null = 0,
 ): string {
   const wf = report.workflows.find((item) => item.id === workflowId);
   if (!wf) return flowOverviewPanelHtml(report);
@@ -810,7 +807,10 @@ export function workflowDetailPanelHtml(
   const tone = wfTone(wf.status);
   const invariants = wf.invariants ?? [];
   const sweeps = sweepsForWorkflow(report, wf.id);
-  const clampedIdx = wf.steps.length ? Math.max(0, Math.min(activeStepIndex, wf.steps.length - 1)) : 0;
+  const clampedIdx =
+    activeStepIndex === null || !wf.steps.length
+      ? -1
+      : Math.max(0, Math.min(activeStepIndex, wf.steps.length - 1));
 
   const invariantsHtml = invariants.length
     ? `<h3 class="quality-panel__subtitle">What this verifies</h3><ul class="quality-invariants">${invariants.map((inv) => `<li><i class="fas fa-check" aria-hidden="true"></i><span>${escapeHtml(inv)}</span></li>`).join('')}</ul>`
@@ -972,7 +972,19 @@ export function flowTooltipHtml(report: DataFlowReport, data: { id?: string; kin
   return '';
 }
 
-export function flowLegendHtml(): string {
+export function flowLegendHtml(boardMode = false): string {
+  if (boardMode) {
+    return (
+      '<li><span class="quality-flow-key quality-flow-key--card" aria-hidden="true"></span>Endpoint / Stage</li>' +
+      '<li><span class="quality-flow-key quality-flow-key--service" aria-hidden="true"></span>Backend module</li>' +
+      '<li><span class="quality-flow-key quality-flow-key--table" aria-hidden="true"></span>PostGIS store</li>' +
+      '<li><span class="quality-flow-key quality-flow-key--file" aria-hidden="true"></span>File / contract</li>' +
+      '<li class="quality-legend__rule" aria-hidden="true"></li>' +
+      '<li><span class="quality-rw quality-rw--r" aria-hidden="true">R</span>Reads</li>' +
+      '<li><span class="quality-rw quality-rw--w" aria-hidden="true">W</span>Writes</li>' +
+      '<li><span class="quality-rw quality-rw--rw" aria-hidden="true">R/W</span>Reads &amp; writes</li>'
+    );
+  }
   const keys: DataFlowEdge['kind'][] = [
     'ui_request',
     'handler',

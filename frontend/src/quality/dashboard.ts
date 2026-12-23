@@ -59,6 +59,7 @@ import {
   type DataFlowState,
   type FlowSourceContext,
 } from './data-flow';
+import { flowOverviewBoardHtml, flowSequentialBoardHtml } from './data-flow-boards';
 import {
   GRAPH_STYLE,
   kindsText,
@@ -232,8 +233,11 @@ export function init(root: HTMLElement): QualityDashboardHandle {
   const codeControls = query('#qualityCodeControls');
   const codeExplorer = query('#qualityCodeExplorer');
   const flowExplorer = query('#qualityFlowExplorer');
+  const mapStage = query('.quality-map-stage');
+  const canvasWrap = query('.quality-map-canvas-wrap');
   const flowStageHeader = query('#qualityFlowStageHeader');
   const flowShotBar = query('#qualityFlowShotBar');
+  const flowBoard = query('#qualityFlowBoard');
   const shotDialog = query<HTMLDialogElement>('#qualityShotDialog');
   const shotDialogImg = query<HTMLImageElement>('#qualityShotDialogImg');
   const shotDialogCaption = query('#qualityShotDialogCaption');
@@ -253,7 +257,7 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     selectedWorkflow: null,
     selectedNode: null,
     selectedStep: 0,
-    displayMode: 'step',
+    displayMode: 'full',
     playing: false,
   };
   const covState: WorkflowCoverageViewState = { quadrant: 'all', query: '', module: '', showAll: false };
@@ -318,6 +322,13 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     return Boolean(dataFlows && dataFlows.workflows.length > 0);
   }
 
+  function isFlowBoardMode(): boolean {
+    if (viewMode !== 'flows' || !hasFlowData()) return false;
+    if (!flowState.selectedWorkflow) return true;
+    const wf = dataFlows?.workflows.find((item) => item.id === flowState.selectedWorkflow);
+    return flowState.displayMode === 'full' || !wf?.steps.length;
+  }
+
   function stopFlowPlayback(): void {
     if (playTimer !== null) {
       clearInterval(playTimer);
@@ -328,7 +339,12 @@ export function init(root: HTMLElement): QualityDashboardHandle {
 
   function syncFlowStoryboardChrome(): void {
     const showStory = viewMode === 'flows' && Boolean(flowState.selectedWorkflow) && hasFlowData();
-    const showShot = showStory && flowState.displayMode === 'step' && Boolean(dataFlows && activeStepOf(dataFlows, flowState));
+    const boardMode = isFlowBoardMode();
+    const showShot =
+      showStory &&
+      !boardMode &&
+      flowState.displayMode === 'step' &&
+      Boolean(dataFlows && activeStepOf(dataFlows, flowState));
     if (flowStageHeader) {
       flowStageHeader.hidden = !showStory;
       flowStageHeader.innerHTML = showStory && dataFlows ? flowStageHeaderHtml(dataFlows, flowState) : '';
@@ -337,9 +353,16 @@ export function init(root: HTMLElement): QualityDashboardHandle {
       flowShotBar.hidden = !showShot;
       flowShotBar.innerHTML = showShot && dataFlows ? flowStepPreviewHtml(dataFlows, flowState, flowSourceCtx()) : '';
     }
+    if (flowBoard) {
+      flowBoard.hidden = !boardMode;
+      if (!boardMode) flowBoard.innerHTML = '';
+    }
+    if (canvasWrap) {
+      canvasWrap.hidden = boardMode;
+    }
     const breadcrumb = query('#qualityBreadcrumb');
     if (breadcrumb) {
-      breadcrumb.hidden = showStory;
+      breadcrumb.hidden = viewMode === 'flows';
     }
   }
 
@@ -386,7 +409,7 @@ export function init(root: HTMLElement): QualityDashboardHandle {
   function flowChrome(): void {
     syncModeChrome();
     const legend = query('#qualityLegend');
-    if (legend) legend.innerHTML = flowLegendHtml();
+    if (legend) legend.innerHTML = flowLegendHtml(isFlowBoardMode());
     const breadcrumb = query('#qualityBreadcrumb');
     if (breadcrumb) breadcrumb.innerHTML = flowCrumbsHtml();
     if (flowExplorer && dataFlows && dataFlows.workflows.length) {
@@ -394,8 +417,26 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     }
   }
 
+  function renderFlowBoard(): void {
+    if (!flowBoard || !dataFlows) return;
+    const wf = flowState.selectedWorkflow
+      ? dataFlows.workflows.find((item) => item.id === flowState.selectedWorkflow) ?? null
+      : null;
+    flowBoard.innerHTML = wf
+      ? flowSequentialBoardHtml(dataFlows, wf, flowState, flowSourceCtx())
+      : flowOverviewBoardHtml(dataFlows, flowState, flowSourceCtx());
+  }
+
   function applyFlowNodeSelection(nodeId: string): void {
-    if (!cy || !dataFlows) return;
+    if (!dataFlows) return;
+    if (isFlowBoardMode()) {
+      renderFlowBoard();
+      if (!state.panelOpen) setPanelOpen(true);
+      setPanel(nodeDetailPanelHtml(dataFlows, nodeId, flowSourceCtx(), flowState.selectedWorkflow));
+      flowChrome();
+      return;
+    }
+    if (!cy) return;
     const activeCy = cy;
     const step = activeStepOf(dataFlows, flowState);
     const impact = computeNodeImpact(dataFlows, nodeId, flowState.selectedWorkflow, step);
@@ -456,8 +497,29 @@ export function init(root: HTMLElement): QualityDashboardHandle {
       flowChrome();
       return;
     }
-    const step = activeStepOf(dataFlows, flowState);
     flowChrome();
+    if (isFlowBoardMode()) {
+      renderFlowBoard();
+      if (flowBoard) flowBoard.scrollTop = 0;
+      if (flowState.selectedNode) {
+        setPanel(
+          nodeDetailPanelHtml(
+            dataFlows,
+            flowState.selectedNode,
+            flowSourceCtx(),
+            flowState.selectedWorkflow,
+          ),
+        );
+      } else {
+        setPanel(
+          flowState.selectedWorkflow
+            ? workflowDetailPanelHtml(dataFlows, flowState.selectedWorkflow, flowSourceCtx(), null)
+            : flowOverviewPanelHtml(dataFlows),
+        );
+      }
+      return;
+    }
+    const step = activeStepOf(dataFlows, flowState);
     cy.resize();
     cy.add(
       dataFlowElements(
@@ -487,7 +549,7 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     flowState.selectedWorkflow = normalized;
     flowState.selectedNode = null;
     flowState.selectedStep = 0;
-    flowState.displayMode = 'step';
+    flowState.displayMode = 'full';
     viewMode = 'flows';
     if (normalized && !state.panelOpen) setPanelOpen(true);
     switchView();
@@ -573,17 +635,26 @@ export function init(root: HTMLElement): QualityDashboardHandle {
   }
 
   function clearFlow(leave: boolean): void {
-    if (!cy || !dataFlows) return;
-    if (flowState.selectedNode || (cy.$(':selected').length > 0 && viewMode === 'flows')) {
+    if (!dataFlows) return;
+    if (flowState.selectedNode || (cy && cy.$(':selected').length > 0 && viewMode === 'flows')) {
       flowState.selectedNode = null;
-      cy.elements().unselect();
-      cy.batch(() => {
-        cy?.elements().removeClass('df-dim df-upstream df-downstream df-edge-lit');
-        if (flowState.selectedWorkflow) cy?.edges('.df-edge').addClass('df-edge-lit');
-      });
+      if (isFlowBoardMode()) {
+        renderFlowBoard();
+      } else if (cy) {
+        cy.elements().unselect();
+        cy.batch(() => {
+          cy?.elements().removeClass('df-dim df-upstream df-downstream df-edge-lit');
+          if (flowState.selectedWorkflow) cy?.edges('.df-edge').addClass('df-edge-lit');
+        });
+      }
       setPanel(
         flowState.selectedWorkflow
-          ? workflowDetailPanelHtml(dataFlows, flowState.selectedWorkflow, flowSourceCtx(), flowState.selectedStep)
+          ? workflowDetailPanelHtml(
+              dataFlows,
+              flowState.selectedWorkflow,
+              flowSourceCtx(),
+              isFlowBoardMode() ? null : flowState.selectedStep,
+            )
           : flowOverviewPanelHtml(dataFlows),
       );
       flowChrome();
@@ -1555,7 +1626,7 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     if (icon) icon.className = `fas ${on ? 'fa-compress' : 'fa-expand'}`;
     const text = expandButton.querySelector('.quality-tool__text');
     if (text) text.textContent = on ? 'Exit' : 'Expand';
-    if (cy) {
+    if (cy && !canvasWrap?.hidden) {
       hideTooltip();
       cy.resize();
       const target = fitTarget();
@@ -1643,10 +1714,15 @@ export function init(root: HTMLElement): QualityDashboardHandle {
 
   const onShotImgError = (event: Event): void => {
     const img = event.target instanceof HTMLImageElement ? event.target : null;
-    const thumb = img?.closest<HTMLElement>('.quality-shot__thumb');
+    if (!img) return;
+    const thumb = img.closest<HTMLElement>('.quality-shot__thumb');
     if (thumb) {
       thumb.outerHTML =
         '<div class="quality-shot__badge"><i class="fas fa-desktop" aria-hidden="true"></i><span>Browser step</span></div>';
+      return;
+    }
+    if (img.classList.contains('quality-story-card__img')) {
+      img.remove();
     }
   };
   const onShotDialogClick = (event: MouseEvent): void => {
@@ -1655,7 +1731,7 @@ export function init(root: HTMLElement): QualityDashboardHandle {
       else shotDialog.removeAttribute('open');
     }
   };
-  flowShotBar?.addEventListener('error', onShotImgError, true);
+  mapStage?.addEventListener('error', onShotImgError, true);
   shotDialog?.addEventListener('click', onShotDialogClick);
 
   function destroy(): void {
@@ -1663,7 +1739,7 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     destroyed = true;
     abortController.abort();
     stopFlowPlayback();
-    flowShotBar?.removeEventListener('error', onShotImgError, true);
+    mapStage?.removeEventListener('error', onShotImgError, true);
     shotDialog?.removeEventListener('click', onShotDialogClick);
     if (hintTimer !== null) {
       clearTimeout(hintTimer);

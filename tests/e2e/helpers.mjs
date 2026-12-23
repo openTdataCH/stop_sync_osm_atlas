@@ -8,6 +8,11 @@ const TRANSPARENT_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
   'base64',
 );
+const OSM_TILE_RE = /^https:\/\/(?:[a-z0-9-]+\.)?tile\.openstreetmap\.org\//i;
+const OSM_TILE_TIMEOUT_MS = 2000;
+const OSM_TILE_UA =
+  'stop-sync-osm-atlas-ci/1.0 (+https://github.com/openTdataCH/stop_sync_osm_atlas)';
+const osmTileCache = new Map();
 
 export const APP_ROUTES = [
   { path: '/', readySelector: '#map.leaflet-container' },
@@ -111,13 +116,44 @@ export async function attachRuntimeGuards(page, baseURL) {
     }
   });
 
-  await page.route('**/*', (route) => {
+  await page.route('**/*', async (route) => {
     const req = route.request();
     const url = req.url();
     if (url.startsWith(origin) || url.startsWith('data:') || url.startsWith('blob:')) {
       return route.continue();
     }
     if (req.resourceType() === 'image') {
+      const traceCtx = activeTraces.get(page);
+      const allowLiveTiles =
+        Boolean(traceCtx?.captureShots) &&
+        !traceCtx.workflowId.toUpperCase().startsWith('SWEEP') &&
+        OSM_TILE_RE.test(url);
+      if (allowLiveTiles) {
+        const cached = osmTileCache.get(url);
+        if (cached) {
+          return route.fulfill({
+            status: 200,
+            contentType: cached.contentType,
+            body: cached.body,
+          });
+        }
+        try {
+          const res = await route.fetch({
+            timeout: OSM_TILE_TIMEOUT_MS,
+            headers: { ...req.headers(), 'User-Agent': OSM_TILE_UA },
+          });
+          if (res.ok()) {
+            const body = await res.body();
+            const contentType = res.headers()['content-type'] || 'image/png';
+            if (osmTileCache.size < 256) {
+              osmTileCache.set(url, { body, contentType });
+            }
+            return route.fulfill({ status: 200, contentType, body });
+          }
+        } catch {
+          // Fall back silently to transparent PNG on timeout or tile-server throttling.
+        }
+      }
       return route.fulfill({
         status: 200,
         contentType: 'image/png',
@@ -778,6 +814,28 @@ export async function workflowStep(page, workflowId, stepId, label, fn, opts = {
         Boolean(pathname);
       if (shouldShot) {
         try {
+          await page
+            .evaluate(
+              (timeoutMs) => {
+                const tiles = Array.from(document.querySelectorAll('img.leaflet-tile'));
+                if (tiles.length === 0) return;
+                return Promise.race([
+                  Promise.all(
+                    tiles.map((img) =>
+                      img.complete
+                        ? Promise.resolve()
+                        : new Promise((done) => {
+                            img.addEventListener('load', done, { once: true });
+                            img.addEventListener('error', done, { once: true });
+                          }),
+                    ),
+                  ).then(() => new Promise((done) => setTimeout(done, 180))),
+                  new Promise((done) => setTimeout(done, timeoutMs)),
+                ]);
+              },
+              OSM_TILE_TIMEOUT_MS,
+            )
+            .catch(() => {});
           const shotsDir = getFlowShotsDir();
           mkdirSync(shotsDir, { recursive: true });
           const safeName = `${stepId.replace(/[^A-Za-z0-9._-]/g, '_')}.jpg`;

@@ -399,24 +399,25 @@ test.describe('F6–F8 & SWEEP_QUALITY: Operators, Analytics/Exports, Docs & Qua
       async ({ recordCases }) => {
         await page.goto('/quality', { waitUntil: 'load' });
         await expect(page.locator('#qualityContent')).toBeVisible();
-        await expect(page.locator('#qualityMap canvas').first()).toBeVisible({ timeout: 15_000 });
 
-        // Exercise Data Flows storyboard if populated (P1–P3 are seeded before Playwright starts).
+        // Exercise Data Flows Overview board, Sequential Full flow & Step-by-step diagram if populated.
         const dataFlowsBtn = page.getByRole('button', { name: /data flows/i });
         if (await dataFlowsBtn.isVisible().catch(() => false)) {
           await dataFlowsBtn.click();
           const firstStory = page.locator('.quality-flow-item[data-flow-workflow]').first();
           if (await firstStory.isVisible().catch(() => false)) {
+            await expect(page.locator('#qualityFlowBoard')).toBeVisible({ timeout: 15_000 });
             await firstStory.click();
             await expect(page.locator('#qualityFlowStageHeader')).toBeVisible();
-            const nextStepBtn = page.locator('[data-flow-step-dir="next"]');
-            if (await nextStepBtn.isEnabled().catch(() => false)) {
-              await nextStepBtn.click();
-            }
-            const wholeBtn = page.locator('[data-flow-display="full"]');
-            if (await wholeBtn.isVisible().catch(() => false)) {
-              await wholeBtn.click();
-              await expect(page.locator('#qualityMap canvas').first()).toBeVisible();
+            await expect(page.locator('#qualityFlowTimeline')).toBeVisible();
+            const stepModeBtn = page.locator('[data-flow-display="step"]');
+            if (await stepModeBtn.isVisible().catch(() => false)) {
+              await stepModeBtn.click();
+              await expect(page.locator('#qualityMap canvas').first()).toBeVisible({ timeout: 15_000 });
+              const nextStepBtn = page.locator('[data-flow-step-dir="next"]');
+              if (await nextStepBtn.isEnabled().catch(() => false)) {
+                await nextStepBtn.click();
+              }
             }
           }
           const codeMapBtn = page.getByRole('button', { name: /code map/i });
@@ -424,6 +425,8 @@ test.describe('F6–F8 & SWEEP_QUALITY: Operators, Analytics/Exports, Docs & Qua
             await codeMapBtn.click();
           }
         }
+
+        await expect(page.locator('#qualityMap canvas').first()).toBeVisible({ timeout: 15_000 });
 
         for (const level of ['files', 'symbols', 'modules']) {
           const btn = page.locator(`.quality-segmented__option[data-level="${level}"]`);
