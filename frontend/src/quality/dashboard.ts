@@ -42,6 +42,7 @@ import {
 } from './code-map';
 import {
   DATA_FLOW_STYLE,
+  activeStepOf,
   computeNodeImpact,
   dataFlowElements,
   edgeDetailPanelHtml,
@@ -49,9 +50,12 @@ import {
   flowExplorerHtml,
   flowLegendHtml,
   flowOverviewPanelHtml,
+  flowStageHeaderHtml,
+  flowStepPreviewHtml,
   flowTooltipHtml,
   nodeDetailPanelHtml,
   workflowDetailPanelHtml,
+  type DataFlowDisplayMode,
   type DataFlowState,
   type FlowSourceContext,
 } from './data-flow';
@@ -144,6 +148,10 @@ function isViewMode(value: string | undefined): value is ViewMode {
   return value === 'flows' || value === 'code';
 }
 
+function isFlowDisplayMode(value: string | undefined): value is DataFlowDisplayMode {
+  return value === 'step' || value === 'full';
+}
+
 function isQuadrantFilter(value: string | undefined): value is QuadrantFilter {
   return (
     value === 'all' ||
@@ -224,6 +232,11 @@ export function init(root: HTMLElement): QualityDashboardHandle {
   const codeControls = query('#qualityCodeControls');
   const codeExplorer = query('#qualityCodeExplorer');
   const flowExplorer = query('#qualityFlowExplorer');
+  const flowStageHeader = query('#qualityFlowStageHeader');
+  const flowShotBar = query('#qualityFlowShotBar');
+  const shotDialog = query<HTMLDialogElement>('#qualityShotDialog');
+  const shotDialogImg = query<HTMLImageElement>('#qualityShotDialogImg');
+  const shotDialogCaption = query('#qualityShotDialogCaption');
   const flowEmpty = query('#qualityFlowEmpty');
   const covSection = query('#qualityWorkflowCoverageSection');
   const covHost = query('#qualityWorkflowCoverage');
@@ -236,12 +249,19 @@ export function init(root: HTMLElement): QualityDashboardHandle {
   let dataFlows: DataFlowReport | null = null;
   let workflowCoverage: WorkflowCoverageReport | null = null;
   let viewMode: ViewMode = 'code';
-  const flowState: DataFlowState = { selectedWorkflow: null, selectedNode: null };
+  const flowState: DataFlowState = {
+    selectedWorkflow: null,
+    selectedNode: null,
+    selectedStep: 0,
+    displayMode: 'step',
+    playing: false,
+  };
   const covState: WorkflowCoverageViewState = { quadrant: 'all', query: '', module: '', showAll: false };
   let cy: cytoscape.Core | null = null;
   let hintTimer: ReturnType<typeof setTimeout> | null = null;
   let tooltipTimer: ReturnType<typeof setTimeout> | null = null;
   let namingTimer: ReturnType<typeof setTimeout> | null = null;
+  let playTimer: ReturnType<typeof setInterval> | null = null;
   let switchFrame: number | null = null;
   let tooltipShown = false;
   let matches: NameMatch[] = [];
@@ -290,11 +310,37 @@ export function init(root: HTMLElement): QualityDashboardHandle {
       sourceUrls: context?.data.source_urls,
       codeMapFiles: context?.files,
       modules: context?.modules,
+      shotBaseUrl: context?.data.shot_base_url ?? '/api/quality/shot/',
     };
   }
 
   function hasFlowData(): boolean {
     return Boolean(dataFlows && dataFlows.workflows.length > 0);
+  }
+
+  function stopFlowPlayback(): void {
+    if (playTimer !== null) {
+      clearInterval(playTimer);
+      playTimer = null;
+    }
+    flowState.playing = false;
+  }
+
+  function syncFlowStoryboardChrome(): void {
+    const showStory = viewMode === 'flows' && Boolean(flowState.selectedWorkflow) && hasFlowData();
+    const showShot = showStory && flowState.displayMode === 'step' && Boolean(dataFlows && activeStepOf(dataFlows, flowState));
+    if (flowStageHeader) {
+      flowStageHeader.hidden = !showStory;
+      flowStageHeader.innerHTML = showStory && dataFlows ? flowStageHeaderHtml(dataFlows, flowState) : '';
+    }
+    if (flowShotBar) {
+      flowShotBar.hidden = !showShot;
+      flowShotBar.innerHTML = showShot && dataFlows ? flowStepPreviewHtml(dataFlows, flowState, flowSourceCtx()) : '';
+    }
+    const breadcrumb = query('#qualityBreadcrumb');
+    if (breadcrumb) {
+      breadcrumb.hidden = showStory;
+    }
   }
 
   function syncModeChrome(): void {
@@ -309,14 +355,15 @@ export function init(root: HTMLElement): QualityDashboardHandle {
       flowEmpty.hidden = !showEmpty;
       if (showEmpty) flowEmpty.innerHTML = flowEmptyStateHtml();
     }
+    syncFlowStoryboardChrome();
   }
 
   function flowCrumbsHtml(): string {
     if (!dataFlows || (!flowState.selectedWorkflow && !flowState.selectedNode)) {
-      return '<i class="fas fa-project-diagram" aria-hidden="true"></i> All data flows';
+      return '<i class="fas fa-project-diagram" aria-hidden="true"></i> All stories overview';
     }
     const parts = [
-      '<button type="button" data-flow-clear title="All data flows (Esc)"><i class="fas fa-arrow-left" aria-hidden="true"></i> All data flows</button>',
+      '<button type="button" data-flow-clear title="All stories (Esc)"><i class="fas fa-arrow-left" aria-hidden="true"></i> All stories</button>',
     ];
     const sep = '<span class="quality-crumbs__sep" aria-hidden="true"><i class="fas fa-chevron-right"></i></span>';
     if (flowState.selectedWorkflow) {
@@ -350,7 +397,8 @@ export function init(root: HTMLElement): QualityDashboardHandle {
   function applyFlowNodeSelection(nodeId: string): void {
     if (!cy || !dataFlows) return;
     const activeCy = cy;
-    const impact = computeNodeImpact(dataFlows, nodeId, flowState.selectedWorkflow);
+    const step = activeStepOf(dataFlows, flowState);
+    const impact = computeNodeImpact(dataFlows, nodeId, flowState.selectedWorkflow, step);
     activeCy.elements().unselect();
     const focusEl = activeCy.getElementById(nodeId);
     if (focusEl.length) focusEl.select();
@@ -402,13 +450,22 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     cy.elements().remove();
     bounds = null;
     if (!dataFlows || !dataFlows.workflows.length) {
+      stopFlowPlayback();
       if (flowExplorer) flowExplorer.innerHTML = '';
       setPanel(flowEmptyStateHtml());
       flowChrome();
       return;
     }
+    const step = activeStepOf(dataFlows, flowState);
+    flowChrome();
+    cy.resize();
     cy.add(
-      dataFlowElements(dataFlows, context.colors, flowState.selectedWorkflow) as unknown as cytoscape.ElementDefinition[],
+      dataFlowElements(
+        dataFlows,
+        context.colors,
+        flowState.selectedWorkflow,
+        step,
+      ) as unknown as cytoscape.ElementDefinition[],
     );
     cy.layout({ name: 'preset', fit: true, padding: fitPadding() }).run();
     bounds = cy.elements().boundingBox();
@@ -419,34 +476,93 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     flowState.selectedNode = null;
     setPanel(
       flowState.selectedWorkflow
-        ? workflowDetailPanelHtml(dataFlows, flowState.selectedWorkflow, flowSourceCtx())
+        ? workflowDetailPanelHtml(dataFlows, flowState.selectedWorkflow, flowSourceCtx(), flowState.selectedStep)
         : flowOverviewPanelHtml(dataFlows),
     );
-    flowChrome();
   }
 
   function selectFlowWorkflow(workflowId: string | null): void {
+    stopFlowPlayback();
     const normalized = workflowId && workflowId.length ? workflowId : null;
     flowState.selectedWorkflow = normalized;
     flowState.selectedNode = null;
+    flowState.selectedStep = 0;
+    flowState.displayMode = 'step';
     viewMode = 'flows';
     if (normalized && !state.panelOpen) setPanelOpen(true);
     switchView();
   }
 
+  function selectFlowStep(nextIndex: number, keepPlaying = false): void {
+    if (!dataFlows || !flowState.selectedWorkflow) return;
+    const wf = dataFlows.workflows.find((item) => item.id === flowState.selectedWorkflow);
+    if (!wf || !wf.steps.length) return;
+    if (!keepPlaying) stopFlowPlayback();
+    flowState.selectedStep = Math.max(0, Math.min(nextIndex, wf.steps.length - 1));
+    flowState.displayMode = 'step';
+    flowState.selectedNode = null;
+    renderFlows();
+  }
+
+  function setFlowDisplayMode(mode: DataFlowDisplayMode): void {
+    if (flowState.displayMode === mode) return;
+    stopFlowPlayback();
+    flowState.displayMode = mode;
+    flowState.selectedNode = null;
+    renderFlows();
+  }
+
+  function toggleFlowPlayback(): void {
+    if (!dataFlows || !flowState.selectedWorkflow) return;
+    const wf = dataFlows.workflows.find((item) => item.id === flowState.selectedWorkflow);
+    if (!wf || wf.steps.length < 2) return;
+    if (flowState.playing) {
+      stopFlowPlayback();
+      flowChrome();
+      return;
+    }
+    flowState.displayMode = 'step';
+    flowState.playing = true;
+    if (flowState.selectedStep >= wf.steps.length - 1) {
+      flowState.selectedStep = 0;
+      renderFlows();
+    } else {
+      flowChrome();
+    }
+    playTimer = setInterval(() => {
+      if (destroyed || !dataFlows || !flowState.selectedWorkflow) {
+        stopFlowPlayback();
+        return;
+      }
+      const activeWf = dataFlows.workflows.find((item) => item.id === flowState.selectedWorkflow);
+      if (!activeWf || flowState.selectedStep >= activeWf.steps.length - 1) {
+        stopFlowPlayback();
+        flowChrome();
+        return;
+      }
+      selectFlowStep(flowState.selectedStep + 1, true);
+    }, 2600);
+  }
+
   function selectFlowNode(nodeId: string, clearWorkflow = false): void {
     if (!dataFlows) return;
+    stopFlowPlayback();
     const hadWorkflow = Boolean(flowState.selectedWorkflow);
     const activeWf =
       !clearWorkflow && flowState.selectedWorkflow
         ? dataFlows.workflows.find((wf) => wf.id === flowState.selectedWorkflow)
         : null;
+    const activeStep = activeStepOf(dataFlows, flowState);
     const dropsWorkflow =
       (clearWorkflow && hadWorkflow) || Boolean(activeWf && !activeWf.nodes.includes(nodeId));
+    const switchesToFull =
+      !dropsWorkflow && Boolean(activeStep && !activeStep.nodes.includes(nodeId));
     if (dropsWorkflow) {
       flowState.selectedWorkflow = null;
+    } else if (switchesToFull) {
+      flowState.displayMode = 'full';
     }
-    const needsRedraw = viewMode !== 'flows' || dropsWorkflow;
+    const needsRedraw = viewMode !== 'flows' || dropsWorkflow || switchesToFull;
     viewMode = 'flows';
     flowState.selectedNode = nodeId;
     if (needsRedraw) {
@@ -467,11 +583,12 @@ export function init(root: HTMLElement): QualityDashboardHandle {
       });
       setPanel(
         flowState.selectedWorkflow
-          ? workflowDetailPanelHtml(dataFlows, flowState.selectedWorkflow, flowSourceCtx())
+          ? workflowDetailPanelHtml(dataFlows, flowState.selectedWorkflow, flowSourceCtx(), flowState.selectedStep)
           : flowOverviewPanelHtml(dataFlows),
       );
       flowChrome();
     } else if (flowState.selectedWorkflow && leave) {
+      stopFlowPlayback();
       flowState.selectedWorkflow = null;
       switchView();
     }
@@ -479,6 +596,7 @@ export function init(root: HTMLElement): QualityDashboardHandle {
 
   function setViewMode(mode: ViewMode): void {
     if (viewMode === mode) return;
+    stopFlowPlayback();
     viewMode = mode;
     hideTooltip();
     switchView();
@@ -1237,7 +1355,7 @@ export function init(root: HTMLElement): QualityDashboardHandle {
   const onRootClick = (event: MouseEvent): void => {
     if (!(event.target instanceof Element)) return;
     const target = event.target.closest<HTMLElement>(
-      '[data-view-mode], [data-flow-workflow], [data-flow-node], [data-flow-clear], [data-cov-quadrant], [data-cov-show-all], [data-select-module], [data-select-link], [data-select-function], [data-select-file], [data-select-clone], [data-show-functions], [data-go-level], [data-panel-level], [data-explorer-module], [data-explorer-pick], [data-level], [data-color-by], [data-zoom], [data-clear-selection], [data-hide-panel], [data-reset]',
+      '[data-view-mode], [data-flow-workflow], [data-flow-node], [data-flow-clear], [data-flow-step], [data-flow-step-dir], [data-flow-play], [data-flow-display], [data-flow-shot-zoom], [data-flow-shot-close], [data-cov-quadrant], [data-cov-show-all], [data-select-module], [data-select-link], [data-select-function], [data-select-file], [data-select-clone], [data-show-functions], [data-go-level], [data-panel-level], [data-explorer-module], [data-explorer-pick], [data-level], [data-color-by], [data-zoom], [data-clear-selection], [data-hide-panel], [data-reset]',
     );
     if (!target || !cy || !context) return;
     event.preventDefault();
@@ -1249,10 +1367,28 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     } else if ('flowWorkflow' in data) {
       selectFlowWorkflow(data.flowWorkflow ?? null);
       if (!inMapSection) scrollToMap();
+    } else if ('flowStep' in data) {
+      selectFlowStep(Number(data.flowStep) || 0);
+    } else if (data.flowStepDir === 'prev' || data.flowStepDir === 'next') {
+      selectFlowStep(flowState.selectedStep + (data.flowStepDir === 'next' ? 1 : -1));
+    } else if ('flowPlay' in data) {
+      toggleFlowPlayback();
+    } else if (isFlowDisplayMode(data.flowDisplay)) {
+      setFlowDisplayMode(data.flowDisplay);
+    } else if (data.flowShotZoom && shotDialog && shotDialogImg) {
+      shotDialogImg.src = data.flowShotZoom;
+      shotDialogImg.alt = data.flowShotCaption || 'Step screenshot';
+      if (shotDialogCaption) shotDialogCaption.textContent = data.flowShotCaption || '';
+      if (typeof shotDialog.showModal === 'function') shotDialog.showModal();
+      else shotDialog.setAttribute('open', '');
+    } else if ('flowShotClose' in data && shotDialog) {
+      if (typeof shotDialog.close === 'function') shotDialog.close();
+      else shotDialog.removeAttribute('open');
     } else if (data.flowNode) {
       selectFlowNode(data.flowNode, data.flowScope === 'all');
       if (!inMapSection) scrollToMap();
     } else if ('flowClear' in data) {
+      stopFlowPlayback();
       flowState.selectedWorkflow = null;
       flowState.selectedNode = null;
       viewMode = 'flows';
@@ -1505,10 +1641,30 @@ export function init(root: HTMLElement): QualityDashboardHandle {
     if (unavailableBanner) unavailableBanner.hidden = false;
   };
 
+  const onShotImgError = (event: Event): void => {
+    const img = event.target instanceof HTMLImageElement ? event.target : null;
+    const thumb = img?.closest<HTMLElement>('.quality-shot__thumb');
+    if (thumb) {
+      thumb.outerHTML =
+        '<div class="quality-shot__badge"><i class="fas fa-desktop" aria-hidden="true"></i><span>Browser step</span></div>';
+    }
+  };
+  const onShotDialogClick = (event: MouseEvent): void => {
+    if (event.target === shotDialog && shotDialog) {
+      if (typeof shotDialog.close === 'function') shotDialog.close();
+      else shotDialog.removeAttribute('open');
+    }
+  };
+  flowShotBar?.addEventListener('error', onShotImgError, true);
+  shotDialog?.addEventListener('click', onShotDialogClick);
+
   function destroy(): void {
     if (destroyed) return;
     destroyed = true;
     abortController.abort();
+    stopFlowPlayback();
+    flowShotBar?.removeEventListener('error', onShotImgError, true);
+    shotDialog?.removeEventListener('click', onShotDialogClick);
     if (hintTimer !== null) {
       clearTimeout(hintTimer);
       hintTimer = null;

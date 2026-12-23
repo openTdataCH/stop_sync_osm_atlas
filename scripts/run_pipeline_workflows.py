@@ -190,7 +190,7 @@ def _run_p2() -> None:
     prev_workflow = os.environ.get('E2E_WORKFLOW')
     os.environ['E2E_WORKFLOW'] = 'P2'
     try:
-        with trace_context(workflow='P2', step='validate-guard'):
+        with trace_context(workflow='P2', step='bad-bundle'):
             before_run_id, published_manifest, before_stops = _published_snapshot()
             if not before_run_id or not published_manifest or before_stops <= 0:
                 raise RuntimeError('P2 requires an active snapshot published by P1')
@@ -207,6 +207,7 @@ def _run_p2() -> None:
                 else:
                     raise RuntimeError('P2 expected InvalidBundle for malformed bundle')
 
+        with trace_context(workflow='P2', step='drop-guard'):
             dropped = copy.deepcopy(published_manifest)
             dropped['files']['source_stops']['rows'] = 0
             try:

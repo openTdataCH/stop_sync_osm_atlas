@@ -15,18 +15,133 @@ from typing import Any, Iterable, Mapping
 ROOT = Path(__file__).resolve().parents[1]
 
 _IGNORED_ROUTES = {'/robots.txt', '/sitemap.xml', '/llms.txt'}
+_PLUMBING_ROUTES = {'/static/<path:filename>', '/favicon.ico'}
+_AMBIENT_UI_ROUTES = {'/api/system/pipeline_status'}
 _CORE_HUB_IDS = {
-    'contract:result-bundle-v1', 'contract:engine-progress-v2',
-    'file:data/stats.json', 'file:data/runtime/pipeline_status.json',
+    'contract:result-bundle-v1',
+    'contract:engine-progress-v2',
+    'file:data/stats.json',
+    'file:data/runtime/pipeline_status.json',
+    'store:stops',
+    'store:problems',
+    'store:routes',
 }
-_DEFAULT_TITLES = {
-    'P1': 'Pipeline: engine match & snapshot import',
-    'P2': 'Pipeline: rollback & drop-guard',
-    'P3': 'Pipeline: status orchestration',
+
+_PIPELINE_DEFAULTS: dict[str, dict[str, Any]] = {
+    'P1': {
+        'title': 'Match & publish a dataset',
+        'summary': 'Runs the matching engine CLI on ATLAS, OSM, and GTFS inputs, writes result-bundle-v1, validates it, swaps PostGIS atomically, and refreshes stats.json.',
+        'invariants': [
+            'Engine runs as an isolated CLI subprocess (no Python imports from the app)',
+            'Bundle passes schema v1 and SHA-256 checksum validation',
+            'Atomic staging-to-public schema swap leaves zero partial state',
+        ],
+    },
+    'P2': {
+        'title': 'Block bad imports safely',
+        'summary': 'Verifies that malformed bundles and >20% stop-count drops are refused before touching the active published PostGIS snapshot.',
+        'invariants': [
+            'Invalid schema version raises InvalidBundle without mutating PostGIS',
+            'Drop-guard refuses >20% shrinkage while preserving the live run_id and row count',
+        ],
+    },
+    'P3': {
+        'title': 'Track pipeline progress',
+        'summary': 'Reduces engine and importer progress-v2 JSONL events into pipeline_status.json and manages the exclusive run lease.',
+        'invariants': [
+            'Every engine and import stage updates pipeline_status.json deterministically',
+            'Run lock refreshes cleanly and releases on completion',
+        ],
+    },
 }
+
+_PIPELINE_STEP_META: dict[tuple[str, str], tuple[str, str, str]] = {
+    ('P1', 'engine.match'): (
+        'P1.1',
+        'Match ATLAS, OSM & GTFS',
+        'Runs the matching engine CLI subprocess on ATLAS, OSM, and GTFS inputs and writes result-bundle-v1.',
+    ),
+    ('P1', 'import.database.validate'): (
+        'P1.2',
+        'Validate bundle & drop guard',
+        'Verifies manifest schema v1, SHA-256 checksums, and the 20% drop guard against the active snapshot.',
+    ),
+    ('P1', 'import.database.prepare'): (
+        'P1.3',
+        'Stage & swap PostGIS snapshot',
+        'Bulk-COPYs stops, problems, and routes into a staging schema and atomically swaps it into public.',
+    ),
+    ('P1', 'import.database.load'): (
+        'P1.3',
+        'Stage & swap PostGIS snapshot',
+        'Bulk-COPYs stops, problems, and routes into a staging schema and atomically swaps it into public.',
+    ),
+    ('P1', 'import.publish.swap'): (
+        'P1.3',
+        'Stage & swap PostGIS snapshot',
+        'Bulk-COPYs stops, problems, and routes into a staging schema and atomically swaps it into public.',
+    ),
+    ('P1', 'import.publish.analytics'): (
+        'P1.4',
+        'Export statistics & metadata',
+        'Refreshes data/stats.json, gtfs_atlas_stats.json, and data_meta.json from the newly published snapshot.',
+    ),
+    ('P1', 'import.bundle'): (
+        'P1.4',
+        'Export statistics & metadata',
+        'Refreshes data/stats.json, gtfs_atlas_stats.json, and data_meta.json from the newly published snapshot.',
+    ),
+    ('P2', 'bad-bundle'): (
+        'P2.1',
+        'Reject malformed bundle',
+        'Passes a bad schema-version bundle to import_bundle() and confirms InvalidBundle leaves live tables untouched.',
+    ),
+    ('P2', 'drop-guard'): (
+        'P2.2',
+        'Block >20% stop drop',
+        'Checks a shrunken manifest against the live snapshot and confirms the drop guard refuses publication.',
+    ),
+    ('P2', 'validate-guard'): (
+        'P2.1',
+        'Reject bad bundle & >20% drop',
+        'Verifies malformed bundles and >20% stop drops are refused while keeping the active snapshot intact.',
+    ),
+    ('P2', 'import.database.validate'): (
+        'P2.1',
+        'Reject malformed bundle',
+        'Passes a bad schema-version bundle to import_bundle() and confirms InvalidBundle leaves live tables untouched.',
+    ),
+    ('P3', 'status-orchestration'): (
+        'P3.1',
+        'Reduce progress events & publish status',
+        'Acquires the pipeline lease, reduces engine/import progress-v2 events into pipeline_status.json, and marks the run complete.',
+    ),
+}
+
+_TABLE_GROUPS: dict[str, tuple[str, str]] = {
+    'atlas_stops': ('store:stops', 'Stops (PostGIS)'),
+    'osm_nodes': ('store:stops', 'Stops (PostGIS)'),
+    'osm_stops': ('store:stops', 'Stops (PostGIS)'),
+    'osm_stop_members': ('store:stops', 'Stops (PostGIS)'),
+    'stops_matched': ('store:stops', 'Stops (PostGIS)'),
+    'atlas_operators': ('store:stops', 'Stops (PostGIS)'),
+    'problems': ('store:problems', 'Problems (PostGIS)'),
+    'line_families': ('store:routes', 'Routes & GTFS (PostGIS)'),
+    'gtfs_line_families': ('store:routes', 'Routes & GTFS (PostGIS)'),
+    'itineraries': ('store:routes', 'Routes & GTFS (PostGIS)'),
+    'stop_calls': ('store:routes', 'Routes & GTFS (PostGIS)'),
+    'line_family_matches': ('store:routes', 'Routes & GTFS (PostGIS)'),
+    'itinerary_matches': ('store:routes', 'Routes & GTFS (PostGIS)'),
+    'itinerary_best_overlaps': ('store:routes', 'Routes & GTFS (PostGIS)'),
+    'osm_route_relations': ('store:routes', 'Routes & GTFS (PostGIS)'),
+    'gtfs_stops_raw': ('store:routes', 'Routes & GTFS (PostGIS)'),
+    'gtfs_stop_identity_resolution': ('store:routes', 'Routes & GTFS (PostGIS)'),
+    'dataset_publication': ('store:publication', 'Publication (PostGIS)'),
+}
+
 _NODE_GUARDRAILS: dict[str, list[str]] = {
-    'import:database.validate': ['20% drop guard', 'SHA-256 checksums'],
-    'import:publish.swap': ['3s lock timeout', 'atomic schema swap'],
+    'import:validate': ['20% drop guard', 'SHA-256 checksums'],
+    'import:swap': ['3s lock timeout', 'atomic schema swap'],
     'contract:result-bundle-v1': ['schema v1', 'SHA-256 manifest'],
     'contract:engine-progress-v2': ['progress schema v2'],
     'http:GET /api/stop_popup': ['view-centric identity'],
@@ -34,43 +149,50 @@ _NODE_GUARDRAILS: dict[str, list[str]] = {
     'http:GET /api/data': ['PostGIS GIST bbox'],
     'http:GET /api/lookup': ['public API contract'],
     'http:POST /api/generate_report_async': ['async task isolation'],
-    'trigger:W1': ['unobstructed overlays'],
-    'trigger:W3': ['popup <-> lookup bijection'],
+    'store:stops': ['atomic schema swap'],
+    'store:problems': ['O(1) SQL budget'],
+    'trigger:F2': ['popup <-> lookup bijection'],
+    'trigger:F3': ['cross-view parity'],
     'trigger:P2': ['zero partial publish'],
 }
-_IMPORT_STAGE_SERVICE = {
-    'import:database.validate': 'svc:backend/importing/importer.py',
-    'import:database.prepare': 'svc:backend/importing/importer.py',
-    'import:database.load': 'svc:backend/importing/publication.py',
-    'import:publish.swap': 'svc:backend/importing/publication.py',
-    'import:publish.analytics': 'svc:backend/services/stats_export.py',
+
+_STAGE_META: dict[str, tuple[str, str]] = {
+    'engine:match': ('Matching Engine CLI', 'engine.core-matching'),
+    'import:validate': ('Import: validate', 'app.snapshot-publication'),
+    'import:swap': ('Import: stage & swap', 'app.snapshot-publication'),
+    'import:analytics': ('Publish: analytics', 'app.snapshot-publication'),
+    'pipeline:orchestration': ('Pipeline orchestrator', 'app.pipeline-orchestration'),
 }
-_STAGE_META = {
-    'engine:acquire': ('Engine: acquire', 'engine.integrations'),
-    'engine:match': ('Engine: match', 'engine.core-matching'),
-    'engine:problems': ('Engine: problems', 'engine.core-matching'),
-    'engine:routes': ('Engine: routes', 'engine.core-matching'),
-    'engine:bundle': ('Engine: bundle', 'engine.result-producer'),
-    'import:database.validate': ('Import: validate', 'app.snapshot-publication'),
-    'import:database.prepare': ('Import: prepare', 'app.snapshot-publication'),
-    'import:database.load': ('Import: load', 'app.snapshot-publication'),
-    'import:publish.swap': ('Publish: swap', 'app.snapshot-publication'),
-    'import:publish.analytics': ('Publish: analytics', 'app.snapshot-publication'),
+
+_STAGE_SERVICE: dict[str, str] = {
+    'import:validate': 'svc:backend/importing/importer.py',
+    'import:swap': 'svc:backend/importing/importer.py',
+    'import:analytics': 'svc:backend/services/stats_export.py',
+    'pipeline:orchestration': 'svc:backend/services/pipeline_status.py',
 }
-_UI_LABELS = {
-    'ui:pages/main': 'Main Map UI', 'ui:pages/problems': 'Problems UI',
-    'ui:pages/routes': 'Routes UI', 'ui:pages/routes-gtfs': 'GTFS-SLOID UI',
-    'ui:pages/operators': 'Operators UI', 'ui:pages/data': 'Data & Export UI',
-    'ui:docs/portal': 'Docs Portal UI', 'ui:quality/dashboard': 'Quality Dashboard UI',
-    'ui:components/popup': 'Popup Controller', 'ui:components/map': 'Map Engine',
-    'ui:components/export-progress': 'Export Progress UI',
-    'ui:components/controls': 'Search & Filter UI', 'ui:shared/shell': 'App Shell UI',
+
+_UI_LABELS: dict[str, str] = {
+    'ui:pages/main': 'Main Map UI',
+    'ui:pages/problems': 'Problems UI',
+    'ui:pages/routes': 'Routes UI',
+    'ui:pages/routes-gtfs': 'GTFS-SLOID UI',
+    'ui:pages/operators': 'Operators UI',
+    'ui:pages/data': 'Data & Export UI',
+    'ui:docs/portal': 'Docs Portal UI',
+    'ui:quality/dashboard': 'Quality Dashboard UI',
+    'ui:shared/shell': 'App Shell UI',
 }
+
 _PAGE_UI_PREFIXES = (
-    ('/problems', 'ui:pages/problems'), ('/routes/gtfs-stop-id-sloid', 'ui:pages/routes-gtfs'),
-    ('/routes', 'ui:pages/routes'), ('/operators', 'ui:pages/operators'),
-    ('/data', 'ui:pages/data'), ('/docs', 'ui:docs/portal'), ('/quality', 'ui:quality/dashboard'),
+    ('/problems', 'ui:pages/problems'),
+    ('/routes/gtfs-stop-id-sloid', 'ui:pages/routes-gtfs'),
+    ('/routes', 'ui:pages/routes'),
+    ('/operators', 'ui:pages/operators'),
+    ('/data', 'ui:pages/data'),
+    ('/docs', 'ui:docs/portal'),
+    ('/quality', 'ui:quality/dashboard'),
 )
+
 _QUADRANTS = ('Q1_verified_core', 'Q2_under_guarded_live', 'Q3_defensive_guard', 'Q4_dead_or_unexercised')
 
 
@@ -122,14 +244,20 @@ def _is_executable(path: str, *, include_engine: bool) -> bool:
 
 
 def _wf_sort_key(wf_id: str) -> tuple[int, int, str]:
-    m = re.fullmatch(r'([PW])(\d+)', wf_id)
-    return (0 if m.group(1) == 'P' else 1, int(m.group(2)), wf_id) if m else (2, 0, wf_id)
+    m = re.fullmatch(r'([PFW])(\d+)', wf_id)
+    if m:
+        order = {'P': 0, 'F': 1, 'W': 2}[m.group(1)]
+        return (order, int(m.group(2)), wf_id)
+    return (3, 0, wf_id)
 
 
-def _ts_to_ui_node(path: str) -> str | None:
-    if path.startswith('frontend/src/shared/') or path in ('frontend/src/entries/base.ts', 'frontend/src/entries/theme.ts'):
-        return None
-    name = Path(path).name
+def _is_sweep_id(wf_id: str, events: list[dict[str, Any]]) -> bool:
+    if wf_id.upper().startswith('SWEEP'):
+        return True
+    return any(ev.get('kind') == 'sweep_summary' or ev.get('role') == 'sweep' for ev in events)
+
+
+def _ts_to_page_ui(path: str) -> str | None:
     if path.startswith('frontend/src/pages/problems') or path == 'frontend/src/entries/problems.ts':
         return 'ui:pages/problems'
     if path in ('frontend/src/pages/routes-gtfs-stop-id-sloid.ts', 'frontend/src/entries/routes-gtfs.ts', 'frontend/src/components/popup-gtfs-sloid.ts'):
@@ -146,13 +274,7 @@ def _ts_to_ui_node(path: str) -> str | None:
         return 'ui:docs/portal'
     if path.startswith('frontend/src/quality/') or path == 'frontend/src/entries/quality.ts':
         return 'ui:quality/dashboard'
-    if 'popup' in name:
-        return 'ui:components/popup'
-    if name == 'export-progress.ts':
-        return 'ui:components/export-progress'
-    if name.startswith('map-') or name == 'line-renderer.ts':
-        return 'ui:components/map'
-    return 'ui:components/controls' if path.startswith('frontend/src/components/') else None
+    return None
 
 
 def _page_to_ui_node(page: str) -> str | None:
@@ -162,19 +284,28 @@ def _page_to_ui_node(page: str) -> str | None:
     return next((ui_id for prefix, ui_id in _PAGE_UI_PREFIXES if path.startswith(prefix)), None)
 
 
-def _norm_stage(stage_id: str, phase: str) -> str:
+def _table_to_store(tname: str) -> tuple[str, str]:
+    return _TABLE_GROUPS.get(tname, (f'table:{tname}', tname))
+
+
+def _collapse_pipeline_stage(stage_id: str, phase: str) -> str:
     raw, ph = (stage_id or '').strip().lower(), (phase or '').strip().lower()
-    if raw.startswith(('database.', 'publish.')):
-        return f'import:{raw}'
-    if 'problem' in raw:
-        return 'engine:problems'
-    if raw == 'bundle' or ph == 'bundle' or raw.startswith('bundle.'):
-        return 'engine:bundle'
-    if raw in ('routes', 'route') or ph == 'route_matching' or raw.startswith('route'):
-        return 'engine:routes'
-    if raw in ('acquire', 'source_check', 'source_files', 'matching_inputs') or ph in ('source_check', 'source_files', 'matching_inputs', 'acquire'):
-        return 'engine:acquire'
+    if raw == 'database.validate' or 'validate' in raw:
+        return 'import:validate'
+    if raw.startswith(('database.', 'publish.swap')) or 'swap' in raw or 'load' in raw or 'prepare' in raw:
+        return 'import:swap'
+    if raw == 'publish.analytics' or 'analytics' in raw or 'stats' in raw:
+        return 'import:analytics'
+    if ph == 'orchestration' or 'progress' in raw:
+        return 'pipeline:orchestration'
     return 'engine:match'
+
+
+def _normalize_file_store(art: str) -> tuple[str, str, str]:
+    if art.startswith('file:tests/fixtures/'):
+        return ('file:inputs/swiss-sources', 'Swiss inputs (ATLAS · OSM · GTFS)', 'file')
+    nkind = 'export' if (art.startswith('file:tmp/export') or art.endswith(('.csv', '.pdf'))) else 'file'
+    return (art, art.removeprefix('file:'), nkind)
 
 
 def _parse_python_cov(raw: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
@@ -263,7 +394,7 @@ def build_data_flows(
     frontend_e2e_coverage: dict[str, Any] | None = None, backend_e2e_coverage: dict[str, Any] | None = None,
     table_names: Iterable[str] | None = None, workflow_statuses: Mapping[str, str] | None = None,
 ) -> dict[str, Any] | None:
-    """Build the collapsed 5-column ``DataFlowReport`` from runtime JSONL traces."""
+    """Build clean, grouped 5-column ``DataFlowReport`` stories plus separate ``sweeps``."""
     raw_events = _read_trace_events(Path(trace_dir))
     if not raw_events:
         return None
@@ -272,7 +403,7 @@ def build_data_flows(
     for ev in raw_events:
         by_wf[str(ev.get('workflow') or 'untracked').strip() or 'untracked'].append(ev)
     named = [wf for wf in by_wf if wf != 'untracked']
-    wf_ids = sorted(named or list(by_wf), key=_wf_sort_key)
+    all_ids = sorted(named or list(by_wf), key=_wf_sort_key)
 
     nodes: dict[str, dict[str, Any]] = {}
     edges: dict[tuple[str, str, str], dict[str, Any]] = {}
@@ -285,26 +416,40 @@ def build_data_flows(
         for wf in info['workflows']:
             be_wf_files[wf].add(fpath)
 
-    def touch_node(nid: str, label: str, col: str, kind: str, mod: str | None, wf: str,
-                   step: dict[str, Any] | None, wf_nodes: set[str], fpath: str | None = None, query: str | None = None) -> None:
-        node = nodes.setdefault(nid, {'id': nid, 'label': label, 'column': col, 'kind': kind, 'module': mod,
-                                      '_files': set(), '_queries': set(), 'guardrails': list(_NODE_GUARDRAILS.get(nid, ())),
-                                      'hits': 0, '_workflows': set()})
+    def touch_node(
+        nid: str, label: str, col: str, kind: str, mod: str | None, wf: str,
+        step: dict[str, Any] | None, wf_nodes: set[str], *,
+        fpath: str | None = None, table: str | None = None, query: str | None = None,
+    ) -> None:
+        node = nodes.setdefault(nid, {
+            'id': nid, 'label': label, 'column': col, 'kind': kind, 'module': mod,
+            '_files': set(), '_tables': set(), '_queries': set(),
+            'guardrails': list(_NODE_GUARDRAILS.get(nid, ())), 'hits': 0, '_workflows': set(),
+        })
         node['hits'] += 1
         node['_workflows'].add(wf)
         if fpath:
             node['_files'].add(fpath)
             trace_files_hit.add(fpath)
+        if table:
+            node['_tables'].add(table)
         if query:
             node['_queries'].add(query)
         wf_nodes.add(nid)
         if step is not None:
             step['nodes'].add(nid)
 
-    def touch_edge(src: str, dst: str, kind: str, label: str, wf: str, step: dict[str, Any] | None, wf_edges: set[str]) -> None:
+    def touch_edge(
+        src: str, dst: str, kind: str, label: str, wf: str,
+        step: dict[str, Any] | None, wf_edges: set[str],
+    ) -> None:
+        if src == dst:
+            return
         eid = f'{src}->{dst}:{kind}'
-        edge = edges.setdefault((src, dst, kind), {'id': eid, 'source': src, 'target': dst, 'kind': kind,
-                                                   '_labels': Counter(), '_workflows': set(), 'count': 0})
+        edge = edges.setdefault((src, dst, kind), {
+            'id': eid, 'source': src, 'target': dst, 'kind': kind,
+            '_labels': Counter(), '_workflows': set(), 'count': 0,
+        })
         edge['count'] += 1
         edge['_labels'][label] += 1
         edge['_workflows'].add(wf)
@@ -313,16 +458,63 @@ def build_data_flows(
             step['edges'].add(eid)
 
     workflows_out: list[dict[str, Any]] = []
-    for wf_id in wf_ids:
+    sweeps_out: list[dict[str, Any]] = []
+
+    for wf_id in all_ids:
         events = by_wf[wf_id]
+
+        # Verification sweeps contribute to coverage, routes & tables blind spots, and the
+        # `sweeps` summary list without cluttering the Data Flow diagrams.
+        if _is_sweep_id(wf_id, events):
+            sweep_meta: dict[str, Any] = {}
+            for ev in events:
+                k = ev['kind']
+                if k == 'sweep_summary':
+                    sweep_meta.update(ev)
+                elif k == 'http_request':
+                    seen_routes.add((str(ev.get('method') or 'GET').upper(), str(ev.get('route') or '/')))
+                    hf = str(ev.get('handler') or '').partition(':')[0]
+                    if hf:
+                        trace_files_hit.add(hf)
+                elif k == 'db_query':
+                    for tbl in (ev.get('tables') or ()):
+                        if tbl:
+                            seen_tables.add(str(tbl).lower())
+            wf_ts = ((frontend_e2e_coverage or {}).get('workflows') or {}).get(wf_id, {}).get('files') or {}
+            for raw_ts in wf_ts:
+                norm_ts = _norm_path(raw_ts)
+                if norm_ts:
+                    trace_files_hit.add(norm_ts)
+            raw_st = (workflow_statuses or {}).get(wf_id) or str(sweep_meta.get('status') or 'unknown')
+            cases = sweep_meta.get('cases_checked')
+            sweeps_out.append({
+                'id': wf_id,
+                'title': str(sweep_meta.get('title') or wf_id),
+                'summary': str(sweep_meta['summary']) if sweep_meta.get('summary') else None,
+                'backs_workflow': str(sweep_meta['backs_workflow']) if sweep_meta.get('backs_workflow') else None,
+                'cases_checked': int(cases) if isinstance(cases, (int, float)) else None,
+                'status': raw_st if raw_st in ('pass', 'fail', 'unknown') else 'unknown',
+            })
+            continue
+
         span_http, span_async, span_stage, task_origin, step_post = {}, {}, {}, {}, {}
         has_ui, has_stage, total_ms, has_dur = False, False, 0.0, False
-        title = _DEFAULT_TITLES.get(wf_id, wf_id)
+        defaults = _PIPELINE_DEFAULTS.get(wf_id, {})
+        title = str(defaults.get('title') or wf_id)
+        wf_summary: str | None = defaults.get('summary')
+        wf_invariants: list[str] = list(defaults.get('invariants') or ())
+
         for ev in events:
             k, sid = ev['kind'], str(ev.get('span_id') or '')
-            if k == 'ui_step':
-                has_ui = True
-                title = str(ev['workflow_title']) if ev.get('workflow_title') else title
+            if k in ('ui_step', 'workflow_meta', 'pipeline_step'):
+                if k == 'ui_step':
+                    has_ui = True
+                if ev.get('workflow_title'):
+                    title = str(ev['workflow_title'])
+                if ev.get('workflow_summary'):
+                    wf_summary = str(ev['workflow_summary'])
+                if isinstance(ev.get('workflow_invariants'), list) and ev['workflow_invariants']:
+                    wf_invariants = [str(item) for item in ev['workflow_invariants'] if item]
             elif k == 'http_request':
                 if sid:
                     span_http[sid] = ev
@@ -339,6 +531,7 @@ def build_data_flows(
                     span_stage[sid] = ev
                 if isinstance(ev.get('seconds'), (int, float)):
                     total_ms, has_dur = total_ms + float(ev['seconds']) * 1000.0, True
+
         for ev in events:
             if ev['kind'] == 'async_task' and ev.get('task_id'):
                 parent = span_http.get(str(ev.get('parent_span_id') or ''))
@@ -350,10 +543,25 @@ def build_data_flows(
         trigger_id = f'trigger:{wf_id}'
         touch_node(trigger_id, f'{wf_id}: {title}', 'trigger', 'workflow', None, wf_id, None, wf_nodes)
 
-        def get_step(sid_key: str, label: str | None = None) -> dict[str, Any]:
-            rec = steps_map.setdefault(sid_key, {'id': sid_key, 'label': label or sid_key, 'nodes': set(), 'edges': set()})
+        def get_step(sid_key: str, label: str | None = None, *, summary: str | None = None,
+                     screenshot: str | None = None, page: str | None = None) -> dict[str, Any]:
+            mapped = _PIPELINE_STEP_META.get((wf_id, sid_key))
+            if mapped:
+                sid_key, default_label, default_summary = mapped
+                label = label or default_label
+                summary = summary or default_summary
+            rec = steps_map.setdefault(sid_key, {
+                'id': sid_key, 'label': label or sid_key, 'summary': summary,
+                'screenshot': screenshot, 'page': page, 'nodes': set(), 'edges': set(),
+            })
             if label and rec['label'] == sid_key:
                 rec['label'] = label
+            if summary and not rec['summary']:
+                rec['summary'] = summary
+            if screenshot and not rec['screenshot']:
+                rec['screenshot'] = screenshot
+            if page and not rec['page']:
+                rec['page'] = page
             return rec
 
         def ensure_svc(svc_id: str, step: dict[str, Any]) -> str:
@@ -372,6 +580,18 @@ def build_data_flows(
             touch_node(stg_id, lbl, 'ui_engine', 'engine_stage', mod, wf_id, step, wf_nodes)
             return stg_id
 
+        def wire_pipeline_chain(stg_id: str, contract_id: str, contract_label: str,
+                                svc_id: str | None, step: dict[str, Any], *,
+                                stage_edge: str = 'uses', svc_edge: str = 'handles') -> None:
+            """Keep pipeline flows strictly left-to-right (Col 1 -> 2 -> 3 -> 4) with zero skip arrows."""
+            ensure_stage(stg_id, step)
+            touch_edge(trigger_id, stg_id, 'pipeline_contract', 'runs', wf_id, step, wf_edges)
+            touch_node(contract_id, contract_label, 'contract', 'cli_contract', None, wf_id, step, wf_nodes)
+            touch_edge(stg_id, contract_id, 'pipeline_contract', stage_edge, wf_id, step, wf_edges)
+            if svc_id:
+                ensure_svc(svc_id, step)
+                touch_edge(contract_id, svc_id, 'pipeline_contract', svc_edge, wf_id, step, wf_edges)
+
         def span_svc(ev: dict[str, Any], step: dict[str, Any]) -> str:
             sid = str(ev.get('span_id') or '')
             if sid in span_async or (ev.get('task_id') and sid not in span_http):
@@ -381,12 +601,10 @@ def build_data_flows(
                 if hf:
                     return ensure_svc(f'svc:{hf}', step)
             if sid in span_stage:
-                svc = _IMPORT_STAGE_SERVICE.get(_norm_stage(str(span_stage[sid].get('stage_id', '')), str(span_stage[sid].get('phase', ''))))
+                stg = _collapse_pipeline_stage(str(span_stage[sid].get('stage_id', '')), str(span_stage[sid].get('phase', '')))
+                svc = _STAGE_SERVICE.get(stg)
                 if svc:
                     return ensure_svc(svc, step)
-            st_key = str(ev.get('step') or '')
-            if st_key.startswith('import.') and f'import:{st_key[7:]}' in _IMPORT_STAGE_SERVICE:
-                return ensure_svc(_IMPORT_STAGE_SERVICE[f'import:{st_key[7:]}'], step)
             if group == 'pipeline':
                 return ensure_svc('svc:backend/services/pipeline_status.py' if wf_id == 'P3' else 'svc:backend/importing/importer.py', step)
             return trigger_id
@@ -394,133 +612,170 @@ def build_data_flows(
         step_ui: dict[str, str] = {}
         primary_ui: str | None = None
         for ev in events:
-            if ev['kind'] == 'ui_step':
+            if ev['kind'] in ('ui_step', 'pipeline_step'):
                 sk = str(ev.get('step') or f'{wf_id}.step')
-                srec = get_step(sk, str(ev.get('label') or sk))
-                ui_id = _page_to_ui_node(str(ev.get('page') or ''))
-                if ui_id:
-                    step_ui[sk], primary_ui = ui_id, primary_ui or ui_id
-                    ensure_ui(ui_id, srec)
-                    touch_edge(trigger_id, ui_id, 'ui_request', 'opens', wf_id, srec, wf_edges)
+                srec = get_step(
+                    sk,
+                    str(ev.get('label') or sk),
+                    summary=str(ev['summary']) if ev.get('summary') else None,
+                    screenshot=str(ev['screenshot']) if ev.get('screenshot') else None,
+                    page=str(ev['page']) if ev.get('page') else None,
+                )
+                if ev['kind'] == 'ui_step':
+                    ui_id = _page_to_ui_node(str(ev.get('page') or ''))
+                    if ui_id:
+                        step_ui[sk], primary_ui = ui_id, primary_ui or ui_id
+                        ensure_ui(ui_id, srec)
+                        touch_edge(trigger_id, ui_id, 'ui_request', 'opens', wf_id, srec, wf_edges)
 
+        # Attach frontend TS coverage files directly onto page UI nodes (no noisy extra component boxes).
         wf_ts = ((frontend_e2e_coverage or {}).get('workflows') or {}).get(wf_id, {}).get('files') or {}
-        folded_utils, feat_ui = [], defaultdict(list)
+        shared_ts: list[str] = []
+        page_ts: dict[str, list[str]] = defaultdict(list)
         for raw_ts in sorted(wf_ts):
             ts_path = _norm_path(raw_ts)
             if not ts_path:
                 continue
             wf_files.add(ts_path)
-            ui_id = _ts_to_ui_node(ts_path)
-            if ui_id is None:
-                folded_utils.append(ts_path)
+            trace_files_hit.add(ts_path)
+            page_id = _ts_to_page_ui(ts_path)
+            if page_id:
+                page_ts[page_id].append(ts_path)
+                if primary_ui is None:
+                    primary_ui = page_id
             else:
-                feat_ui[ui_id].append(ts_path)
-                if primary_ui is None and ui_id.startswith(('ui:pages/', 'ui:docs/', 'ui:quality/')):
-                    primary_ui = ui_id
+                shared_ts.append(ts_path)
         if group == 'ui':
-            primary_ui = primary_ui or next(iter(feat_ui), 'ui:shared/shell' if folded_utils else None)
-            for ui_id, ts_list in feat_ui.items():
-                ensure_ui(ui_id)
-                nodes[ui_id]['_files'].update(ts_list)
-                trace_files_hit.update(ts_list)
-                if ui_id == primary_ui or ui_id.startswith(('ui:pages/', 'ui:docs/', 'ui:quality/')):
-                    touch_edge(trigger_id, ui_id, 'ui_request', 'runs', wf_id, None, wf_edges)
-                elif primary_ui:
-                    touch_edge(primary_ui, ui_id, 'ui_request', 'uses', wf_id, None, wf_edges)
-            if folded_utils and primary_ui:
+            primary_ui = primary_ui or next(iter(page_ts), 'ui:shared/shell' if shared_ts else None)
+            for ui_id, ts_list in page_ts.items():
+                if ui_id in wf_nodes or ui_id == primary_ui:
+                    ensure_ui(ui_id)
+                    nodes[ui_id]['_files'].update(ts_list)
+            if shared_ts and primary_ui:
                 ensure_ui(primary_ui)
-                nodes[primary_ui]['_files'].update(folded_utils)
-                trace_files_hit.update(folded_utils)
+                nodes[primary_ui]['_files'].update(shared_ts)
 
-        eng_stages, imp_stages, p3_wired = [], [], False
         for ev in events:
             k, sk = ev['kind'], str(ev.get('step') or f'{wf_id}.step')
+            if k in ('ui_step', 'pipeline_step', 'workflow_meta'):
+                continue
             srec = get_step(sk)
             if k == 'pipeline_stage':
-                st = ensure_stage(_norm_stage(str(ev.get('stage_id', '')), str(ev.get('phase', ''))), srec)
-                if st.startswith('engine:'):
-                    if not eng_stages:
-                        touch_edge(trigger_id, st, 'pipeline_contract', 'starts', wf_id, srec, wf_edges)
-                    elif eng_stages[-1] != st:
-                        touch_edge(eng_stages[-1], st, 'pipeline_contract', 'stage', wf_id, srec, wf_edges)
-                    if st not in eng_stages:
-                        eng_stages.append(st)
+                stg = _collapse_pipeline_stage(str(ev.get('stage_id', '')), str(ev.get('phase', '')))
+                if stg == 'engine:match':
+                    wire_pipeline_chain(stg, 'contract:result-bundle-v1', 'Result Bundle v1', None, srec, stage_edge='writes bundle')
+                elif stg == 'pipeline:orchestration':
+                    wire_pipeline_chain(stg, 'contract:engine-progress-v2', 'Engine Progress v2', _STAGE_SERVICE[stg], srec, stage_edge='emits events', svc_edge='reduces')
                 else:
-                    if not imp_stages and not eng_stages:
-                        touch_edge(trigger_id, st, 'pipeline_contract', 'runs', wf_id, srec, wf_edges)
-                    elif imp_stages and imp_stages[-1] != st:
-                        touch_edge(imp_stages[-1], st, 'pipeline_contract', 'stage', wf_id, srec, wf_edges)
-                    if st not in imp_stages:
-                        imp_stages.append(st)
-                    if st in _IMPORT_STAGE_SERVICE:
-                        touch_edge(st, ensure_svc(_IMPORT_STAGE_SERVICE[st], srec), 'pipeline_contract', 'executes', wf_id, srec, wf_edges)
+                    wire_pipeline_chain(stg, 'contract:result-bundle-v1', 'Result Bundle v1', _STAGE_SERVICE.get(stg), srec, stage_edge='reads bundle', svc_edge='loads')
             elif k == 'http_request':
                 method, route = str(ev.get('method') or 'GET').upper(), str(ev.get('route') or '/')
                 seen_routes.add((method, route))
+                hf, _, hfn = str(ev.get('handler') or '').partition(':')
+                if hf:
+                    wf_files.add(hf)
+                    trace_files_hit.add(hf)
+                # Keep blind-spot tracking complete, but omit static assets and ambient navbar polling from diagrams.
+                if route in _PLUMBING_ROUTES or hfn == '<lambda>':
+                    continue
+                if group == 'ui' and route in _AMBIENT_UI_ROUTES:
+                    continue
                 hid = f'http:{method} {route}'
                 touch_node(hid, f'{method} {route}', 'contract', 'http_route', None, wf_id, srec, wf_nodes)
-                touch_edge(step_ui.get(sk) or primary_ui or trigger_id, hid, 'ui_request', method, wf_id, srec, wf_edges)
-                hf, _, hfn = str(ev.get('handler') or '').partition(':')
+                ui_src = step_ui.get(sk) or primary_ui or trigger_id
+                if ui_src.startswith('ui:'):
+                    ensure_ui(ui_src, srec)
+                    touch_edge(trigger_id, ui_src, 'ui_request', 'opens', wf_id, srec, wf_edges)
+                touch_edge(ui_src, hid, 'ui_request', method, wf_id, srec, wf_edges)
                 if hf:
                     touch_edge(hid, ensure_svc(f'svc:{hf}', srec), 'handler', hfn or 'handles', wf_id, srec, wf_edges)
             elif k == 'async_task':
                 async_svc = ensure_svc('svc:backend/services/async_export.py', srec)
                 parent = span_http.get(str(ev.get('parent_span_id') or ''))
-                origin = (f"svc:{str(parent['handler']).partition(':')[0]}" if parent and parent.get('handler')
-                          else task_origin.get(str(ev.get('task_id') or '')) or step_post.get(sk) or trigger_id)
+                origin = (
+                    f"svc:{str(parent['handler']).partition(':')[0]}" if parent and parent.get('handler')
+                    else task_origin.get(str(ev.get('task_id') or '')) or step_post.get(sk) or trigger_id
+                )
                 if origin.startswith('svc:'):
                     ensure_svc(origin, srec)
                 touch_edge(origin, async_svc, 'async_task', str(ev.get('work') or 'async_task'), wf_id, srec, wf_edges)
             elif k == 'db_query':
+                sid = str(ev.get('span_id') or '')
+                parent_http = span_http.get(sid)
+                if parent_http:
+                    p_route = str(parent_http.get('route') or '')
+                    if p_route in _PLUMBING_ROUTES or (group == 'ui' and p_route in _AMBIENT_UI_ROUTES):
+                        for tbl in (ev.get('tables') or ()):
+                            if tbl:
+                                seen_tables.add(str(tbl).lower())
+                        continue
                 op, src = str(ev.get('op') or 'SELECT').upper(), span_svc(ev, srec)
                 ekind = 'db_read' if op == 'SELECT' else 'db_write'
                 for tbl in (ev.get('tables') or ()):
                     tname = str(tbl).lower()
-                    if tname:
-                        seen_tables.add(tname)
-                        touch_node(f'table:{tname}', tname, 'store', 'table', 'app.query-api', wf_id, srec, wf_nodes, query=op)
-                        touch_edge(src, f'table:{tname}', ekind, op, wf_id, srec, wf_edges)
+                    if not tname:
+                        continue
+                    seen_tables.add(tname)
+                    store_id, store_label = _table_to_store(tname)
+                    touch_node(store_id, store_label, 'store', 'table', 'app.query-api', wf_id, srec, wf_nodes, table=tname, query=op)
+                    touch_edge(src, store_id, ekind, op, wf_id, srec, wf_edges)
             elif k == 'file_io':
                 op, art = str(ev.get('op') or 'read').lower(), str(ev.get('artifact') or '')
                 if not art:
                     continue
-                if art == 'contract:result-bundle-v1':
-                    touch_node(art, 'Result Bundle v1', 'contract', 'cli_contract', None, wf_id, srec, wf_nodes)
-                    if op == 'write':
-                        touch_edge(eng_stages[-1] if eng_stages else trigger_id, art, 'pipeline_contract', 'writes bundle', wf_id, srec, wf_edges)
-                    else:
-                        touch_edge(art, ensure_stage('import:database.validate', srec), 'pipeline_contract', 'reads bundle', wf_id, srec, wf_edges)
-                    continue
-                nkind = 'export' if (art.startswith('file:tmp/export') or art.endswith(('.csv', '.pdf'))) else 'file'
-                touch_node(art, art.removeprefix('file:'), 'store', nkind, None, wf_id, srec, wf_nodes)
                 sid = str(ev.get('span_id') or '')
-                if sk == 'engine.match' and op == 'read':
-                    src = eng_stages[0] if eng_stages else ensure_stage('engine:acquire', srec)
-                    if not eng_stages:
-                        touch_edge(trigger_id, src, 'pipeline_contract', 'starts', wf_id, srec, wf_edges)
-                        eng_stages.append(src)
-                elif art in ('file:data/runtime/pipeline_status.json', 'file:data/runtime/pipeline_lock.json') and sid not in span_http:
-                    src = ensure_svc('svc:backend/services/pipeline_status.py', srec)
-                    if group == 'pipeline' and not p3_wired:
-                        touch_node('contract:engine-progress-v2', 'Engine Progress v2', 'contract', 'cli_contract', None, wf_id, srec, wf_nodes)
-                        touch_edge(trigger_id, 'contract:engine-progress-v2', 'pipeline_contract', 'emits progress', wf_id, srec, wf_edges)
-                        touch_edge('contract:engine-progress-v2', src, 'pipeline_contract', 'reduces events', wf_id, srec, wf_edges)
-                        p3_wired = True
+                parent_http = span_http.get(sid)
+                if parent_http and group == 'ui' and str(parent_http.get('route') or '') in _AMBIENT_UI_ROUTES:
+                    continue
+                if art == 'contract:result-bundle-v1':
+                    if op == 'write':
+                        wire_pipeline_chain('engine:match', art, 'Result Bundle v1', None, srec, stage_edge='writes bundle')
+                    else:
+                        wire_pipeline_chain('import:validate', art, 'Result Bundle v1', 'svc:backend/importing/importer.py', srec, stage_edge='reads bundle', svc_edge='validates')
+                    continue
+                norm_id, norm_label, nkind = _normalize_file_store(art)
+                if norm_id == 'file:inputs/swiss-sources':
+                    # Keep engine input reads cleanly represented on the bundle step without skipping columns.
+                    touch_node(norm_id, norm_label, 'store', nkind, None, wf_id, srec, wf_nodes)
+                    wire_pipeline_chain('engine:match', 'contract:result-bundle-v1', 'Result Bundle v1', None, srec, stage_edge='writes bundle')
+                    touch_edge('contract:result-bundle-v1', norm_id, 'file_read', 'inputs', wf_id, srec, wf_edges)
+                    continue
+                touch_node(norm_id, norm_label, 'store', nkind, None, wf_id, srec, wf_nodes)
+                if art in ('file:data/runtime/pipeline_status.json', 'file:data/runtime/pipeline_lock.json') and sid not in span_http:
+                    src = 'svc:backend/services/pipeline_status.py'
+                    wire_pipeline_chain('pipeline:orchestration', 'contract:engine-progress-v2', 'Engine Progress v2', src, srec, stage_edge='emits events', svc_edge='reduces')
                 elif art == 'file:data/data_meta.json' and sid not in span_http:
-                    src = ensure_svc('svc:backend/services/data_meta.py', srec)
-                    touch_edge(imp_stages[-1] if imp_stages else trigger_id, src, 'pipeline_contract', 'updates', wf_id, srec, wf_edges)
+                    src = 'svc:backend/services/data_meta.py'
+                    wire_pipeline_chain('import:analytics', 'contract:result-bundle-v1', 'Result Bundle v1', src, srec, stage_edge='publishes', svc_edge='updates')
                 elif art in ('file:data/stats.json', 'file:data/gtfs_atlas_stats.json', 'file:docs/stats_summary.pdf') and sid not in span_http:
-                    src = ensure_svc('svc:backend/services/stats_export.py', srec)
+                    src = 'svc:backend/services/stats_export.py'
+                    wire_pipeline_chain('import:analytics', 'contract:result-bundle-v1', 'Result Bundle v1', src, srec, stage_edge='publishes', svc_edge='exports')
                 else:
                     src = span_svc(ev, srec)
-                touch_edge(src, art, 'file_read' if op == 'read' else 'file_write', op, wf_id, srec, wf_edges)
+                touch_edge(src, norm_id, 'file_read' if op == 'read' else 'file_write', op, wf_id, srec, wf_edges)
 
         raw_st = (workflow_statuses or {}).get(wf_id, 'unknown')
         workflows_out.append({
-            'id': wf_id, 'title': title, 'group': group,
-            'steps': [{'id': s['id'], 'label': s['label'], 'nodes': sorted(s['nodes']), 'edges': sorted(s['edges'])}
-                      for s in steps_map.values() if s['nodes'] or s['edges']],
-            'nodes': sorted(wf_nodes), 'edges': sorted(wf_edges), 'files': sorted(wf_files),
+            'id': wf_id,
+            'title': title,
+            'summary': wf_summary,
+            'invariants': wf_invariants,
+            'group': group,
+            'steps': [
+                {
+                    'id': s['id'],
+                    'label': s['label'],
+                    'summary': s['summary'],
+                    'screenshot': s['screenshot'],
+                    'page': s['page'],
+                    'nodes': sorted(s['nodes']),
+                    'edges': sorted(s['edges']),
+                }
+                for s in steps_map.values() if s['nodes'] or s['edges'] or s['screenshot'] or s['summary']
+            ],
+            'nodes': sorted(wf_nodes),
+            'edges': sorted(wf_edges),
+            'files': sorted(wf_files),
             'duration_ms': round(total_ms, 1) if has_dur else None,
             'status': raw_st if raw_st in ('pass', 'fail', 'unknown') else 'unknown',
         })
@@ -531,20 +786,33 @@ def build_data_flows(
         degree[e['source']] += 1
         degree[e['target']] += 1
         edges_out.append({
-            'id': e['id'], 'source': e['source'], 'target': e['target'],
+            'id': e['id'],
+            'source': e['source'],
+            'target': e['target'],
             'label': ', '.join(lbl for lbl, _ in e['_labels'].most_common(3)),
-            'kind': e['kind'], 'workflows': sorted(e['_workflows'], key=_wf_sort_key), 'count': e['count'],
+            'kind': e['kind'],
+            'workflows': sorted(e['_workflows'], key=_wf_sort_key),
+            'count': e['count'],
         })
+
     nodes_out, hub_cands = [], []
     for n in sorted(nodes.values(), key=lambda x: x['id']):
         wfc, deg = len(n['_workflows']), degree[n['id']]
-        if n['id'] in _CORE_HUB_IDS or (n['kind'] == 'table' and wfc >= 2) or (wfc >= 2 and deg >= 2 and n['column'] != 'trigger'):
+        if n['id'] in _CORE_HUB_IDS or (n['kind'] == 'table' and wfc >= 2) or (wfc >= 3 and deg >= 2 and n['column'] in ('contract', 'store')):
             hub_cands.append((wfc, deg, n['id']))
         nodes_out.append({
-            'id': n['id'], 'label': n['label'], 'column': n['column'], 'kind': n['kind'],
-            'module': n['module'], 'files': sorted(n['_files']), 'queries': sorted(n['_queries']),
-            'guardrails': n['guardrails'], 'hits': n['hits'],
+            'id': n['id'],
+            'label': n['label'],
+            'column': n['column'],
+            'kind': n['kind'],
+            'module': n['module'],
+            'files': sorted(n['_files']),
+            'tables': sorted(n['_tables']),
+            'queries': sorted(n['_queries']),
+            'guardrails': n['guardrails'],
+            'hits': n['hits'],
         })
+
     unexercised_routes = sorted({
         f'{str(m).upper()} {r["pattern"]}'
         for r in ((code_map or {}).get('routes') or ())
@@ -559,8 +827,12 @@ def build_data_flows(
              else int(p in trace_files_hit)) == 0
     ]
     return {
-        'schema_version': 1, 'generated_at': datetime.now(timezone.utc).isoformat(),
-        'workflows': workflows_out, 'nodes': nodes_out, 'edges': edges_out,
+        'schema_version': 1,
+        'generated_at': datetime.now(timezone.utc).isoformat(),
+        'workflows': workflows_out,
+        'sweeps': sweeps_out,
+        'nodes': nodes_out,
+        'edges': edges_out,
         'hubs': [nid for _, _, nid in sorted(hub_cands, key=lambda x: (-x[0], -x[1], x[2]))],
         'blind_spots': {
             'unexercised_routes': unexercised_routes,

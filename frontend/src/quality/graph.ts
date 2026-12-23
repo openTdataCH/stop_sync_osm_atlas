@@ -41,6 +41,7 @@ export interface QualityContextData {
   code_map: CodeMap;
   report?: QualityReport | null;
   source_urls?: Record<string, string>;
+  shot_base_url?: string | null;
   run_url?: string | null;
   revision?: string | null;
   source?: 'ci' | 'local';

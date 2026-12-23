@@ -295,6 +295,7 @@ export interface DataFlowNode {
   kind: "workflow" | "ui_module" | "engine_stage" | "http_route" | "cli_contract" | "service" | "table" | "file" | "export";
   module?: string | null;
   files?: string[];
+  tables?: string[];
   queries?: string[];
   guardrails?: string[];
   hits?: number;
@@ -313,13 +314,27 @@ export interface DataFlowEdge {
 export interface DataFlowStep {
   id: string;
   label: string;
+  summary?: string | null;
+  screenshot?: string | null;
+  page?: string | null;
   nodes: string[];
   edges: string[];
+}
+
+export interface DataFlowSweep {
+  id: string;
+  title: string;
+  summary?: string | null;
+  backs_workflow?: string | null;
+  cases_checked?: number | null;
+  status: "pass" | "fail" | "unknown";
 }
 
 export interface DataFlowWorkflow {
   id: string;
   title: string;
+  summary?: string | null;
+  invariants?: string[];
   group: "pipeline" | "ui";
   steps: DataFlowStep[];
   nodes: string[];
@@ -339,6 +354,7 @@ export interface DataFlowReport {
   schema_version: 1;
   generated_at: string;
   workflows: DataFlowWorkflow[];
+  sweeps?: DataFlowSweep[];
   nodes: DataFlowNode[];
   edges: DataFlowEdge[];
   hubs: string[];
@@ -390,6 +406,7 @@ export type QualityApiResponse = ({
   code_map: CodeMap;
   data_flows?: DataFlowReport | null;
   workflow_coverage?: WorkflowCoverageReport | null;
+  shot_base_url?: string | null;
 });
 
 // --- routes.schema.json ---

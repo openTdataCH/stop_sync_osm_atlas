@@ -398,12 +398,13 @@ def _e2e_workflow_statuses(junit_path):
     statuses = {}
     if not junit_path.is_file():
         return statuses
+    pattern = re.compile(r'\b(SWEEP_[A-Z0-9_]+|[PFW]\d+)\b')
     for row in ET.parse(junit_path).iter('testcase'):
         name = row.attrib.get('name', '')
         # Playwright formats testcase names as "<describe> › <test>"; prefer the leaf test title
-        # so multi-workflow describe blocks ("W2 & W3 ... › W3: ...") credit the exact workflow.
+        # so multi-workflow describe blocks credit the exact workflow or sweep.
         leaf = name.rsplit('›', 1)[-1]
-        match = re.search(r'\b([PW]\d+)\b', leaf) or re.search(r'\b([PW]\d+)\b', name)
+        match = pattern.search(leaf) or pattern.search(name)
         if not match:
             continue
         wf_id = match.group(1)

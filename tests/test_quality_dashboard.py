@@ -119,3 +119,37 @@ def test_rejects_malformed_data_flows_or_workflow_coverage(client, checkout):
     (checkout / 'quality/evidence.json').write_text(json.dumps(bad))
 
     assert client.get('/api/quality').get_json() == {'available': False, 'revision': SHA, 'reason': 'no_results'}
+
+
+def test_serves_flow_screenshots_from_local_dir_and_ci_archive(client, checkout, monkeypatch):
+    import io
+    import tarfile
+    from backend.services import flow_shots
+
+    # Local screenshot served directly
+    shots_dir = checkout / 'quality' / 'raw' / 'flow-shots'
+    shots_dir.mkdir(parents=True)
+    (shots_dir / 'F1.1.jpg').write_bytes(b'\xff\xd8\xfflocal-shot')
+    res = client.get('/api/quality/shot/F1.1.jpg')
+    assert res.status_code == 200
+    assert res.data == b'\xff\xd8\xfflocal-shot'
+
+    # Invalid / traversal filenames rejected cleanly
+    assert client.get('/api/quality/shot/..secret.jpg').status_code == 404
+    assert client.get('/api/quality/shot/not-an-image.txt').status_code == 404
+    assert client.get('/api/quality/shot/missing.jpg').status_code == 404
+
+    # CI tar.gz archive extraction and caching
+    (checkout / 'quality' / 'evidence.json').write_text(json.dumps(_evidence(report=None)))
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode='w:gz') as tar:
+        payload = b'\xff\xd8\xffci-shot'
+        info = tarfile.TarInfo(name='F3.1.jpg')
+        info.size = len(payload)
+        tar.addfile(info, io.BytesIO(payload))
+    monkeypatch.setattr(flow_shots, 'download', lambda rev: buf.getvalue())
+
+    res_ci = client.get('/api/quality/shot/F3.1.jpg')
+    assert res_ci.status_code == 200
+    assert res_ci.data == b'\xff\xd8\xffci-shot'
+    assert (checkout / '.cache' / 'quality' / 'shots' / SHA / 'F3.1.jpg').is_file()

@@ -117,10 +117,11 @@ function sampleDataFlows(): DataFlowReport {
       },
       {
         id: 'table:stops_matched',
-        label: 'stops_matched',
+        label: 'Stops (PostGIS)',
         column: 'store',
         kind: 'table',
         module: 'app.query-api',
+        tables: ['atlas_stops', 'osm_nodes', 'stops_matched'],
         queries: ['INSERT', 'SELECT'],
         hits: 7,
       },
@@ -143,10 +144,22 @@ function sampleDataFlows(): DataFlowReport {
       { id: 'e8', source: 'http:GET /api/data', target: 'svc:backend/blueprints/stops.py', label: 'get_data', kind: 'handler', workflows: ['W1'], count: 4 },
       { id: 'e9', source: 'svc:backend/blueprints/stops.py', target: 'table:stops_matched', label: 'SELECT', kind: 'db_read', workflows: ['W1'], count: 4 },
     ],
+    sweeps: [
+      {
+        id: 'SWEEP_TOPOLOGY',
+        title: 'Multi-topology sweep',
+        summary: 'Verifies 4 random stops across topologies.',
+        backs_workflow: 'W1',
+        cases_checked: 4,
+        status: 'pass',
+      },
+    ],
     workflows: [
       {
         id: 'P1',
-        title: 'Pipeline: engine match & snapshot import',
+        title: 'Match & publish a dataset',
+        summary: 'Runs engine matching and swaps PostGIS tables atomically.',
+        invariants: ['Zero partial publish on validation failure'],
         group: 'pipeline',
         status: 'pass',
         duration_ms: 1420,
@@ -161,12 +174,27 @@ function sampleDataFlows(): DataFlowReport {
         edges: ['e1', 'e2', 'e3', 'e4', 'e5'],
         files: ['backend/importing/publication.py', 'src/core.py'],
         steps: [
-          { id: 'P1.1', label: 'Validate & swap snapshot', nodes: ['import:publish.swap', 'table:stops_matched'], edges: ['e3', 'e4'] },
+          {
+            id: 'P1.1',
+            label: 'Validate & swap snapshot',
+            summary: 'Checks schema v1 and swaps PostGIS atomically.',
+            nodes: ['import:publish.swap', 'svc:backend/importing/publication.py', 'table:stops_matched'],
+            edges: ['e3', 'e4'],
+          },
+          {
+            id: 'P1.2',
+            label: 'Export stats.json',
+            summary: 'Writes fresh dataset summary metrics.',
+            nodes: ['svc:backend/importing/publication.py', 'file:data/stats.json'],
+            edges: ['e5'],
+          },
         ],
       },
       {
         id: 'W1',
         title: 'Main map explore & filters',
+        summary: 'Loads viewport stops and verifies filter synchronization.',
+        invariants: ['URL query params match active filter chips'],
         group: 'ui',
         status: 'pass',
         duration_ms: 810,
@@ -174,7 +202,15 @@ function sampleDataFlows(): DataFlowReport {
         edges: ['e6', 'e7', 'e8', 'e9'],
         files: ['frontend/src/pages/main.ts', 'backend/blueprints/stops.py'],
         steps: [
-          { id: 'W1.1', label: 'Load viewport stops', nodes: ['ui:pages/main', 'http:GET /api/data', 'table:stops_matched'], edges: ['e7', 'e8', 'e9'] },
+          {
+            id: 'W1.1',
+            label: 'Load viewport stops',
+            summary: 'Fetches stops in the current map bbox.',
+            screenshot: 'W1.1.jpg',
+            page: '/',
+            nodes: ['ui:pages/main', 'http:GET /api/data', 'svc:backend/blueprints/stops.py', 'table:stops_matched'],
+            edges: ['e7', 'e8', 'e9'],
+          },
         ],
       },
     ],
@@ -332,19 +368,30 @@ describe('data-flow.ts', () => {
 
     const tableHtml = nodeDetailPanelHtml(report, 'table:stops_matched', ctx);
     expect(tableHtml).toContain('Shared hub');
+    expect(tableHtml).toContain('Underlying PostGIS tables (3)');
+    expect(tableHtml).toContain('atlas_stops');
     expect(tableHtml).toContain('Writers (upstream)');
     expect(tableHtml).toContain('Readers (downstream)');
     expect(tableHtml).toContain('INSERT');
     expect(tableHtml).toContain('SELECT');
 
     const wfHtml = workflowDetailPanelHtml(report, 'P1', ctx);
-    expect(wfHtml).toContain('P1.1');
+    expect(wfHtml).toContain('Validate &amp; swap snapshot');
+    expect(wfHtml).toContain('Zero partial publish on validation failure');
     expect(wfHtml).toContain('data-select-file="app:backend/importing/publication.py"');
     expect(wfHtml).toContain('https://github.com/org/engine/blob/eng/src/core.py');
 
     expect(edgeDetailPanelHtml(report, 'e4')).toContain('publication.py');
-    expect(flowExplorerHtml(report, { selectedWorkflow: 'P1', selectedNode: null })).toContain('Pipeline paths (1)');
-    expect(flowTooltipHtml(report, { id: 'table:stops_matched', kind: 'df-node' })).toContain('PostGIS table');
+    expect(
+      flowExplorerHtml(report, {
+        selectedWorkflow: 'P1',
+        selectedNode: null,
+        selectedStep: 0,
+        displayMode: 'step',
+        playing: false,
+      }),
+    ).toContain('Pipeline (1)');
+    expect(flowTooltipHtml(report, { id: 'table:stops_matched', kind: 'df-node' })).toContain('PostGIS store');
     expect(flowLegendHtml()).toContain('Shared hub');
     expect(flowEmptyStateHtml()).toContain('No runtime data flows');
   });
@@ -426,10 +473,15 @@ describe('QualityDashboard Data Flows & 4-Quadrant page integration', () => {
                 <div id="qualityFlowExplorer" hidden></div>
               </aside>
               <div class="quality-map-stage">
-                <div id="qualityMap"></div><div id="qualityFlowEmpty" hidden></div>
-                <span id="qualityBreadcrumb"></span><div id="qualityTooltip" hidden></div><div id="qualityZoomHint"></div>
-                <button id="qualityFit"></button>
+                <div id="qualityFlowStageHeader" hidden></div>
+                <div id="qualityFlowShotBar" hidden></div>
+                <div class="quality-map-canvas-wrap">
+                  <div id="qualityMap"></div><div id="qualityFlowEmpty" hidden></div>
+                  <span id="qualityBreadcrumb"></span><div id="qualityTooltip" hidden></div><div id="qualityZoomHint"></div>
+                  <button id="qualityFit"></button>
+                </div>
               </div>
+              <dialog id="qualityShotDialog"><span id="qualityShotDialogCaption"></span><img id="qualityShotDialogImg" src="" alt=""></dialog>
               <aside id="qualityPanel"></aside><ul id="qualityLegend"></ul>
             </div>
           </section>
@@ -609,10 +661,22 @@ describe('QualityDashboard Data Flows & 4-Quadrant page integration', () => {
     expect(document.getElementById('qualityPanel')!.textContent).toContain('How to read data flows');
     expect(cy.elements('.df-node').length).toBe(10);
 
-    // Clicking a workflow isolates its path and shows step-by-step trace.
+    // Clicking a story defaults to Step-by-step storyboard mode (showing Step 1's isolated nodes).
     click('#qualityFlowExplorer [data-flow-workflow="P1"]');
-    expect(cy.elements('.df-node').length).toBe(6);
+    expect(document.getElementById('qualityFlowStageHeader')!.hidden).toBe(false);
+    expect(document.getElementById('qualityFlowShotBar')!.hidden).toBe(false);
+    expect(cy.elements('.df-node').length).toBe(3);
     expect(document.getElementById('qualityPanel')!.textContent).toContain('Validate & swap snapshot');
+
+    // Stepping Next advances to Step 2 and updates the isolated step diagram.
+    click('[data-flow-step-dir="next"]');
+    expect(cy.elements('.df-node').length).toBe(2);
+    expect(document.getElementById('qualityFlowShotBar')!.textContent).toContain('Export stats.json');
+
+    // Switching to Full flow shows all 6 nodes of P1.
+    click('[data-flow-display="full"]');
+    expect(document.getElementById('qualityFlowShotBar')!.hidden).toBe(true);
+    expect(cy.elements('.df-node').length).toBe(6);
 
     // Clicking a shared hub highlights upstream writers & downstream readers.
     click('#qualityFlowExplorer [data-flow-node="table:stops_matched"]');
@@ -632,10 +696,12 @@ describe('QualityDashboard Data Flows & 4-Quadrant page integration', () => {
     expect(document.getElementById('qualityCodeControls')!.hidden).toBe(false);
     expect(document.querySelector('[data-level="files"]')?.getAttribute('aria-pressed')).toBe('true');
 
-    // Clicking a workflow chip in the 4-Quadrant table jumps back to Data flows and isolates W1.
+    // Clicking a workflow chip in the 4-Quadrant table jumps back to Data flows and renders step screenshot preview.
     click('#qualityCoverageTableWrap [data-flow-workflow="W1"]');
     expect(document.querySelector('[data-view-mode="flows"]')?.getAttribute('aria-pressed')).toBe('true');
     expect(document.getElementById('qualityPanel')!.textContent).toContain('Load viewport stops');
+    expect(document.getElementById('qualityFlowShotBar')!.innerHTML).toContain('/api/quality/shot/W1.1.jpg');
+    expect(document.getElementById('qualityFlowStageHeader')!.textContent).toContain('Multi-topology sweep (4 cases)');
   });
 
   test('defaults to Code map and shows empty notice cleanly when data_flows is null', async () => {

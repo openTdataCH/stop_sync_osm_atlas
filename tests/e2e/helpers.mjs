@@ -565,12 +565,39 @@ export async function discoverTopologySamples(request, { bbox = SWISS_BBOX, limi
   };
 }
 
+function getFlowShotsDir() {
+  if (process.env.E2E_FLOW_SHOTS_DIR) {
+    return resolve(process.env.E2E_FLOW_SHOTS_DIR);
+  }
+  return resolve(getTraceDir(), '..', 'flow-shots');
+}
+
 /**
- * Wraps a workflow test body with optional E2E trace headers, UI-step JSONL logging,
- * and Chromium V8 JS coverage capture when `E2E_TRACE=1`.
- * When `E2E_TRACE !== '1'`, runs `fn()` directly with zero overhead.
+ * Deterministically samples up to `count` items from `items` using a seeded Mulberry32 PRNG
+ * so multi-case verification sweeps explore varied cases without introducing CI flakiness.
  */
-export async function withWorkflowTrace(page, testInfo, workflowId, workflowTitle, fn) {
+export function sampleDeterministic(items, count, seed = 20261223) {
+  const pool = Array.isArray(items) ? items.slice() : [];
+  if (pool.length <= count) return pool;
+  let s = seed >>> 0;
+  const next = () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(next() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, count);
+}
+
+/**
+ * Wraps a canonical story workflow with trace headers, plain-English metadata, per-step screenshots,
+ * and Chromium V8 JS coverage capture when `E2E_TRACE=1`.
+ */
+export async function withWorkflowTrace(page, testInfo, workflowId, workflowTitle, fn, meta = {}) {
   if (!isTracingEnabled()) {
     return fn();
   }
@@ -584,6 +611,9 @@ export async function withWorkflowTrace(page, testInfo, workflowId, workflowTitl
   const ctx = {
     workflowId,
     workflowTitle,
+    workflowSummary: meta.summary || null,
+    workflowInvariants: Array.isArray(meta.invariants) ? meta.invariants : [],
+    captureShots: !String(testInfo?.project?.name || '').includes('mobile'),
     traceDir,
     origin,
     currentRequests: null,
@@ -656,10 +686,57 @@ export async function withWorkflowTrace(page, testInfo, workflowId, workflowTitl
 }
 
 /**
- * Executes a named workflow step; when `E2E_TRACE=1`, tags backend requests with
- * `X-E2E-Workflow` + `X-E2E-Step` and appends a `ui_step` record to the Playwright JSONL trace.
+ * Wraps a multi-case verification sweep (smoke loop or randomized invariant sweep):
+ * captures full V8 JS + backend coverage for the 4-quadrant matrix while logging a compact
+ * `sweep_summary` record instead of adding a sprawling diagram to the Data Flow stories.
  */
-export async function workflowStep(page, workflowId, stepId, label, fn) {
+export async function withVerificationSweep(page, testInfo, sweepId, sweepTitle, fn, meta = {}) {
+  let casesChecked = typeof meta.casesChecked === 'number' ? meta.casesChecked : 0;
+  const recordCases = (count) => {
+    if (typeof count === 'number' && Number.isFinite(count)) {
+      casesChecked = count;
+    }
+  };
+
+  if (!isTracingEnabled()) {
+    return fn({ recordCases });
+  }
+
+  const traceDir = getTraceDir();
+  let status = 'pass';
+  try {
+    return await withWorkflowTrace(page, testInfo, sweepId, sweepTitle, () => fn({ recordCases }), {
+      summary: meta.summary,
+    });
+  } catch (err) {
+    status = 'fail';
+    throw err;
+  } finally {
+    mkdirSync(traceDir, { recursive: true });
+    const record = {
+      kind: 'sweep_summary',
+      role: 'sweep',
+      workflow: sweepId,
+      title: sweepTitle,
+      summary: meta.summary || null,
+      backs_workflow: meta.backsWorkflow || null,
+      cases_checked: casesChecked > 0 ? casesChecked : null,
+      status,
+    };
+    appendFileSync(
+      join(traceDir, `e2e_trace.playwright.${process.pid}.jsonl`),
+      `${JSON.stringify(record)}\n`,
+      'utf8',
+    );
+  }
+}
+
+/**
+ * Executes a named workflow step; when `E2E_TRACE=1`, tags backend requests with
+ * `X-E2E-Workflow` + `X-E2E-Step`, captures a lightweight step JPEG screenshot, and
+ * appends a `ui_step` record to the Playwright JSONL trace.
+ */
+export async function workflowStep(page, workflowId, stepId, label, fn, opts = {}) {
   if (!isTracingEnabled()) {
     return test.step(label, fn);
   }
@@ -675,23 +752,58 @@ export async function workflowStep(page, workflowId, stepId, label, fn) {
       'X-E2E-Step': stepId,
     });
 
+    let failed = false;
     try {
       return await fn();
+    } catch (err) {
+      failed = true;
+      throw err;
     } finally {
       let pathname = '';
       try {
-        pathname = new URL(page.url()).pathname;
+        const parsed = new URL(page.url());
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+          pathname = parsed.pathname;
+        }
       } catch {
         pathname = '';
       }
+
+      let screenshotFile = null;
+      const shouldShot =
+        !failed &&
+        opts.screenshot !== false &&
+        Boolean(ctx?.captureShots) &&
+        !workflowId.toUpperCase().startsWith('SWEEP') &&
+        Boolean(pathname);
+      if (shouldShot) {
+        try {
+          const shotsDir = getFlowShotsDir();
+          mkdirSync(shotsDir, { recursive: true });
+          const safeName = `${stepId.replace(/[^A-Za-z0-9._-]/g, '_')}.jpg`;
+          await page.screenshot({
+            path: join(shotsDir, safeName),
+            type: 'jpeg',
+            quality: 74,
+          });
+          screenshotFile = safeName;
+        } catch {
+          // Never fail a workflow if the browser page closed before screenshot capture.
+        }
+      }
+
       const traceDir = ctx?.traceDir || getTraceDir();
       mkdirSync(traceDir, { recursive: true });
       const record = {
         kind: 'ui_step',
         workflow: workflowId,
         workflow_title: ctx?.workflowTitle || workflowId,
+        workflow_summary: ctx?.workflowSummary || null,
+        workflow_invariants: ctx?.workflowInvariants || [],
         step: stepId,
         label,
+        summary: opts.summary || null,
+        screenshot: screenshotFile,
         page: pathname,
         requests: stepRequests,
       };

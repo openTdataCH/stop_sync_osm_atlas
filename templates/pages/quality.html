@@ -110,17 +110,28 @@
                 <div class="quality-explorer__flows" id="qualityFlowExplorer" hidden></div>
               </aside>
               <div class="quality-map-stage">
-                <div class="quality-map" id="qualityMap" role="img" aria-label="Code map. The sections below list the module dependencies and the cleanup candidates as text."></div>
-                <div class="quality-flow-empty" id="qualityFlowEmpty" hidden></div>
-                <nav class="quality-crumbs" id="qualityBreadcrumb" aria-label="Module in focus"></nav>
-                <div class="quality-zoom" role="group" aria-label="Zoom">
-                  <button type="button" data-zoom="in" title="Zoom in" aria-label="Zoom in"><i class="fas fa-plus" aria-hidden="true"></i></button>
-                  <button type="button" data-zoom="out" title="Zoom out" aria-label="Zoom out"><i class="fas fa-minus" aria-hidden="true"></i></button>
-                  <button type="button" id="qualityFit" title="Fit the map" aria-label="Fit the map"><i class="fas fa-crosshairs" aria-hidden="true"></i></button>
+                <div class="quality-flow-stage-header" id="qualityFlowStageHeader" hidden></div>
+                <div class="quality-flow-shot-bar" id="qualityFlowShotBar" hidden></div>
+                <div class="quality-map-canvas-wrap">
+                  <div class="quality-map" id="qualityMap" role="img" aria-label="Code map. The sections below list the module dependencies and the cleanup candidates as text."></div>
+                  <div class="quality-flow-empty" id="qualityFlowEmpty" hidden></div>
+                  <nav class="quality-crumbs" id="qualityBreadcrumb" aria-label="Module in focus"></nav>
+                  <div class="quality-zoom" role="group" aria-label="Zoom">
+                    <button type="button" data-zoom="in" title="Zoom in" aria-label="Zoom in"><i class="fas fa-plus" aria-hidden="true"></i></button>
+                    <button type="button" data-zoom="out" title="Zoom out" aria-label="Zoom out"><i class="fas fa-minus" aria-hidden="true"></i></button>
+                    <button type="button" id="qualityFit" title="Fit the map" aria-label="Fit the map"><i class="fas fa-crosshairs" aria-hidden="true"></i></button>
+                  </div>
+                  <div class="quality-hint" id="qualityZoomHint" aria-hidden="true">Hold <kbd>Ctrl</kbd> or <kbd>⌘</kbd> and scroll to zoom</div>
+                  <div class="quality-tooltip" id="qualityTooltip" hidden></div>
                 </div>
-                <div class="quality-hint" id="qualityZoomHint" aria-hidden="true">Hold <kbd>Ctrl</kbd> or <kbd>⌘</kbd> and scroll to zoom</div>
-                <div class="quality-tooltip" id="qualityTooltip" hidden></div>
               </div>
+              <dialog class="quality-shot-dialog" id="qualityShotDialog" aria-label="Step screenshot preview">
+                <div class="quality-shot-dialog__head">
+                  <span id="qualityShotDialogCaption"></span>
+                  <button type="button" class="quality-panel__close" data-flow-shot-close aria-label="Close screenshot"><i class="fas fa-times" aria-hidden="true"></i></button>
+                </div>
+                <img id="qualityShotDialogImg" src="" alt="">
+              </dialog>
             </div>
             <aside class="quality-panel" id="qualityPanel" aria-live="polite"></aside>
           </div>

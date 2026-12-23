@@ -64,6 +64,7 @@ jobs:
         env:
           E2E_RESULTS: e2e-artifacts/e2e-tests.xml
           E2E_TRACE_DIR: e2e-artifacts/e2e-trace
+          E2E_FLOW_SHOTS_DIR: e2e-artifacts/flow-shots
           E2E_FRONTEND_COVERAGE: e2e-artifacts/e2e-frontend-coverage.json
           E2E_BACKEND_COVERAGE: e2e-artifacts/e2e-backend-coverage.json
         run: make quality ENGINE_DIR="$GITHUB_WORKSPACE/engine"
@@ -106,13 +107,17 @@ jobs:
             cp quality/evidence.json "quality-$GITHUB_SHA.json"
             gh release upload quality-data "quality-$GITHUB_SHA.json" --clobber
           fi
+          if [ -d quality/raw/flow-shots ] && [ -n "$(ls -A quality/raw/flow-shots 2>/dev/null)" ]; then
+            (cd quality/raw/flow-shots && tar -czf "$GITHUB_WORKSPACE/flow-shots-$GITHUB_SHA.tar.gz" .)
+            gh release upload quality-data "flow-shots-$GITHUB_SHA.tar.gz" --clobber
+          fi
           if [ "$DIAGRAMS_RENDERED" = true ]; then
             (cd documentation/generated/diagrams && tar -czf "$GITHUB_WORKSPACE/diagrams-$GITHUB_SHA.tar.gz" mermaid-*.svg)
             gh release upload quality-data "diagrams-$GITHUB_SHA.tar.gz" --clobber
           fi
           # Keep, of each kind, the newest 60 commits and every release tag (v[0-9]*); temporary v_* tags prune normally.
           git for-each-ref 'refs/tags/v[0-9]*' --format='%(if)%(*objectname)%(then)%(*objectname)%(else)%(objectname)%(end)' \
-            | awk '{ print "quality-" $0 ".json"; print "diagrams-" $0 ".tar.gz" }' > "$RUNNER_TEMP/tagged.txt"
+            | awk '{ print "quality-" $0 ".json"; print "diagrams-" $0 ".tar.gz"; print "flow-shots-" $0 ".tar.gz" }' > "$RUNNER_TEMP/tagged.txt"
           gh release view quality-data --json assets \
             --jq '.assets | group_by(.name | split("-")[0]) | map(sort_by(.createdAt) | reverse | .[60:]) | flatten | .[].name' \
             | { grep -vxF -f "$RUNNER_TEMP/tagged.txt" || true; } \
@@ -219,10 +224,11 @@ jobs:
             --coverage-file "$GITHUB_WORKSPACE/e2e-artifacts/.coverage-e2e.pipeline"
           E2E_TRACE_DIR="$GITHUB_WORKSPACE/e2e-artifacts/e2e-trace" \
             python scripts/quality.py map --engine-dir "$GITHUB_WORKSPACE/engine"
-      - name: Run traced Playwright desktop workflows (W1–W11) and capture coverage
+      - name: Run traced Playwright desktop workflows (F1–F8 + sweeps) and capture coverage
         env:
           E2E_TRACE: '1'
           E2E_TRACE_DIR: e2e-artifacts/e2e-trace
+          E2E_FLOW_SHOTS_DIR: e2e-artifacts/flow-shots
           PLAYWRIGHT_JUNIT_OUTPUT: e2e-artifacts/e2e-tests.xml
           RATELIMIT_ENABLED: 'false'
           E2E_SPEC: ${{ inputs.e2e_spec }}
@@ -295,6 +301,7 @@ jobs:
           path: |
             e2e-artifacts/e2e-tests.xml
             e2e-artifacts/e2e-trace/
+            e2e-artifacts/flow-shots/
             e2e-artifacts/e2e-frontend-coverage.json
             e2e-artifacts/e2e-backend-coverage.json
           if-no-files-found: ignore

@@ -1,8 +1,9 @@
 """Code quality dashboard: the evidence of this code's commit and its code map, drawn as an interactive map."""
 import os
 
-from flask import Blueprint, jsonify, render_template
+from flask import Blueprint, abort, jsonify, render_template, send_file
 
+from backend.services.flow_shots import is_valid_shot_name, resolve_shot
 from backend.services.quality_report import EvidenceUnavailable, load_evidence
 from backend.version import ENGINE_REPOSITORY_URL, engine_blob_base
 
@@ -44,4 +45,21 @@ def quality_data():
         code_map=evidence['code_map'],
         data_flows=evidence.get('data_flows'),
         workflow_coverage=evidence.get('workflow_coverage'),
+        shot_base_url='/api/quality/shot/',
     )
+
+
+@quality_bp.route('/api/quality/shot/<filename>')
+def quality_flow_shot(filename):
+    """Serve a step screenshot captured during CI Playwright workflows."""
+    if not is_valid_shot_name(filename):
+        abort(404)
+    revision = None
+    try:
+        _, _, revision, _ = load_evidence(_repo_root())
+    except EvidenceUnavailable:
+        revision = None
+    path = resolve_shot(_repo_root(), revision, filename)
+    if path is None:
+        abort(404)
+    return send_file(path, max_age=3600)

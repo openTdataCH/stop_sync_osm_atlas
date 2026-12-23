@@ -105,6 +105,11 @@ def main() -> int:
         target = RAW / "e2e-trace"
         if Path(e2e_trace_dir).resolve() != target.resolve():
             shutil.copytree(e2e_trace_dir, target, dirs_exist_ok=True)
+    e2e_shots_dir = os.getenv("E2E_FLOW_SHOTS_DIR")
+    if full and e2e_shots_dir and Path(e2e_shots_dir).is_dir():
+        target = RAW / "flow-shots"
+        if Path(e2e_shots_dir).resolve() != target.resolve():
+            shutil.copytree(e2e_shots_dir, target, dirs_exist_ok=True)
     for env_name, dest_name in (
         ("E2E_FRONTEND_COVERAGE", "e2e-frontend-coverage.json"),
         ("E2E_BACKEND_COVERAGE", "e2e-backend-coverage.json"),

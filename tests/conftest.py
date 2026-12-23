@@ -53,11 +53,13 @@ def _restore_model_indexes():
 @pytest.fixture(autouse=True)
 def _no_quality_download(monkeypatch):
     """No test reaches GitHub for quality evidence, and none sees what another test loaded."""
-    from backend.services import quality_report
+    from backend.services import flow_shots, quality_report
 
     monkeypatch.setattr(quality_report, 'download', lambda revision: None)
+    monkeypatch.setattr(flow_shots, 'download', lambda revision: None)
     monkeypatch.setattr(quality_report, '_loaded', {})
     monkeypatch.setattr(quality_report, '_missed', {})
+    monkeypatch.setattr(flow_shots, '_missed', {})
 
 
 @pytest.fixture

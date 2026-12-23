@@ -71,6 +71,20 @@ def test_build_data_flows_collapses_five_columns_hubs_guardrails_and_blind_spots
         {'kind': 'http_request', 'workflow': 'W4', 'step': 'W4.1', 'span_id': 'w4r1',
          'method': 'GET', 'route': '/api/problems', 'handler': 'backend/blueprints/problems.py:get_problems',
          'status': 200, 'duration_ms': 14.5},
+        # Ambient plumbing noise (static assets & navbar polling) must count toward routes but stay off UI diagrams.
+        {'kind': 'http_request', 'workflow': 'W4', 'step': 'W4.1', 'span_id': 'w4static',
+         'method': 'GET', 'route': '/static/<path:filename>', 'handler': 'flask/app.py:<lambda>',
+         'status': 200, 'duration_ms': 0.5},
+        {'kind': 'http_request', 'workflow': 'W4', 'step': 'W4.1', 'span_id': 'w4poll',
+         'method': 'GET', 'route': '/api/system/pipeline_status', 'handler': 'backend/blueprints/system.py:pipeline_status',
+         'status': 200, 'duration_ms': 1.0},
+        # Verification sweep contributes to routes/tables/coverage and sweeps[], NOT diagram workflows[].
+        {'kind': 'sweep_summary', 'workflow': 'SWEEP_PROBLEMS', 'title': 'Randomized problems parity sweep',
+         'summary': 'Samples 4 problems across types and checks main-map parity.',
+         'backs_workflow': 'W4', 'cases_checked': 4, 'status': 'pass'},
+        {'kind': 'http_request', 'workflow': 'SWEEP_PROBLEMS', 'step': 'sweep', 'span_id': 'sw1',
+         'method': 'GET', 'route': '/api/lookup', 'handler': 'backend/blueprints/data.py:lookup',
+         'status': 200, 'duration_ms': 3.0},
         # W9: Async CSV export task
         {'kind': 'http_request', 'workflow': 'W9', 'step': 'W9.2', 'span_id': 'w9req',
          'method': 'POST', 'route': '/api/generate_report_async',
@@ -86,7 +100,10 @@ def test_build_data_flows_collapses_five_columns_hubs_guardrails_and_blind_spots
     ])
     _write_jsonl(trace_dir / 'e2e_trace.playwright.200.jsonl', [
         {'kind': 'ui_step', 'workflow': 'W4', 'workflow_title': 'Problems review & filters',
-         'step': 'W4.1', 'label': 'Load /problems', 'page': '/problems', 'requests': []},
+         'workflow_summary': 'Checks that problems match the main map.',
+         'workflow_invariants': ['Popup matches /api/lookup'],
+         'step': 'W4.1', 'label': 'Load /problems', 'summary': 'Opens initial problem entry.',
+         'screenshot': 'W4.1.jpg', 'page': '/problems', 'requests': []},
         {'kind': 'ui_step', 'workflow': 'W9', 'workflow_title': 'Async data exports',
          'step': 'W9.2', 'label': 'Run CSV export', 'page': '/data/export', 'requests': []},
     ])
@@ -129,6 +146,7 @@ def test_build_data_flows_collapses_five_columns_hubs_guardrails_and_blind_spots
     code_map = {
         'routes': [
             {'pattern': '/api/problems', 'methods': ['GET']},
+            {'pattern': '/api/lookup', 'methods': ['GET']},
             {'pattern': '/api/generate_report_async', 'methods': ['POST']},
             {'pattern': '/api/never_called', 'methods': ['GET']},
             {'pattern': '/robots.txt', 'methods': ['GET']},
@@ -143,18 +161,26 @@ def test_build_data_flows_collapses_five_columns_hubs_guardrails_and_blind_spots
         ownership=ownership,
         frontend_e2e_coverage=frontend_cov,
         table_names=['stops_matched', 'problems', 'atlas_operators'],
-        workflow_statuses={'W4': 'pass', 'W9': 'fail'},
+        workflow_statuses={'W4': 'pass', 'W9': 'fail', 'SWEEP_PROBLEMS': 'pass'},
     )
     assert report is not None
     assert report['schema_version'] == 1
     assert [w['id'] for w in report['workflows']] == ['P1', 'P3', 'W4', 'W9']
+    assert [s['id'] for s in report['sweeps']] == ['SWEEP_PROBLEMS']
+    assert report['sweeps'][0]['backs_workflow'] == 'W4'
+    assert report['sweeps'][0]['cases_checked'] == 4
 
     wf_by_id = {w['id']: w for w in report['workflows']}
     assert wf_by_id['P1']['group'] == 'pipeline'
+    assert [s['id'] for s in wf_by_id['P1']['steps']] == ['P1.1', 'P1.2', 'P1.3', 'P1.4']
     assert wf_by_id['W4']['group'] == 'ui'
     assert wf_by_id['W4']['status'] == 'pass'
+    assert wf_by_id['W4']['summary'] == 'Checks that problems match the main map.'
+    assert wf_by_id['W4']['invariants'] == ['Popup matches /api/lookup']
+    assert wf_by_id['W4']['steps'][0]['screenshot'] == 'W4.1.jpg'
     assert wf_by_id['W9']['status'] == 'fail'
     assert 'untracked' not in wf_by_id
+    assert 'SWEEP_PROBLEMS' not in wf_by_id
 
     nodes = {n['id']: n for n in report['nodes']}
     edges = {e['id']: e for e in report['edges']}
@@ -162,39 +188,47 @@ def test_build_data_flows_collapses_five_columns_hubs_guardrails_and_blind_spots
     # All 5 architectural columns are represented.
     assert {n['column'] for n in report['nodes']} == {'trigger', 'ui_engine', 'contract', 'service', 'store'}
 
-    # Pure utility files are folded into ui:pages/problems rather than creating separate canvas nodes.
-    assert not any(nid.startswith('ui:shared/') for nid in nodes)
-    assert 'frontend/src/shared/dom.ts' in nodes['ui:pages/problems']['files']
-    assert 'frontend/src/shared/utils.ts' in nodes['ui:pages/problems']['files']
-    assert 'frontend/src/shared/constants.ts' in nodes['ui:pages/problems']['files']
-    assert 'frontend/src/shared/date.ts' in nodes['ui:pages/problems']['files']
-    assert 'ui:components/popup' in nodes
+    # Static assets and ambient navbar polling stay off UI diagrams.
+    assert 'http:GET /static/<path:filename>' not in nodes
+    assert 'http:GET /api/system/pipeline_status' not in nodes
 
-    # Duplicate SELECT queries on problems collapse into a single edge with count == 2.
-    prob_edge = edges['svc:backend/blueprints/problems.py->table:problems:db_read']
+    # Utility & helper component TS files fold cleanly into ui:pages/problems (no cluttered extra UI boxes).
+    assert not any(nid.startswith(('ui:shared/', 'ui:components/')) for nid in nodes)
+    assert 'frontend/src/shared/dom.ts' in nodes['ui:pages/problems']['files']
+    assert 'frontend/src/components/popup-renderer.ts' in nodes['ui:pages/problems']['files']
+
+    # PostGIS tables collapse into clean domain stores with underlying tables listed in metadata.
+    assert 'store:stops' in nodes and 'stops_matched' in nodes['store:stops']['tables']
+    assert 'store:problems' in nodes and 'problems' in nodes['store:problems']['tables']
+    prob_edge = edges['svc:backend/blueprints/problems.py->store:problems:db_read']
     assert prob_edge['count'] == 2
     assert prob_edge['workflows'] == ['W4']
 
-    # W9 async task wires blueprint -> async_export.py -> stops_matched & export.csv.
+    # Zero skip-column pipeline edges cutting through Result Bundle v1.
+    assert 'import:validate->svc:backend/importing/importer.py:pipeline_contract' not in edges
+    assert 'import:validate->contract:result-bundle-v1:pipeline_contract' in edges
+    assert 'contract:result-bundle-v1->svc:backend/importing/importer.py:pipeline_contract' in edges
+
+    # W9 async task wires blueprint -> async_export.py -> store:stops & export.csv.
     async_edge = edges['svc:backend/blueprints/reports.py->svc:backend/services/async_export.py:async_task']
     assert async_edge['label'] == 'generate_csv_report'
     assert async_edge['count'] == 2
-    assert 'svc:backend/services/async_export.py->table:stops_matched:db_read' in edges
+    assert 'svc:backend/services/async_export.py->store:stops:db_read' in edges
     assert 'svc:backend/services/async_export.py->file:tmp/export.csv:file_write' in edges
     assert nodes['file:tmp/export.csv']['kind'] == 'export'
 
     # Guardrail badges attach to key nodes.
-    assert '20% drop guard' in nodes['import:database.validate']['guardrails']
-    assert 'atomic schema swap' in nodes['import:publish.swap']['guardrails']
+    assert '20% drop guard' in nodes['import:validate']['guardrails']
+    assert 'atomic schema swap' in nodes['import:swap']['guardrails']
     assert 'O(1) SQL budget' in nodes['http:GET /api/problems']['guardrails']
 
-    # Shared spine hubs & multi-workflow PostGIS tables are promoted to hubs.
+    # Shared spine hubs & domain stores are promoted to hubs.
     assert 'contract:result-bundle-v1' in report['hubs']
-    assert 'table:stops_matched' in report['hubs']
+    assert 'store:stops' in report['hubs']
     assert 'file:data/stats.json' in report['hubs']
     assert 'file:data/runtime/pipeline_status.json' in report['hubs']
 
-    # Blind spots exclude SEO files and report unexercised routes/tables/files accurately.
+    # Blind spots include routes exercised by sweeps (so /api/lookup is NOT listed as unexercised).
     assert report['blind_spots']['unexercised_routes'] == ['GET /api/never_called']
     assert report['blind_spots']['unexercised_tables'] == ['atlas_operators']
     assert 'backend/services/unused_helper.py' in report['blind_spots']['unexercised_files']

@@ -48,7 +48,8 @@
             { "$ref": "#/$defs/WorkflowCoverageReport" },
             { "type": "null" }
           ]
-        }
+        },
+        "shot_base_url": { "type": ["string", "null"] }
       },
       "additionalProperties": false
     }
@@ -317,6 +318,7 @@
         "kind": { "enum": ["workflow", "ui_module", "engine_stage", "http_route", "cli_contract", "service", "table", "file", "export"] },
         "module": { "type": ["string", "null"] },
         "files": { "type": "array", "items": { "type": "string" } },
+        "tables": { "type": "array", "items": { "type": "string" } },
         "queries": { "type": "array", "items": { "type": "string" } },
         "guardrails": { "type": "array", "items": { "type": "string" } },
         "hits": { "type": "integer" }
@@ -341,8 +343,23 @@
       "properties": {
         "id": { "type": "string" },
         "label": { "type": "string" },
+        "summary": { "type": ["string", "null"] },
+        "screenshot": { "type": ["string", "null"] },
+        "page": { "type": ["string", "null"] },
         "nodes": { "type": "array", "items": { "type": "string" } },
         "edges": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "DataFlowSweep": {
+      "type": "object",
+      "required": ["id", "title", "status"],
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "summary": { "type": ["string", "null"] },
+        "backs_workflow": { "type": ["string", "null"] },
+        "cases_checked": { "type": ["integer", "null"] },
+        "status": { "enum": ["pass", "fail", "unknown"] }
       }
     },
     "DataFlowWorkflow": {
@@ -351,6 +368,8 @@
       "properties": {
         "id": { "type": "string" },
         "title": { "type": "string" },
+        "summary": { "type": ["string", "null"] },
+        "invariants": { "type": "array", "items": { "type": "string" } },
         "group": { "enum": ["pipeline", "ui"] },
         "steps": { "type": "array", "items": { "$ref": "#/$defs/DataFlowStep" } },
         "nodes": { "type": "array", "items": { "type": "string" } },
@@ -376,6 +395,7 @@
         "schema_version": { "const": 1 },
         "generated_at": { "type": "string" },
         "workflows": { "type": "array", "items": { "$ref": "#/$defs/DataFlowWorkflow" } },
+        "sweeps": { "type": "array", "items": { "$ref": "#/$defs/DataFlowSweep" } },
         "nodes": { "type": "array", "items": { "$ref": "#/$defs/DataFlowNode" } },
         "edges": { "type": "array", "items": { "$ref": "#/$defs/DataFlowEdge" } },
         "hubs": { "type": "array", "items": { "type": "string" } },

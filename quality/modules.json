@@ -165,6 +165,7 @@
           "backend/services/docs_*.py",
           "backend/services/repo_scanner.py",
           "backend/services/quality_report.py",
+          "backend/services/flow_shots.py",
           "templates/pages/docs.html",
           "templates/pages/quality.html",
           "templates/components/docs_page_header.html",
