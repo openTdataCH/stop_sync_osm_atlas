@@ -230,6 +230,34 @@ describe('map filter links', () => {
     expect(buildFilterUrlQuery(controller.state)).toBe('priority=2');
   });
 
+  test('Inactive ATLAS and Disused OSM chips use source colours and uncheck on removal', () => {
+    controller.initEventHandlers();
+    controller.restoreFiltersFromUrl('?stop_filter=atlas_inactive,osm_disused');
+    controller.updateActiveFilters();
+
+    const inactiveChip = document.querySelector<HTMLElement>(
+      '#activeFilters .filter-chip-atlas .remove-filter[data-target="#masterInactiveAtlasCheckbox"]',
+    );
+    expect(inactiveChip).not.toBeNull();
+    expect(
+      document.querySelector<HTMLElement>(
+        '#activeFilters .filter-chip-osm .remove-filter[data-target="#masterDisusedOsmCheckbox"]',
+      ),
+    ).not.toBeNull();
+
+    inactiveChip!.click();
+    expect(checkbox('masterInactiveAtlasCheckbox').checked).toBe(false);
+    expect(buildFilterUrlQuery(controller.state)).toBe('stop_filter=osm_disused');
+
+    const disusedChip = document.querySelector<HTMLElement>(
+      '#activeFilters .filter-chip-osm .remove-filter[data-target="#masterDisusedOsmCheckbox"]',
+    );
+    expect(disusedChip).not.toBeNull();
+    disusedChip!.click();
+    expect(checkbox('masterDisusedOsmCheckbox').checked).toBe(false);
+    expect(buildFilterUrlQuery(controller.state)).toBe('');
+  });
+
   test('a filter that is already applied is left alone, with a toast instead of an alert', () => {
     const notifySpy = jest.spyOn(Utils, 'notify').mockImplementation(() => {});
     try {

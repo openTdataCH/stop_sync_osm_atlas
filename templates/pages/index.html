@@ -59,6 +59,11 @@
                   <input type="checkbox" class="filter-duplicates-only form-check-input" id="filterDuplicatesOnly">
                   <label class="form-check-label" for="filterDuplicatesOnly">Duplicate ATLAS</label>
                 </div>
+                <div class="form-check">
+                  <input type="checkbox" class="form-check-input" id="masterInactiveAtlasCheckbox">
+                  <label class="form-check-label" for="masterInactiveAtlasCheckbox">Inactive ATLAS</label>
+                  {{ doc_link('/docs/atlas_inactive', 'What inactive ATLAS stops are') }}
+                </div>
               </div>
             </div>
           </div>
@@ -135,6 +140,15 @@
                   <input type="checkbox" class="filter-osm-entity-type form-check-input" id="filterOsmWay"
                     value="way">
                   <label class="form-check-label" for="filterOsmWay">OSM ways</label>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="fw-bold small text-uppercase text-muted mt-2">OSM Flags</label>
+                <div class="form-check">
+                  <input type="checkbox" class="form-check-input" id="masterDisusedOsmCheckbox">
+                  <label class="form-check-label" for="masterDisusedOsmCheckbox">Disused OSM</label>
+                  {{ doc_link('/docs/osm_input_and_acquisition#disused-stops', 'What disused OSM elements are') }}
                 </div>
               </div>
 
@@ -304,7 +318,7 @@
                 <label class="form-check-label fw-bold" for="masterUnmatchedAtlasCheckbox">ATLAS
                   unmatched</label>
               </div>
-              <div class="ps-3 mb-2">
+              <div class="ps-3 mb-3">
                 <div class="form-check">
                   <input type="checkbox" class="filter-unmatched-method form-check-input" id="filterNoNearbyOSM"
                     value="no_nearby_counterpart">
@@ -316,19 +330,11 @@
                   <label class="form-check-label" for="filterOSMNearby">OSM &lt; 50m</label>
                 </div>
               </div>
-              <div class="form-check mb-3">
-                <input type="checkbox" class="form-check-input" id="masterInactiveAtlasCheckbox">
-                <label class="form-check-label fw-bold" for="masterInactiveAtlasCheckbox">ATLAS inactive</label>
-              </div>
 
               <div class="form-check">
                 <input type="checkbox" class="form-check-input" id="masterUnmatchedOsmCheckbox">
                 <label class="form-check-label fw-bold" for="masterUnmatchedOsmCheckbox">OSM
                   unmatched</label>
-              </div>
-              <div class="form-check">
-                <input type="checkbox" class="form-check-input" id="masterDisusedOsmCheckbox">
-                <label class="form-check-label fw-bold" for="masterDisusedOsmCheckbox">OSM disused</label>
               </div>
             </div>
           </div>

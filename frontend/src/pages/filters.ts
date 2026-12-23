@@ -1089,7 +1089,7 @@ export function createFiltersController(
     const inactiveAtlasString = state.stopType.includes('atlas_inactive')
       ? buildRemovableChip({
           label: 'Inactive ATLAS',
-          badgeClass: 'filter-chip-unmatched',
+          badgeClass: 'filter-chip-atlas',
           data: { type: 'masterInactiveAtlas', target: '#masterInactiveAtlasCheckbox' },
         })
       : '';
@@ -1105,7 +1105,7 @@ export function createFiltersController(
     const disusedOsmString = state.stopType.includes('osm_disused')
       ? buildRemovableChip({
           label: 'Disused OSM',
-          badgeClass: 'filter-chip-unmatched',
+          badgeClass: 'filter-chip-osm',
           data: { type: 'masterDisusedOsm', target: '#masterDisusedOsmCheckbox' },
         })
       : '';
